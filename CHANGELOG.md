@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9](https://github.com/mudbungie/frot/compare/v0.0.8...v0.0.9) - 2026-11-29
+
+### Changes
+
+- an <svg> whose content is a <foreignObject> is graphics-document in Chrome, img in frot; and frot names the element foreignobject (bboxes tag), Chrome foreignObject [bl-74cb]
+- text-transform language tailoring beyond Turkic — Greek uppercase drops accents (lang=el), Lithuanian keeps the dot above [bl-ee1e]
+- HTMLFormElement.reset()/submit()/requestSubmit() and insertAdjacentHTML are absent [bl-435e]
+- should an iframe's src be navigated? Cloudflare's managed challenge (medium.com, npmjs.com) renders Turnstile as a cross-origin iframe and waits on it [bl-3169]
+- performance.mark / performance.measure are absent — redhat.com's inline head scripts throw 'not a function' [bl-95e5]
+- Document.parseHTMLUnsafe is absent — frot has one Document per realm [bl-f7f0]
+- AGENTS.md 'The gate': a plain commit on work/<id> is leak-scan only; the full gate runs at bl close (ops bl-07d8) [bl-83da]
+
 ## [0.0.8](https://github.com/mudbungie/frot/compare/v0.0.7...v0.0.8) - 2026-11-25
 
 ### Changes
