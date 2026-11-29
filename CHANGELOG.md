@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.10](https://github.com/mudbungie/frot/compare/v0.0.9...v0.0.10) - 2026-11-29
+
+### Changes
+
+- frot is served Cloudflare's managed challenge on medium.com and npmjs.com where Firefox 153.0esr on the same egress is not — find which first-request signal decides [bl-b53e]
+
 ## [0.0.9](https://github.com/mudbungie/frot/compare/v0.0.8...v0.0.9) - 2026-11-29
 
 ### Changes
