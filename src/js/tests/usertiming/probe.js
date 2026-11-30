@@ -1,0 +1,35 @@
+// User Timing (bl-95e5): run on Firefox 153.0esr (identity.md §3.19 rig) over
+// page.html, its answers kept in firefox153.json.
+var out = {};
+var t = function (k, f) { try { var v = f(); out[k] = v === undefined ? 'undefined' : v; } catch (e) { out[k] = 'THROW ' + e.name + ': ' + e.message; } };
+var S = function (o) { return Object.prototype.toString.call(o); };
+var J = function (e) { return [S(e), e.name, e.entryType, typeof e.startTime, e.startTime >= 0, typeof e.duration, e.duration, JSON.stringify(e.detail)].join(','); };
+var KEEP = ' now getEntries getEntriesByType getEntriesByName mark clearMarks measure clearMeasures timeOrigin ';
+t('shape', function () { return [Object.getOwnPropertyNames(Performance.prototype).filter(function (k) { return KEEP.indexOf(' ' + k + ' ') >= 0; }).join(' '), typeof PerformanceMark, typeof PerformanceMeasure, Object.getOwnPropertyNames(PerformanceMark.prototype).join(' '), Object.getOwnPropertyNames(PerformanceMeasure.prototype).join(' '), Object.getPrototypeOf(PerformanceMark.prototype) === PerformanceEntry.prototype, PerformanceMark.length, performance.mark.length, performance.measure.length].join(' | '); });
+t('mark', function () { var m = performance.mark('a'); return J(m) + ' | ' + (performance.getEntriesByType('mark')[0] === m) + ' | ' + (performance.getEntriesByName('a')[0] === m); });
+t('markOpts', function () { var m = performance.mark('b', { startTime: 5, detail: { x: 1 } }); return J(m) + ' ' + (m.detail === m.detail); });
+t('markNeg', function () { return performance.mark('c', { startTime: -1 }); });
+t('markNav', function () { return performance.mark('navigationStart'); });
+t('markNoArg', function () { return performance.mark(); });
+t('measure', function () { var m = performance.measure('m1', 'b'); return [S(m), m.name, m.entryType, m.startTime, m.duration === performance.now() - 5 || m.duration > 0, m.detail].join(','); });
+t('measure2', function () { performance.mark('e', { startTime: 10 }); var m = performance.measure('m2', 'b', 'e'); return J(m); });
+t('measureOpts', function () { var m = performance.measure('m3', { start: 2, end: 9, detail: 'd' }); return J(m); });
+t('measureDur', function () { var m = performance.measure('m4', { start: 2, duration: 3 }); return J(m); });
+t('measureNone', function () { var m = performance.measure('m5'); return [m.startTime, m.duration === performance.now()].join(' '); });
+t('measureBad', function () { return performance.measure('m6', 'nope'); });
+t('measureBoth', function () { return performance.measure('m7', { start: 1, end: 2, duration: 1 }); });
+t('measureOptsAndEnd', function () { return performance.measure('m8', { start: 1 }, 'e'); });
+t('measureNav', function () { var m = performance.measure('m9', 'navigationStart', 'e'); return J(m); });
+t('measureFetch', function () { var m = performance.measure('m10', 'fetchStart'); return m.startTime >= 0; });
+t('order', function () { return performance.getEntriesByType('mark').filter(function (e) { return e.name !== 'a'; }).map(function (e) { return e.name + '@' + e.startTime; }).join(' '); });
+t('orderMeasure', function () { return performance.getEntriesByType('measure').map(function (e) { return e.name; }).join(' '); });
+t('all', function () { return performance.getEntries().filter(function (e) { return e.name !== 'a' && (e.entryType === 'mark' || e.entryType === 'measure'); }).map(function (e) { return e.name; }).join(' '); });
+t('byName', function () { performance.mark('a'); return performance.getEntriesByName('a').length + ' ' + performance.getEntriesByName('a', 'measure').length + ' ' + performance.getEntriesByName('m1', 'measure').length; });
+t('clear', function () { performance.clearMarks('a'); var r = [performance.getEntriesByName('a').length, performance.getEntriesByType('mark').length]; performance.clearMarks(); r.push(performance.getEntriesByType('mark').length); performance.clearMeasures('m1'); r.push(performance.getEntriesByType('measure').length); performance.clearMeasures(); r.push(performance.getEntriesByType('measure').length); return r.join(' '); });
+t('ctor', function () { var m = new PerformanceMark('n', { detail: [1] }); return J(m) + ' ' + performance.getEntriesByName('n').length; });
+t('json', function () { return JSON.stringify(performance.mark('j', { startTime: 1, detail: 2 }).toJSON()); });
+t('observer', function () { return 'sync'; });
+var got = [];
+new PerformanceObserver(function (l) { got.push(l.getEntries().map(function (e) { return e.entryType + ':' + e.name; }).join(',')); }).observe({ entryTypes: ['mark', 'measure'] });
+performance.mark('o1'); performance.measure('o2', 'o1');
+setTimeout(function () { out.observed = got.join(' / '); resolve(out); }, 50);

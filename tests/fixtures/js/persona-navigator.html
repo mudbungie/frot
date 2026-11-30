@@ -1012,7 +1012,7 @@
   eq('iface:mql-tag', Object.prototype.toString.call(mql), '[object MediaQueryList]');
 
   shape('Performance', Performance.prototype,
-    'now,getEntries,getEntriesByType,getEntriesByName,timeOrigin,constructor');
+    'now,getEntries,getEntriesByType,getEntriesByName,mark,clearMarks,measure,clearMeasures,timeOrigin,constructor');
   ownsNothing('performance', performance);
 
   var rect = document.getElementById('probe').getBoundingClientRect();

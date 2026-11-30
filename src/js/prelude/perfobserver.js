@@ -8,9 +8,10 @@
 // request has completed. `supportedEntryTypes` is the binary's list; the other
 // seven types are accepted and never delivered, each for a stated reason
 // (identity.md §11) — frot measures no document fetch (navigation), paints
-// nothing (paint, largest-contentful-paint), synthesizes no input (event,
-// first-input) and has no `performance.mark`/`measure`. Runs after loop.js,
-// through its `__frot_perf_hook` seam, which this module removes.
+// nothing (paint, largest-contentful-paint) and synthesizes no input (event,
+// first-input). `mark` and `measure` entries are delivered as usertiming.js
+// makes them (`__frot_perf_user`, bl-95e5). Runs after loop.js, through its
+// `__frot_perf_hook` seam, which this module removes.
 (function (g) {
   'use strict';
   var slots = g.__frot_slots;
@@ -31,9 +32,10 @@
     'connectEnd', 'secureConnectionStart', 'requestStart', 'finalResponseHeadersStart',
     'firstInterimResponseStart', 'responseStart', 'responseEnd', 'transferSize',
     'encodedBodySize', 'decodedBodySize', 'responseStatus', 'contentType', 'serverTiming'];
+  // PerformanceEntry's members take any entry; the resource ones a resource.
   function own(entry, member, name) {
     var st = slots(entry);
-    if (st.entryType !== 'resource') {
+    if (st.entryType === undefined || (name !== 'PerformanceEntry' && st.entryType !== 'resource')) {
       throw new TypeError("'" + member + "' called on an object that does not implement "
         + 'interface ' + name + '.');
     }
@@ -91,6 +93,16 @@
     'navigation', 'paint', 'resource'];
   var active = []; // observers that asked for `resource`
   var seen = 0; // resource timings already handed to them
+  var users = []; // observers that asked for `mark` or `measure`
+  var user = {
+    // A new mark or measure, to every observer that asked for its type.
+    emit: function (e) {
+      users.forEach(function (o) {
+        if (slots(o).user.indexOf(e.entryType) >= 0) queue(o, [e]);
+      });
+    },
+  };
+  Object.defineProperty(g, '__frot_perf_user', { value: user, configurable: true });
 
   var List = g.__frot_iface('PerformanceObserverEntryList');
   g.__frot_ifaceops(List.prototype, {
@@ -140,6 +152,9 @@
     });
   }
   function stop(o) {
+    users = users.filter(function (a) {
+      return a !== o;
+    });
     active = active.filter(function (a) {
       return a !== o;
     });
@@ -177,6 +192,14 @@
       }
       st.many = many;
       var types = many ? Array.prototype.map.call(o.entryTypes, String) : [String(o.type)];
+      var mine = types.filter(function (t) {
+        return t === 'mark' || t === 'measure';
+      });
+      if (mine.length) {
+        st.user = (st.user || []).concat(mine);
+        if (users.indexOf(this) < 0) users.push(this);
+        if (!many && o.buffered) queue(this, user.entries(mine[0]));
+      }
       if (types.indexOf('resource') < 0 || active.indexOf(this) >= 0) return;
       // Entries from before this moment belong to nobody unless one observer
       // asks for them: `{type, buffered: true}` (measured).

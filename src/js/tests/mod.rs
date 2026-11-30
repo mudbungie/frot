@@ -70,6 +70,7 @@ mod template;
 mod title;
 mod traverse;
 mod treewalker;
+mod usertiming;
 mod window;
 mod winmembers;
 mod writable;
