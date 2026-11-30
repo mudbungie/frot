@@ -126,6 +126,7 @@
     st.url = '';
     st.headers = [];
     st.ctype = null;
+    st.responseType = '';
   });
   Object.setPrototypeOf(XHR.prototype, XHRTarget.prototype);
   ops(XHR.prototype, {
@@ -151,6 +152,7 @@
       // initiatorType 'xmlhttprequest'); a cache hit made none.
       if (__frot_resource_timings().length > n) initiator(n, 'xmlhttprequest');
       st.status = r.error ? 0 : r.status;
+      delete st.doc;
       if (!r.error) {
         st.responseText = r.body;
         st.response = r.body;
@@ -178,7 +180,57 @@
     },
   });
   g.__frot_onevent(XHR.prototype, 'onreadystatechange');
-  attrs(XHR.prototype, ['readyState', 'status', 'statusText', 'response', 'responseText']);
+  // `responseType` and the response it shapes (js.md §17): 'document' parses
+  // the body into a second document — XML by its Content-Type (none is
+  // text/xml), or HTML for text/html — as `responseXML` does for '' and
+  // 'document' (XML only for ''); markup that is not well-formed is `null`.
+  // 'json' parses the text; 'arraybuffer' and 'blob' still answer the text.
+  // Members in the binary's order (persona-navigator.html).
+  var KINDS = ['', 'arraybuffer', 'blob', 'document', 'json', 'text'];
+  function documentOf(xhr) {
+    var st = slots(xhr);
+    if (st.readyState !== 4 || ['', 'document'].indexOf(st.responseType) < 0) return null;
+    if (!('doc' in st)) {
+      var t = String(xhr.getResponseHeader('content-type') || 'text/xml').split(';')[0].trim().toLowerCase();
+      var xml = t === 'text/xml' || t === 'application/xml' || /\+xml$/.test(t);
+      var html = t === 'text/html' && st.responseType === 'document';
+      var url = st.url;
+      try {
+        url = new g.URL(url, g.location.href).href;
+      } catch (e) {}
+      st.doc = xml || html ? g.__frot_make_doc(st.responseText, t, url) : null;
+    }
+    return st.doc;
+  }
+  attrs(XHR.prototype, ['readyState', 'status', 'statusText']);
+  Object.defineProperty(XHR.prototype, 'responseType', {
+    get: g.__frot_brand(function () {
+      return slots(this).responseType;
+    }, 'get responseType'),
+    set: g.__frot_brand(function (v) {
+      if (KINDS.indexOf(String(v)) >= 0) slots(this).responseType = String(v);
+    }, 'set responseType'),
+    enumerable: true,
+    configurable: true,
+  });
+  attrs(XHR.prototype, {
+    response: function () {
+      var st = slots(this);
+      if (st.responseType === 'document') return documentOf(this);
+      if (st.responseType !== 'json') return st.response;
+      try {
+        return st.readyState === 4 ? JSON.parse(st.responseText) : null;
+      } catch (e) {
+        return null;
+      }
+    },
+  });
+  attrs(XHR.prototype, ['responseText']);
+  attrs(XHR.prototype, {
+    responseXML: function () {
+      return documentOf(this);
+    },
+  });
   [['UNSENT', 0], ['OPENED', 1], ['HEADERS_RECEIVED', 2], ['LOADING', 3], ['DONE', 4]].forEach(
     function (pair) {
       [XHR.prototype, XHR].forEach(function (o) {

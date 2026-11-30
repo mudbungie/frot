@@ -97,6 +97,7 @@
     cloneNode: function cloneNode(deep) {
       var id = slots(this).id;
       var kind = g.__frot_kind(id);
+      if (kind === 'document') return g.__frot_clone_document(this, deep);
       var shadow = g.__frot_shadow(id);
       if (g.__frot_shadow_info(id)) throw g.__frot_domerror('NotSupportedError', 'Operation is not supported');
       var copy = wrap(
@@ -106,6 +107,8 @@
               : kind === 'doctype' ? g.__frot_copy_node(id)
                 : g.__frot_create_text(kind === 'text' ? g.__frot_text(id) : '')
       );
+      // The copy is the original's document's (js.md §17).
+      g.__frot_adopt_node(slots(copy).id, g.__frot_owner(id));
       g.__frot_attrs(id).forEach(function (a) {
         g.__frot_set_attr(slots(copy).id, a[0], a[1]);
       });
@@ -159,14 +162,15 @@
       var id = slots(this).id;
       var tag = g.__frot_tag(id);
       var dt = g.__frot_doctype(id);
-      return tag ? tag.toUpperCase() : dt ? dt[0] : '#' + kindOf(this);
+      return tag ? g.__frot_qname(id) : dt ? dt[0] : '#' + kindOf(this);
     },
+    // In any document's tree (js.md §17), the page's or a second one.
     isConnected: function () {
-      return g.__frot_connected(slots(this).id);
+      return g.__frot_tree_doc(slots(this).id) != null;
     },
-    // The one document (no frames, js.md §11), which has no owner itself.
+    // The node document; a document has none.
     ownerDocument: function () {
-      return this === g.document ? null : g.document;
+      return this.nodeType === 9 ? null : wrap(g.__frot_owner(slots(this).id));
     },
     parentNode: function () {
       return wrap(g.__frot_parent(slots(this).id));

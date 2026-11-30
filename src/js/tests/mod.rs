@@ -24,6 +24,7 @@ mod customel;
 mod delegates;
 mod dispatch;
 mod docnode;
+mod docs;
 mod domiface;
 mod domrect;
 mod encoding;

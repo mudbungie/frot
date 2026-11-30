@@ -58,11 +58,12 @@
   // write feeds a later same-origin GET, and HttpOnly never enters JS.
   Object.defineProperty(g.Document.prototype, 'cookie', {
     configurable: true,
+    // A document with no browsing context has no cookies (js.md §17).
     get: function () {
-      return g.__frot_cookie_get();
+      return this === g.document ? g.__frot_cookie_get() : '';
     },
     set: function (v) {
-      g.__frot_cookie_set(String(v));
+      if (this === g.document) g.__frot_cookie_set(String(v));
     },
   });
 

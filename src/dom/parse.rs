@@ -11,6 +11,9 @@ impl Document {
         let rc = html5ever::parse_document(RcDom::default(), Default::default()).one(html);
         let mut doc = Document::default();
         doc.absorb_children(&rc.document, Self::ROOT, true);
+        // Every template's contents belong to the page's template contents
+        // owner document (js.md §17).
+        doc.adopt(Self::ROOT, Self::ROOT);
         doc
     }
 

@@ -58,8 +58,9 @@ impl Element {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NodeKind {
-    /// The document itself: the one node with no parent whose children are the
-    /// document's top-level nodes. Always [`Document::ROOT`], never elsewhere.
+    /// A document: a node with no parent whose children are its top-level
+    /// nodes. [`Document::ROOT`] is the page's; any other is a second document
+    /// a script made (js.md §17) — inert, and never reached by the views.
     Document,
     /// A document fragment: a parentless holder of nodes. It is never a child
     /// — inserting one moves its children instead ([`Document::insert_child`]).
@@ -85,6 +86,9 @@ pub struct NodeEntry {
     /// selectors and `textContent` never enter it — and its own top-level
     /// nodes have it as their parent.
     pub content: Option<NodeId>,
+    /// The node's document (DOM "node document", js.md §17): the page's
+    /// unless a script made or moved it into another; a document is its own.
+    pub owner: NodeId,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -111,6 +115,9 @@ pub struct Document {
     /// What scripts did to the page that leaves no mark in the tree: focus,
     /// the top layer ([`live::Live`]).
     live: live::Live,
+    /// Each document's template contents owner document, made on first need
+    /// (js.md §17), and each of those its own: `(document, owner)` pairs.
+    inert: Vec<(NodeId, NodeId)>,
 }
 
 /// The empty document: the document node alone.
@@ -122,10 +129,12 @@ impl Default for Document {
                 children: Vec::new(),
                 parent: None,
                 content: None,
+                owner: Self::ROOT,
             }],
             generation: 0,
             fragment: None,
             live: live::Live::default(),
+            inert: Vec::new(),
         }
     }
 }
@@ -214,6 +223,7 @@ impl Document {
             children: Vec::new(),
             parent,
             content: None,
+            owner: Self::ROOT,
         });
         id
     }
@@ -226,6 +236,7 @@ mod form;
 mod hierarchy;
 pub mod live;
 mod mutate;
+mod owner;
 mod parse;
 mod pseudo;
 mod select;

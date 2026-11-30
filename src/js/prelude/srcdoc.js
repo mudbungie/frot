@@ -43,7 +43,7 @@
     g.__frot_task(function () {
       g.__frot_task(function () {
         var sd = el.getAttribute('srcdoc');
-        if (!el.isConnected || (sd === null && el.hasAttribute('src'))) return;
+        if (!g.__frot_connected(slots(el).id) || (sd === null && el.hasAttribute('src'))) return;
         el.contentWindow.__frot_navigate(sd === null ? '' : sd, sd === null ? 'about:blank' : 'about:srcdoc');
         var ev = new g.Event('load');
         slots(ev).trusted = true;

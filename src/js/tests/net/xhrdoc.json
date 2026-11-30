@@ -1,0 +1,11 @@
+{
+ "before": "  function",
+ "xmlDefault": "application/xml ; [object XMLDocument] | application/xml | r | /x.xml |  |  ; true",
+ "xmlDoc": "[object XMLDocument] | application/xml | r | /x.xml |  |  ; true ; document",
+ "htmlDefault": "null",
+ "htmlDoc": "[object HTMLDocument] | text/html | HTML | /p.html | P |  ; q ; BackCompat ; complete",
+ "bad": "null ; null",
+ "badDefault": "null",
+ "json": null,
+ "type": ""
+}

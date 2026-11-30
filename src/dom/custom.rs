@@ -7,14 +7,12 @@
 use super::{Document, NodeId, NodeKind};
 
 impl Document {
-    /// Whether `id`'s shadow-including root is the document: the top of its
-    /// tree, continued through each shadow root to its host.
+    /// Whether `id`'s shadow-including root is the page — the top of its
+    /// tree, continued through each shadow root to its host. A node in a
+    /// second document is connected to that one ([`Document::tree_doc`]),
+    /// which runs nothing.
     pub fn connected(&self, id: NodeId) -> bool {
-        let mut n = self.tree_root(id);
-        while let NodeKind::Shadow(s) = self.node(n).kind {
-            n = self.tree_root(s.host);
-        }
-        n == Self::ROOT
+        self.tree_doc(id) == Some(Self::ROOT)
     }
 
     /// `id` and its shadow-including descendants, in shadow-including tree

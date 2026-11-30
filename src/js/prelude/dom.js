@@ -53,7 +53,10 @@
     comment: made('Comment', CharacterData, '__frot_create_comment'),
     doctype: sub('DocumentType', Node).prototype,
     'document-fragment': made('DocumentFragment', Node, '__frot_create_fragment'),
-    document: sub('HTMLDocument', sub('Document', Node)).prototype,
+    // `new Document()` is a second document (docs.js, js.md §17).
+    document: sub('HTMLDocument', sub('Document', Node, function (inst, args, target) {
+      return g.__frot_new_document(target);
+    })).prototype,
   };
 
   // Which interface a tag's element implements — read off Firefox 153.0esr by

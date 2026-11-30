@@ -18,52 +18,60 @@
     var at = 'Document.' + op + ': ';
     if (!argc) throw new TypeError(at + 'At least 1 argument required, but only 0 passed');
     if (!(node instanceof g.Node)) throw new TypeError(at + 'Argument 1 does not implement interface Node.');
-    if (node === g.document) throw g.__frot_domerror('NotSupportedError', 'Operation is not supported');
+    if (node.nodeType === 9) throw g.__frot_domerror('NotSupportedError', 'Operation is not supported');
   }
 
   function query(doc, sel) {
     return g.__frot_query(slots(doc).id, sel);
   }
+  // A node made by `doc` is `doc`'s (js.md §17): the arena makes it the
+  // page's, and a second document adopts it.
+  function made(doc, id) {
+    if (doc !== g.document) g.__frot_adopt_node(id, slots(doc).id);
+    return wrap(id);
+  }
 
   g.__frot_ifaceops(P, {
     createElement: function createElement(tag) {
-      return wrap(g.__frot_create_element(String(tag)));
+      return made(this, g.__frot_create_element(String(tag)));
     },
     // Namespaced creation (bl-3a36): React/Vue create every SVG/MathML element
     // through createElementNS — absent, any icon-bearing app dies in commit.
     // The arena stores local names only (the parser's foreign-content handling
     // does the same), so the namespace argument is honestly dropped.
     createElementNS: function createElementNS(_ns, tag) {
-      return wrap(g.__frot_create_element(String(tag)));
+      return made(this, g.__frot_create_element(String(tag)));
     },
     // A fragment is an arena node (bl-de06): a parentless holder whose
     // children the arena moves when it is inserted.
     createDocumentFragment: function createDocumentFragment() {
-      return wrap(g.__frot_create_fragment());
+      return made(this, g.__frot_create_fragment());
     },
     createTextNode: function createTextNode(text) {
-      return wrap(g.__frot_create_text(String(text)));
+      return made(this, g.__frot_create_text(String(text)));
     },
     // A real arena comment (bl-79db): frameworks insert comments as anchors and
     // navigate from them (parentNode/nextSibling) to place later content.
     createComment: function createComment(text) {
-      return wrap(g.__frot_create_comment(String(text)));
+      return made(this, g.__frot_create_comment(String(text)));
     },
-    // One document (js.md §2), so importing is cloning — the copy is already
-    // this document's — and adopting is removing. The refusals are Firefox
-    // 153.0esr's (js.md §15).
-    // Another window's node is copied in (import) or moved in (adopt) by
-    // adopt.js; this document's own is cloned or detached.
+    // Importing is cloning into this document, adopting is removing and
+    // moving into it (js.md §17). Another window's node is copied in (import)
+    // or moved in (adopt) by adopt.js. The refusals are Firefox 153.0esr's
+    // (js.md §15).
     importNode: function importNode(node) {
       var copy = g.__frot_own(node, true, !!arguments[1]);
       if (copy !== node) return copy;
       foreign('importNode', arguments.length, node);
-      return node.cloneNode(!!arguments[1]);
+      copy = node.cloneNode(!!arguments[1]);
+      g.__frot_adopt_node(slots(copy).id, slots(this).id);
+      return copy;
     },
     adoptNode: function adoptNode(node) {
       node = g.__frot_own(node);
       foreign('adoptNode', arguments.length, node);
       g.__frot_detach(slots(node).id);
+      g.__frot_adopt_node(slots(node).id, slots(this).id);
       return node;
     },
     // An uninitialized event of the named interface (event.js's table).
@@ -77,13 +85,6 @@
     },
   });
 
-  // The stable objects a document hands out, made once.
-  function once(key, make) {
-    return function () {
-      var st = slots(this);
-      return st[key] || (st[key] = make());
-    };
-  }
   function child(doc, kind) {
     var kids = g.__frot_children(slots(doc).id).filter(function (id) {
       return g.__frot_kind(id) === kind;
@@ -91,34 +92,8 @@
     return wrap(kids[0]);
   }
   g.__frot_ifaceattrs(P, {
-    implementation: once('implementation', function () {
-      return {
-        // An *isolated* throwaway document — its body is a detached <body> so a
-        // probe like jQuery's `createHTMLDocument("").body.innerHTML = ...` (a
-        // parse feature-test) mutates a subtree the pipeline never walks, never
-        // the live page. One arena (§2), so the detachment is the isolation.
-        createHTMLDocument: function () {
-          var body = g.document.createElement('body');
-          var html = g.document.createElement('html');
-          html.appendChild(body);
-          return {
-            body: body,
-            documentElement: html,
-            createElement: function (t) {
-              return g.document.createElement(t);
-            },
-            createTextNode: function (t) {
-              return g.document.createTextNode(t);
-            },
-          };
-        },
-        hasFeature: function () {
-          return true;
-        },
-      };
-    }),
     compatMode: function () {
-      return 'CSS1Compat';
+      return g.__frot_docinfo(this).mode;
     },
     // The document's one doctype and one element child (the tree holds at
     // most one of each).
@@ -128,9 +103,10 @@
     documentElement: function () {
       return child(this, 'element');
     },
-    // Advanced by the host lifecycle (loop.js) through the slot.
+    // The page's is advanced by the host lifecycle (loop.js) through the
+    // slot; a second document's is what it was made with.
     readyState: function () {
-      return slots(this).readyState || 'loading';
+      return this === g.document ? slots(this).readyState || 'loading' : g.__frot_docinfo(this).ready;
     },
     head: function () {
       return this.querySelector('head');
@@ -144,7 +120,7 @@
       return g.__frot_elems(query(this, 'script'));
     },
     defaultView: function () {
-      return g;
+      return this === g.document ? g : null;
     },
     // The classic script executing right now (js.md §4.1), `null` between
     // scripts and during module evaluation. Turbopack/Next chunks derive their
@@ -152,7 +128,7 @@
     // field: the host owns the fact, so a script that throws cannot strand a
     // stale one here.
     currentScript: function () {
-      return wrap(g.__frot_current_script());
+      return this === g.document ? wrap(g.__frot_current_script()) : null;
     },
   });
   g.__frot_onevent(P, 'onreadystatechange');
@@ -161,7 +137,7 @@
   // the wire's one fact, `''` when it sent none (a typed navigation's case).
   g.__frot_ifaceattrs(P, {
     referrer: function () {
-      return g.__frot_referrer();
+      return this === g.document ? g.__frot_referrer() : '';
     },
   });
   // document.title (bl-dc63, HTML "document.title"): "the title element" is the

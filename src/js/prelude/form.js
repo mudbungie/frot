@@ -10,14 +10,15 @@
   var D = g.Document.prototype;
   var hasOwn = Object.prototype.hasOwnProperty;
 
-  // The document's URL is the window's address; frot never moves it apart
-  // from `location` (a pushState leaves both where they were, envobj.js).
+  // The page's URL is the window's address; frot never moves it apart from
+  // `location` (a pushState leaves both where they were, envobj.js). A second
+  // document's is the one it was made with (docs.js).
   g.__frot_ifaceattrs(D, {
     URL: function () {
-      return g.location.href;
+      return g.__frot_docinfo(this).url;
     },
     documentURI: function () {
-      return g.location.href;
+      return g.__frot_docinfo(this).url;
     },
     forms: function () {
       return named(g.__frot_elems(ids(this.querySelectorAll('form'))), first);

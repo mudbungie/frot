@@ -245,6 +245,7 @@ fn xhr_posts_its_body_under_the_content_type_the_script_set() {
 
 mod formdata;
 mod perfobserver;
+mod xhrdoc;
 
 #[test]
 fn a_sync_xhr_raises_its_events_to_handlers_and_listeners() {

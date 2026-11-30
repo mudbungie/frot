@@ -21,10 +21,8 @@
 /// order matters only where one module extends another's globals: `elem.js`/
 /// `elem2.js` (and `doc.js`, `env.js`, `loop.js`) run after `dom.js` because
 /// they extend the `document` and `Node` it defines — `elem2.js` after
-/// `elem.js`, `doc.js` after `elem2.js` — and
-/// `net.js` runs after `events.js` because its XHR uses `g.Event`. `url.js` is
-/// standalone (it extends no other module, only the `__frot_url_parse` syscall),
-/// so its position is free.
+/// `elem.js`, `doc.js` after `elem2.js` — and `net.js` runs after `events.js`
+/// because its XHR uses `g.Event`. `url.js` is standalone, so its place is free.
 pub const SOURCE: &str = concat!(
     // brand.js FIRST: the one Function#toString wrapper + branding registry every
     // later module (and the six later capability balls) registers through (§8).
@@ -85,8 +83,10 @@ pub const SOURCE: &str = concat!(
     // on the seam that file already named.
     include_str!("prelude/doc.js"),
     "\n",
-    // form.js (bl-09c8): document.URL/forms, form owners, form.elements.
+    // form.js (bl-09c8): document.URL/forms, form owners, form.elements;
+    // docs.js (js.md §17): second documents — DOMParser, DOMImplementation.
     include_str!("prelude/form.js"),
+    include_str!("prelude/docs.js"),
     "\n",
     // TreeWalker/NodeFilter (bl-b8c0): adds createTreeWalker to the Document
     // prototype doc.js completes.

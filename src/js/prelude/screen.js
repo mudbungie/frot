@@ -90,11 +90,12 @@
 
   // Visibility/focus: frot takes one impression of a foreground tab, so the
   // honest report is visible + focused (a page gating render on these unblocks).
+  // A second document is shown nowhere (js.md §17).
   g.__frot_ifaceops(g.Document.prototype, {
-    hasFocus: function hasFocus() { return true; },
+    hasFocus: function hasFocus() { return this === g.document; },
   });
   g.__frot_ifaceattrs(g.Document.prototype, {
-    hidden: function () { return false; },
-    visibilityState: function () { return 'visible'; },
+    hidden: function () { return this !== g.document; },
+    visibilityState: function () { return this === g.document ? 'visible' : 'hidden'; },
   });
 })(globalThis);

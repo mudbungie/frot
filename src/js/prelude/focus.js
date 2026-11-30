@@ -28,7 +28,7 @@
   g.__frot_ifaceattrs(g.Document.prototype, {
     // The focused element, or the host whose shadow tree holds it.
     activeElement: function () {
-      return wrap(g.__frot_active(g.__frot_document)) || this.body;
+      return (this === g.document && wrap(g.__frot_active(g.__frot_document))) || this.body;
     },
   });
   // Popovers: shown by script only, hidden by the UA rule until then.

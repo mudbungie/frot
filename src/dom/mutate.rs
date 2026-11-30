@@ -28,7 +28,10 @@ impl Document {
             attrs: Vec::new(),
         }));
         if template {
-            self.nodes[id as usize].content = Some(self.create_fragment());
+            let contents = self.create_fragment();
+            let owner = self.template_doc(Self::ROOT);
+            self.adopt(contents, owner);
+            self.nodes[id as usize].content = Some(contents);
         }
         id
     }
@@ -140,7 +143,15 @@ impl Document {
             NodeKind::Fragment | NodeKind::Shadow(_) => self.nodes[child as usize].children.clone(),
             _ => vec![child],
         };
+        // DOM "insert" adopts what it moves into the parent's document.
+        let doc = match self.nodes[parent as usize].kind {
+            NodeKind::Document => parent,
+            _ => self.owner(parent),
+        };
         for node in moved {
+            if self.owner(node) != doc {
+                self.adopt(node, doc);
+            }
             self.unlink(node);
             self.nodes[node as usize].parent = Some(parent);
             let kids = &mut self.nodes[parent as usize].children;
@@ -185,6 +196,7 @@ impl Document {
         let wrapper = rc.document.children.borrow()[0].clone();
         let fragment = self.create_fragment();
         self.absorb_children(&wrapper, fragment, shadow_roots);
+        self.adopt(fragment, Self::ROOT);
         // The fragment parser starts every script it makes: an `innerHTML`
         // script never runs (HTML §13.4, `bl-a86b`; measured in Firefox).
         for id in self.scripts_in(fragment) {
@@ -201,6 +213,7 @@ impl Document {
         let rc = html5ever::parse_document(RcDom::default(), Default::default()).one(html);
         let fragment = self.create_fragment();
         self.absorb_children(&rc.document, fragment, true);
+        self.adopt(fragment, Self::ROOT);
         fragment
     }
 

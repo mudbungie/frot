@@ -183,7 +183,8 @@
     var local = String(tag).toLowerCase();
     var is = options && typeof options === 'object' && options.is !== undefined ? String(options.is) : null;
     if (valid(local)) is = null;
-    var def = ce.definition(local, is);
+    // A second document has no registry (js.md §17).
+    var def = this === g.document && ce.definition(local, is);
     if (!def) {
       var el = create.call(this, tag);
       if (is !== null) ce.isValues.set(slots(el).id, is);

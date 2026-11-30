@@ -74,7 +74,13 @@ pub(super) fn prepare(
     parser: bool,
 ) -> Option<Script> {
     let is_script = doc.element(id).is_some_and(|e| e.name == "script");
-    if !is_script || (doc.started(id) && !parser) || !doc.connected(id) {
+    let home = doc
+        .tree_doc(id)
+        .filter(|_| is_script && (!doc.started(id) || parser))?;
+    // A second document has no browsing context (js.md §17): its script is
+    // started there and never runs, even moved into the page later.
+    if home != Document::ROOT {
+        doc.start(id);
         return None;
     }
     let base = base::base_url(doc, page_url);

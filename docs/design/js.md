@@ -85,7 +85,9 @@ names an rquickjs type, mirroring how no `markup5ever` type leaks past
 "`--js` (which genuinely mutates) will be the deliberate exception that has to
 say so." This section says so, with rules that keep the damage contained:
 
-- **The arena stays the one document.** JS never holds a copy of the DOM; it
+- **The arena stays the one document** *(2026-11-29: the one page — a
+  document a script makes is one more parentless node of the same arena,
+  §17)*. JS never holds a copy of the DOM; it
   holds opaque integer handles (`NodeId`s). Every read and write goes through
   the syscall layer (§3) to the arena. Two representations of one fact would
   drift; there is one representation. The JS object a page holds for a node
@@ -2250,14 +2252,17 @@ Attacked before building, per the house rule. Each is filed, none is built:
   a parsed custom element is upgraded when its definition runs, not when the
   parser reaches it after that definition: its `connectedCallback` runs at
   `define`, with its children already present.
-- **Template contents have the page as `ownerDocument`** (a browser's are
+- ~~**Template contents have the page as `ownerDocument`**~~ (a browser's are
   owned by an inert document), and are never upgraded — the second half is
-  faithful, the first is not.
+  faithful, the first is not. *(2026-11-29, `bl-f7f0`: built, §17 — they are
+  owned by the document's template contents owner document.)*
 - **Firefox does not upgrade an element made by `innerHTML` before its
   definition existed**, even after `customElements.upgrade` (measured); Chrome
   and the specification do, and so does frot.
-- **No `adoptedCallback`**: frot has one document per realm, so nothing is
-  ever adopted into another.
+- ~~**No `adoptedCallback`**: frot has one document per realm, so nothing is
+  ever adopted into another.~~ *(2026-11-29, `bl-f7f0`: second documents
+  exist, §17, and `adoptedCallback` runs when a custom element's document
+  changes.)*
 - **An `is` value given to `createElement` is not seen by `:defined`** while
   the element is not upgraded: it lives in the realm (it is serialized, as
   Firefox does), not in the arena.
@@ -2554,8 +2559,9 @@ parse with the flag `Document::parse_fragment` already had for the
 document's own parse (`__frot_fragment(html, true)`, `markup.js`
 `__frot_set_inner`); the custom element reactions scope it like `innerHTML`.
 
-Declared: **`Document.parseHTMLUnsafe`** is absent — Firefox answers a new
-`HTMLDocument`, and frot has one document per realm (§2; `bl-f7f0`). **A
+~~Declared: **`Document.parseHTMLUnsafe`** is absent — Firefox answers a new
+`HTMLDocument`, and frot has one document per realm (§2; `bl-f7f0`).~~
+*(Built 2026-11-29, `bl-f7f0`, §17.)* Declared: **A
 defined element `setHTMLUnsafe` makes** is upgraded at once by frot, as
 `innerHTML`'s is; Firefox upgrades it a task later without its
 `connectedCallback` (measured), which frot does not copy.
@@ -2670,3 +2676,97 @@ residuals below.
   `[object EventTarget]`.
 - Chunking: a body or a blob is one chunk; Firefox splits large ones. Both are
   legal schedules of the standard.
+
+## 17. Second documents (`bl-f7f0`, 2026-11-29)
+
+*Supersedes §2's "the arena stays the one document" for documents a script
+makes (Mark ruled yes on `bl-f7f0`), §15.3's "template contents have the page
+as `ownerDocument`", and §15.10's declared `parseHTMLUnsafe`.* A page asks
+for a document that is not the page: `DOMParser` (material-web.dev's
+template-shadowroot ponyfill feature-tests with it), `parseHTMLUnsafe`,
+`document.implementation.createHTMLDocument` (jQuery's parse test),
+`new Document()`, `document.cloneNode`, an XHR's `responseXML`.
+
+### 17.1 What Firefox does (measured)
+
+Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
+(`js/tests/docs/`, 63 answers; `js/tests/net/xhrdoc.*`, 9).
+
+| fact | value |
+|---|---|
+| `DOMParser` `text/html` | a new `HTMLDocument`; `URL` the page's, `readyState` `uninitialized`, `compatMode` from the parse (`BackCompat` with no doctype), `defaultView` and `location` `null`; scripting off (scripts never run, not even moved into the page); `includeShadowRoots` ignored — a declarative root stays a `<template>` |
+| `DOMParser` XML types | an `XMLDocument` whose `contentType` is the type given, `readyState` `complete`; not well-formed: one `parsererror` element in Mozilla's parsererror namespace; any other type: `TypeError … is not a valid value for enumeration SupportedType.` |
+| `Document.parseHTMLUnsafe(html)` | as `DOMParser`'s HTML, but `URL` `about:blank` and declarative shadow roots attached |
+| `implementation` | one `DOMImplementation` per document: `hasFeature`, `createDocumentType`, `createDocument` (an `XMLDocument`, `contentType` by namespace: XHTML, SVG, else `application/xml`), `createHTMLDocument(title)` (doctype, `html`/`head`/`title`/`body`; `URL` `about:blank`, `readyState` `complete`) |
+| `new Document()` | a `Document` (not `XMLDocument`), `application/xml`, empty, `complete` |
+| `document.cloneNode(deep)` | an `HTMLDocument` with the page's `URL` and `title`, `uninitialized`, no `defaultView` |
+| a node of another document inserted, `adoptNode`, `importNode` | adopted (insert adopts too): `ownerDocument` changes for the subtree; import clones into the importing document |
+| custom elements | a second document has no registry: `createElement` of a defined name there is a plain `HTMLElement`, not `:defined`, never upgraded; an already-custom element moved there hears `disconnected`, `adopted(old, new)`, `connected` (it *is* connected — to that document) |
+| template contents | owned by the document's *template contents owner document*: one inert `HTMLDocument` per document (the page's has the page's `URL`, `uninitialized`), whose own templates use itself; contents are not upgraded until imported |
+| a second document's members | `isConnected` true in its tree, `cookie` `''` (a write is dropped), `hidden` true, `visibilityState` `hidden`, `hasFocus()` false, `activeElement` its body, `referrer` `''`, `currentScript` `null`; its `<img>` never loads (`complete` true) |
+| XHR | `responseXML` parses an XML-typed body (none is `text/xml`) for `responseType` `''`/`document`; `document` also takes `text/html` (`readyState` `complete`); not well-formed: `null`; `json` parses or answers `null` |
+
+### 17.2 The design, in the order it happens
+
+1. **A document is one more parentless arena node** (`dom/owner.rs`), as a
+   fragment and a template's contents already are (§2, §15.2): no third
+   mechanism, no second arena. `NodeKind::Document` at an id other than
+   `Document::ROOT` is a second document; the views walk from `ROOT` and
+   never reach one, so nothing it holds is rendered, laid out or reported.
+   A frame's document stays what §14 made it: the `ROOT` of its own realm's
+   arena.
+2. **Every node records its node document** (`NodeEntry::owner`), set to the
+   page's at creation. It is the one stored fact, because a detached node's
+   document cannot be computed; DOM "adopt" (`Document::adopt`) rewrites it
+   over a shadow-including subtree, and `insert_child` adopts whatever it
+   moves into the parent's document, so "a node's owner is its tree's
+   document" holds after every insertion by construction.
+3. **Template contents owner documents are made on first need**
+   (`Document::template_doc`, a `(document, owner)` pair list): adopting a
+   template moves its contents to the new document's. The page's parse,
+   `parse_fragment` and `parse_document` settle their templates the same way.
+4. **Connected is two questions.** `Document::tree_doc` answers DOM's
+   "connected" to any document (`isConnected`, the custom element
+   callbacks); `Document::connected` keeps its meaning, *connected to the
+   page*, for everything that runs or fetches: script preparation, frames,
+   `srcdoc`, focus, form owners. A script prepared inside a second document
+   is marked started there (HTML: scripting is disabled for it), so it never
+   runs, even moved into the page.
+5. **What a document is beyond its tree lives on its wrapper**
+   (`prelude/docs.js`): content type, URL, compat mode, ready state, set by
+   whatever made it. The page's are the window's; a template contents owner
+   document the arena made takes its document's (`__frot_template_source`).
+   `defaultView`, `location`, `cookie`, `hidden`, `referrer`, `hasFocus`,
+   `activeElement`, `currentScript` answer the page's values for the page
+   only. `tagName` upper-cases in an HTML document only.
+6. **Nothing in a second document runs, fetches or upgrades.** Custom
+   element lookup answers no definition for an element not owned by the
+   page; `Document.createElement`/`importNode` are one `[CEReactions]`
+   scope, so the upgrade queued at creation is judged after the node reaches
+   its document; `adoptedCallback` is queued wherever the owner changes;
+   an image owned by a second document makes no request, and one adopted
+   into one has its request ended.
+7. **XML** is parsed by `xml5ever` — already compiled into the tree under
+   `markup5ever_rcdom` — into the same arena; its reported errors make the
+   parsererror document. `XMLHttpRequest` gains `responseType`,
+   `responseXML` and the `document`/`json` responses over the same makers.
+
+### 17.3 What this does not solve (declared residuals)
+
+- **The arena keeps lower-cased local names and no namespace** (identity.md
+  §11, `bl-84d5`): in an XML document `Kid` reads `kid`, `createElement('DiV')`
+  makes `div`, no element has `namespaceURI`, interfaces follow the tag
+  (`[object HTMLDivElement]` where Firefox answers `Element`), `xmlns` is not
+  kept and markup serializes as HTML (`<b></b>`, not `<b/>`). Declared in the
+  probe (six keys). `XMLSerializer` is absent.
+- xml5ever accepts some markup Firefox calls not well-formed (an undefined
+  entity such as `&nbsp;`), and the parsererror element's text is frot's
+  own.
+- A node of a second document made in a frame realm cannot be adopted into
+  its parent window (`adopt.js` finds a node's window by its document's
+  `defaultView`, which is `null`).
+- `Range` is absent, so `createContextualFragment` is too; `responseType`
+  `arraybuffer`/`blob` still answer text; `document.lastModified` and
+  `document.images` are absent on every document.
+- Firefox upgrades a `setHTMLUnsafe`-made element a task later (§15.10);
+  frot's second documents never upgrade, so that difference is unchanged.

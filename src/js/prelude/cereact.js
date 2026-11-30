@@ -18,7 +18,7 @@
   var brand = g.__frot_brand;
   var err = g.__frot_domerror;
   var raw = {};
-  ['create_element', 'fragment', 'insert_child', 'detach', 'set_attr', 'remove_attr'].forEach(function (k) {
+  ['create_element', 'fragment', 'insert_child', 'detach', 'set_attr', 'remove_attr', 'adopt_node'].forEach(function (k) {
     raw[k] = g['__frot_' + k];
   });
 
@@ -90,8 +90,10 @@
     var def = defs[valid(local) ? local : is];
     return def && def.local === local ? def : null;
   }
+  // An element of a second document has none: it has no registry (js.md §17).
   function lookup(w) {
     var id = slots(w).id;
+    if (g.__frot_owner(id) !== g.__frot_document) return null;
     var is = isValues.has(id) ? isValues.get(id) : g.__frot_attr(id, 'is');
     return definition(g.__frot_tag(id), is);
   }
@@ -170,24 +172,43 @@
     });
     return id;
   });
+  // Connected is to any document (js.md §17): an element moved into a second
+  // document hears disconnected, adopted, connected — though none is ever
+  // upgraded there.
+  function connected(id) {
+    return g.__frot_tree_doc(id) != null;
+  }
+  function adopted(id, from) {
+    var to = g.__frot_owner(id);
+    if (from !== to)
+      each(id, function (w) {
+        if (slots(w).custom) enqueue(w, ['adoptedCallback', [wrap(from), wrap(to)]]);
+      });
+  }
   seam('insert_child', function (f, a) {
     var child = a[1];
     var moved = g.__frot_kind(child) === 'document-fragment' ? g.__frot_children(child) : [child];
     var was = moved.map(function (id) {
-      return g.__frot_connected(id);
+      return [connected(id), g.__frot_owner(id)];
     });
     var why = f.apply(null, a);
     if (why) return why;
-    var now = g.__frot_connected(a[0]);
+    var now = connected(a[0]);
     moved.forEach(function (id, i) {
-      if (was[i]) each(id, disconnect);
+      if (was[i][0]) each(id, disconnect);
+      adopted(id, was[i][1]);
       if (now) each(id, connect);
     });
   });
   seam('detach', function (f, a) {
-    var was = g.__frot_connected(a[0]);
+    var was = connected(a[0]);
     f.apply(null, a);
     if (was) each(a[0], disconnect);
+  });
+  seam('adopt_node', function (f, a) {
+    var from = g.__frot_owner(a[0]);
+    f.apply(null, a);
+    adopted(a[0], from);
   });
   function attr(f, a, value) {
     var w = wrap(a[0]);
@@ -222,6 +243,10 @@
     Object.defineProperty(proto, key, d);
   }
   scoped(g.Node.prototype, 'cloneNode');
+  scoped(g.Document.prototype, 'importNode');
+  // A second document's createElement adopts what it made before it ends.
+  scoped(g.Document.prototype, 'createElement');
+  scoped(g.Document.prototype, 'createElementNS');
   scoped(g.Element.prototype, 'innerHTML');
   scoped(g.Element.prototype, 'outerHTML');
   scoped(g.ShadowRoot.prototype, 'innerHTML');

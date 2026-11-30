@@ -12,12 +12,10 @@ const PROBE: &str = include_str!("equal/probe.js");
 const CAPTURE: &str = include_str!("equal/firefox153.json");
 
 /// Keys frot answers differently, each a declared residual, with what frot
-/// answers: `document.implementation.createDocumentType` and
-/// `document.createAttribute` are not built (identity.md §3.21; `doctypeClone`
-/// and `attrHandle` cover the same comparisons), and the arena keeps no
+/// answers: `document.createAttribute` is not built (identity.md §3.21;
+/// `attrHandle` covers the same comparisons), and the arena keeps no
 /// namespace, so an SVG `g` equals an HTML one (identity.md §11).
-const DECLARED: [(&str, &str); 3] = [
-    ("doctype", "THROW TypeError:not a function"),
+const DECLARED: [(&str, &str); 2] = [
     ("attrNode", "THROW TypeError:not a function"),
     ("svg", "true"),
 ];

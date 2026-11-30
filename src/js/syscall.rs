@@ -24,6 +24,7 @@ macro_rules! bind {
 
 mod cookie;
 mod crypto;
+mod docs;
 mod env;
 mod frame;
 mod host;
@@ -62,6 +63,7 @@ const GROUPS: &[Group] = &[
     frame::install,
     live::install,
     tree::install,
+    docs::install,
     internals::install,
 ];
 

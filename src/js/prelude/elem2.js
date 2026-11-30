@@ -78,7 +78,7 @@
 
   g.__frot_ifaceattrs(proto, {
     tagName: function () {
-      return g.__frot_tag(slots(this).id).toUpperCase();
+      return g.__frot_qname(slots(this).id);
     },
   });
 

@@ -65,7 +65,7 @@
       'createDocumentFragment createTextNode createComment importNode adoptNode createEvent createNodeIterator ' +
       'createTreeWalker getElementsByName ' +
       'hasFocus getSelection getElementById prepend append querySelector querySelectorAll implementation URL ' +
-      'documentURI compatMode doctype documentElement referrer cookie ' +
+      'documentURI compatMode characterSet contentType doctype documentElement referrer cookie ' +
       'readyState title body head forms scripts defaultView onreadystatechange currentScript hidden ' +
       'visibilityState activeElement adoptedStyleSheets ' + ON + ' onerror children firstElementChild ' +
       'lastElementChild childElementCount',

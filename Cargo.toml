@@ -43,6 +43,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 html5ever = "0.39"
 markup5ever_rcdom = "0.39"
+# The XML parser behind `DOMParser`'s XML types (js.md §17). Already in the
+# tree under `markup5ever_rcdom` (its XML serializer), so a direct dependency
+# adds no binary and no new transitive — the standing of `libc` below; the one
+# use is `src/dom/owner.rs`.
+xml5ever = "0.39"
 url = "2"
 # HTTP transport (Stage B): hyper speaks both HTTP/1.1 and HTTP/2 and selects by
 # ALPN, so a Firefox-shaped ClientHello can honestly negotiate h2 and multiplex

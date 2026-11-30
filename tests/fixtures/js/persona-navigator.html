@@ -1046,7 +1046,7 @@
     'onloadstart,onprogress,onabort,onerror,onload,ontimeout,onloadend,constructor');
   shape('XMLHttpRequest', XMLHttpRequest.prototype,
     'open,setRequestHeader,send,abort,getResponseHeader,getAllResponseHeaders,' +
-    'onreadystatechange,readyState,status,statusText,response,responseText,' +
+    'onreadystatechange,readyState,status,statusText,responseType,response,responseText,responseXML,' +
     'UNSENT,OPENED,HEADERS_RECEIVED,LOADING,DONE,constructor');
   ownsNothing('XMLHttpRequest', xhr);
   eq('iface:xhr-parent', Object.getPrototypeOf(XMLHttpRequest.prototype) === XMLHttpRequestEventTarget.prototype, true);

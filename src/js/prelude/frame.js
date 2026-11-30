@@ -23,7 +23,7 @@
   // once, here, by the parent that owns it.
   var opened = [];
   function windowOf(el) {
-    if (!el.isConnected) return null;
+    if (!g.__frot_connected(slots(el).id)) return null;
     var s = slots(el);
     if (!s.window) {
       var w = open(shared);
@@ -96,7 +96,7 @@
   }
   function relay() {
     opened.slice().forEach(function (el) {
-      if (!el.isConnected) close(el);
+      if (!g.__frot_connected(slots(el).id)) close(el);
     });
     var n = frameList().length;
     for (var i = 0; i < n; i++) index(i);
@@ -114,7 +114,7 @@
   }
   seam('__frot_insert_child', function (parent, child, before) {
     var moving = framed(child) && opened.filter(function (el) {
-      return el.isConnected && (slots(el).id === child || g.__frot_wrap(child).contains(el));
+      return g.__frot_connected(slots(el).id) && (slots(el).id === child || g.__frot_wrap(child).contains(el));
     });
     var why = raw.insert(parent, child, before);
     if (moving) {

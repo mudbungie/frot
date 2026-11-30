@@ -104,6 +104,8 @@
   // "Update the image data": a new request, generation-stamped so a task queued
   // for the one it replaces finds itself stale.
   function request(id) {
+    // A second document's image never loads (js.md §17).
+    if (g.__frot_owner(id) !== g.__frot_document) return;
     var st = states[id] || (states[id] = { gen: 0, waiters: [] });
     st.gen++;
     settle(st, invalid('Invalid image request.'));
@@ -142,6 +144,16 @@
     });
     if (urls.length) fetch(urls, bgs);
   }
+  // An image adopted into a second document has no request there (js.md §17).
+  function end(root) {
+    g.__frot_query(root, 'img').concat(g.__frot_tag(root) === 'img' ? [root] : []).forEach(function (id) {
+      var st = states[id];
+      if (st) {
+        st.gen++;
+        st.pending = false;
+      }
+    });
+  }
   function scan(root) {
     g.__frot_query(root, 'img[src], img[srcset], picture > img').forEach(request);
   }
@@ -169,9 +181,11 @@
     var from = whole ? null : g.__frot_parent(child);
     var why = raw.insert(parent, child, before);
     if (!why) {
+      var inert = g.__frot_owner(parent) !== g.__frot_document;
       moved.forEach(function (m) {
         touched(from, m);
         touched(parent, m);
+        if (inert) end(m);
       });
     }
     return why;
