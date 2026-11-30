@@ -1,0 +1,76 @@
+{
+ "stamp": {
+  "chrome": "158.0.8127.88",
+  "flags": [
+    "--headless=new",
+    "--hide-scrollbars",
+    "--disable-gpu",
+    "--disable-extensions",
+    "--disable-background-networking",
+    "--no-first-run",
+    "--no-default-browser-check"
+  ],
+  "viewport": [
+    1280,
+    720
+  ],
+  "virtual_time_ms": 10000,
+  "date": "2026-11-25",
+  "base": "http://fidelity.invalid/corpus/",
+  "recipe": [
+    "--css"
+  ],
+  "bytes": {
+    "casing.html": "e7e0b3f36d079c75fb062a6243defa212edb0765b816a87b634ed28541bd52d5"
+  }
+},
+ "text": "ΑΕΗΪΟΫΩ Ϊ\n\nΑΘΗΝΑΪΟΙ ΑΡΧΗ ΩΙΔΗ Η Ή ΚΑΪΚΙ\n\nΜΑΪΟΣ ΕΛΛΑΔΑ\n\nΑΙ ΑΙ ΡΗΤΩΡ\n\nΆΈΉΊΌΎΏ\n\nI J Į\n\ni̇̀i̇́i̇̃ į̇̇ ij\n\nIjsland",
+ "links": [],
+ "forms": [],
+ "boxes": [
+  {"tag":"html","rects":1},
+  {"tag":"head","rects":0},
+  {"tag":"meta","rects":0},
+  {"tag":"title","rects":0},
+  {"tag":"style","rects":0},
+  {"tag":"body","rects":1},
+  {"tag":"p","rects":1},
+  {"tag":"p","rects":1},
+  {"tag":"p","rects":1},
+  {"tag":"p","rects":1},
+  {"tag":"p","rects":1},
+  {"tag":"p","rects":1},
+  {"tag":"p","rects":1},
+  {"tag":"p","rects":1}
+ ],
+ "ax": [
+  {"nodeId":"2","ignored":false,"role":{"type":"internalRole","value":"RootWebArea"},"chromeRole":{"type":"internalRole","value":144},"name":{"type":"computedString","value":"Language-tailored casing","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"},{"type":"attribute","attribute":"aria-label","superseded":true},{"type":"relatedElement","value":{"type":"computedString","value":"Language-tailored casing"},"nativeSource":"title"}]},"properties":[{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"focused","value":{"type":"booleanOrUndefined","value":true}},{"name":"url","value":{"type":"string","value":"http://fidelity.invalid/corpus/casing.html"}}],"childIds":["3"],"backendDOMNodeId":2},
+  {"nodeId":"3","ignored":true,"ignoredReasons":[{"name":"uninteresting","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"2","childIds":["4"],"backendDOMNodeId":3},
+  {"nodeId":"4","ignored":true,"ignoredReasons":[{"name":"uninteresting","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"3","childIds":["5","7","9","11","13","15","17","19"],"backendDOMNodeId":4},
+  {"nodeId":"5","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"4","childIds":["6"],"backendDOMNodeId":5},
+  {"nodeId":"7","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"4","childIds":["8"],"backendDOMNodeId":7},
+  {"nodeId":"9","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"4","childIds":["10"],"backendDOMNodeId":9},
+  {"nodeId":"11","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"4","childIds":["12"],"backendDOMNodeId":11},
+  {"nodeId":"13","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"4","childIds":["14"],"backendDOMNodeId":13},
+  {"nodeId":"15","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"4","childIds":["16"],"backendDOMNodeId":15},
+  {"nodeId":"17","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"4","childIds":["18"],"backendDOMNodeId":17},
+  {"nodeId":"19","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"4","childIds":["20"],"backendDOMNodeId":19},
+  {"nodeId":"6","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"ΑΕΗΪΟΫΩ Ϊ","sources":[{"type":"contents","value":{"type":"computedString","value":"ΑΕΗΪΟΫΩ Ϊ"}}]},"properties":[],"parentId":"5","childIds":["-1000000027"],"backendDOMNodeId":6},
+  {"nodeId":"8","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"ΑΘΗΝΑΪΟΙ ΑΡΧΗ ΩΙΔΗ Η Ή ΚΑΪΚΙ","sources":[{"type":"contents","value":{"type":"computedString","value":"ΑΘΗΝΑΪΟΙ ΑΡΧΗ ΩΙΔΗ Η Ή ΚΑΪΚΙ"}}]},"properties":[],"parentId":"7","childIds":["-1000000028"],"backendDOMNodeId":8},
+  {"nodeId":"10","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"ΜΑΪΟΣ ΕΛΛΑΔΑ","sources":[{"type":"contents","value":{"type":"computedString","value":"ΜΑΪΟΣ ΕΛΛΑΔΑ"}}]},"properties":[],"parentId":"9","childIds":["-1000000029"],"backendDOMNodeId":10},
+  {"nodeId":"12","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"ΑΙ ΑΙ ΡΗΤΩΡ","sources":[{"type":"contents","value":{"type":"computedString","value":"ΑΙ ΑΙ ΡΗΤΩΡ"}}]},"properties":[],"parentId":"11","childIds":["-1000000030"],"backendDOMNodeId":12},
+  {"nodeId":"14","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"ΆΈΉΊΌΎΏ","sources":[{"type":"contents","value":{"type":"computedString","value":"ΆΈΉΊΌΎΏ"}}]},"properties":[],"parentId":"13","childIds":["-1000000031"],"backendDOMNodeId":14},
+  {"nodeId":"16","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"I J Į","sources":[{"type":"contents","value":{"type":"computedString","value":"I J Į"}}]},"properties":[],"parentId":"15","childIds":["-1000000032"],"backendDOMNodeId":16},
+  {"nodeId":"18","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"i̇̀i̇́i̇̃ į̇̇ ij","sources":[{"type":"contents","value":{"type":"computedString","value":"i̇̀i̇́i̇̃ į̇̇ ij"}}]},"properties":[],"parentId":"17","childIds":["-1000000033"],"backendDOMNodeId":18},
+  {"nodeId":"20","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"Ijsland","sources":[{"type":"contents","value":{"type":"computedString","value":"Ijsland"}}]},"properties":[],"parentId":"19","childIds":["-1000000034"],"backendDOMNodeId":20},
+  {"nodeId":"-1000000027","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"ΑΕΗΪΟΫΩ Ϊ"},"properties":[],"parentId":"6","childIds":[]},
+  {"nodeId":"-1000000028","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"ΑΘΗΝΑΪΟΙ ΑΡΧΗ ΩΙΔΗ Η Ή ΚΑΪΚΙ"},"properties":[],"parentId":"8","childIds":[]},
+  {"nodeId":"-1000000029","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"ΜΑΪΟΣ ΕΛΛΑΔΑ"},"properties":[],"parentId":"10","childIds":[]},
+  {"nodeId":"-1000000030","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"ΑΙ ΑΙ ΡΗΤΩΡ"},"properties":[],"parentId":"12","childIds":[]},
+  {"nodeId":"-1000000031","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"ΆΈΉΊΌΎΏ"},"properties":[],"parentId":"14","childIds":[]},
+  {"nodeId":"-1000000032","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"I J Į"},"properties":[],"parentId":"16","childIds":[]},
+  {"nodeId":"-1000000033","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"i̇̀i̇́i̇̃ į̇̇ ij"},"properties":[],"parentId":"18","childIds":[]},
+  {"nodeId":"-1000000034","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"Ijsland"},"properties":[],"parentId":"20","childIds":[]}
+ ],
+ "ua_shadow": []
+}

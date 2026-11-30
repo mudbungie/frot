@@ -28,11 +28,39 @@
 //! `<mi>sin</mi>`, `<mi> y </mi>` and `<mi>1</mi>` stay (Chrome 158,
 //! `bl-9b22`).
 //!
-//! The `lang` that tailors casing is honoured for Turkish and Azeri alone
-//! (`istanbul` → `İSTANBUL`, `IŞIK` → `ışık`). `full-width` and
+//! The `lang` that tailors casing is honoured for Turkish and Azeri
+//! (`istanbul` → `İSTANBUL`, `IŞIK` → `ışık`), Greek uppercase ([`greek`])
+//! and Lithuanian ([`lithuanian`], `bl-ee1e`); Dutch has no tailoring in
+//! Chrome (`ijsland` capitalizes to `Ijsland`). `full-width` and
 //! `full-size-kana` are valid and change nothing Chrome reports.
 
 use crate::dom::Element;
+
+mod greek;
+mod lithuanian;
+
+/// The languages whose casing Chrome tailors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lang {
+    #[default]
+    Other,
+    Turkic,
+    Greek,
+    Lithuanian,
+}
+
+impl Lang {
+    /// The tailoring a `lang` attribute names, by its primary subtag.
+    fn of(lang: &str) -> Lang {
+        let primary = lang.split(['-', '_']).next().unwrap_or_default();
+        match primary.to_ascii_lowercase().as_str() {
+            "tr" | "az" => Lang::Turkic,
+            "el" => Lang::Greek,
+            "lt" => Lang::Lithuanian,
+            _ => Lang::Other,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Case {
@@ -50,7 +78,7 @@ pub enum Case {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TextTransform {
     pub case: Case,
-    pub turkic: bool,
+    pub lang: Lang,
 }
 
 /// The tags the UA sheet gives `text-transform: none`.
@@ -75,15 +103,12 @@ impl TextTransform {
             "mi" => Case::MathAuto,
             _ => parent.case,
         };
-        let turkic = el.attr("lang").map_or(parent.turkic, |l| {
-            let primary = l.split(['-', '_']).next().unwrap_or_default();
-            ["tr", "az"].iter().any(|t| primary.eq_ignore_ascii_case(t))
-        });
+        let lang = el.attr("lang").map_or(parent.lang, Lang::of);
         let mut winners = winners;
         let case = winners
             .find_map(|v| parse(v, parent.case, ua))
             .unwrap_or(ua);
-        TextTransform { case, turkic }
+        TextTransform { case, lang }
     }
 
     /// A pseudo-element's value: its own declarations, else its element's.
@@ -101,7 +126,11 @@ impl TextTransform {
     pub fn apply(self, text: &str, prev: &mut char) -> Option<String> {
         let out = match self.case {
             Case::None => None,
-            Case::Upper => Some(text.chars().map(|c| self.upper(c)).collect::<String>()),
+            Case::Upper => Some(match self.lang {
+                Lang::Greek => greek::upper(text),
+                Lang::Lithuanian => lithuanian::upper(text),
+                _ => text.chars().map(|c| self.upper(c)).collect(),
+            }),
             Case::Lower => Some(self.lower(text)),
             Case::Capitalize => Some(self.capitalize(text, *prev)),
             Case::MathAuto => {
@@ -118,17 +147,20 @@ impl TextTransform {
 
     fn upper(self, c: char) -> String {
         match c {
-            'i' if self.turkic => "\u{130}".into(),
+            'i' if self.lang == Lang::Turkic => "\u{130}".into(),
             c => c.to_uppercase().collect(),
         }
     }
 
     fn lower(self, text: &str) -> String {
-        let text = match self.turkic {
-            true => text.replace('I', "\u{131}").replace('\u{130}', "i"),
-            false => text.to_owned(),
-        };
-        text.to_lowercase()
+        match self.lang {
+            Lang::Turkic => text
+                .replace('I', "\u{131}")
+                .replace('\u{130}', "i")
+                .to_lowercase(),
+            Lang::Lithuanian => lithuanian::lower(text),
+            _ => text.to_lowercase(),
+        }
     }
 
     fn capitalize(self, text: &str, mut prev: char) -> String {
@@ -235,3 +267,7 @@ fn parse(value: &str, parent: Case, ua: Case) -> Option<Case> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "transform/greek_tests.rs"]
+mod greek_tests;

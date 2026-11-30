@@ -326,7 +326,14 @@ character before it is a letter, a digit, a combining mark, `'`, `’`, `_`
 or a middle dot; after an inline-block the line goes on from its last
 character, and a letter takes a one-character titlecase where there is one
 (`ᾳ` → `ᾼ`; 2026-11-24, `bl-f058`).
-`lang` tailors casing for Turkish and Azeri only. `full-width` and
+`lang` tailors casing for Turkish and Azeri only. *(2026-11-24, `bl-ee1e`:
+and for Greek uppercase — ICU's rule, accents and breathings dropped, a
+dialytika kept or added where the accent marked a hiatus (`μάιος` →
+`ΜΑΪΟΣ`), an iota subscript written `Ι`, a lone `ή` kept as `Ή` — and for
+Lithuanian, whose soft-dotted `i`/`j`/`į` spell their dot (U+0307) under
+another accent when lowercased and lose it when uppercased; measured in
+`tests/fixtures/fidelity/casing.html`. Dutch has no tailoring in Chrome:
+`ijsland` capitalizes to `Ijsland`.)* `full-width` and
 `full-size-kana` are accepted and change nothing Chrome reports. `math-auto`
 — the UA's value on a `<mi>` without `mathvariant=normal` — paints a text
 node of one letter in its Mathematical Italic form (`<mi>x</mi>` is `𝑥`;
