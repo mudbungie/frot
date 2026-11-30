@@ -217,7 +217,7 @@ identity): `client_random`, `session_id`, `key_share` payload bytes, ECH payload
 | extension **order** | frot's 14 are a **correct prefix** of Firefox's 17 — same relative order | 0 |
 | `supported_groups` | frot lacks 4588; needs `4588,29,23,24,25,256,257` | provider change |
 | `key_share` | 1 share vs 3 | **partially blocked** — rustls emits ≤2 (§6) |
-| signature algorithms | **identical, in order** | 0 |
+| signature algorithms | **identical, in order** *(craftls era; stock rustls differs — §3.23.3, 2026-11-29)* | 0 |
 | ALPN / h2 | h1-only vs `h2,http/1.1` + full h2 frame profile | §7 |
 | headers | 9 measured mismatches (§3.3) | `bl-20ec` |
 
@@ -1970,6 +1970,223 @@ URL: it walks the caller's redirects again and sends `Sec-Fetch-User: ?1`.
 Firefox's `location.reload()` GETs the document's own URL with neither, and
 `location.replace(self)` adds `Referer` = the document and `same-origin`.
 
+### 3.23 Which first-request signal earns Cloudflare's challenge (`bl-b53e`, 2026-11-29)
+
+**Question.** `frames.md` §3.1 measured frot served Cloudflare's managed
+challenge — a 403 carrying `cf-mitigated: challenge` — on medium.com and
+npmjs.com/package/react, where the pinned Firefox 153.0esr from the same
+machine is not. Cloudflare answers the first request before any script runs,
+so the difference is in that request. Which part of it decides?
+
+**Answer.** The TLS ClientHello, first. Stock rustls's ClientHello is
+challenged whatever follows it — with Firefox's HTTP/2 preface byte for byte
+it was still challenged 6 times in 8. Firefox's ClientHello was never
+challenged, whatever followed it (0 in 32). A ClientHello that is neither
+Firefox's nor stock rustls's was challenged only when the HTTP/2 preface was
+not Firefox's either. `Accept-Encoding` decides nothing.
+
+**Method.** One machine, one egress (not verified to be the §3 reference
+egress; no address is recorded to compare against), six sessions between
+18:53 and 20:23 UTC on 2026-11-29. In each session every variant made one
+request per round to each site, four rounds, variants in shuffled order, the
+two sites alternating so one site saw a request at most every ~38 s. Every
+session carried the real Firefox as its same-hour control. Every request is a
+fresh client: no cookie, no session ticket. About 135 requests per site in
+all, plus ~20 fingerprint reads from `tls.peet.ws`.
+
+- **rig** — the Firefox 153.0esr tarball of §3.10, headless, a fresh profile
+  per request, Marionette with page-load strategy `eager`. Challenged = the
+  navigation's `responseStatus` is 403 or the title is "Just a moment…".
+- **frot** — the release build of `main` at `70645d5`, `--out text`, no
+  `--js`; challenged = `http.status` 403 with `cf-mitigated: challenge`.
+  Variants are throwaway builds in the session scratchpad, never committed
+  (what each changed is in §3.23.4).
+- **curl** — `curl_cffi` 0.17.0 (curl-impersonate over BoringSSL), installed
+  in the session scratchpad only. Its `firefox153` target reads byte-identical
+  to the rig on `tls.peet.ws` (JA3 hash, JA4, peetprint, akamai-h2). Each
+  layer can then be set on its own: TLS by a JA3 string plus frot's signature
+  algorithms, permuted extensions, no GREASE; HTTP/2 by an akamai string plus
+  the `PRIORITY` flag on or off; headers by an ordered list. Headers were
+  always Firefox's navigation set in Firefox's order (which is frot's order
+  too, §3.23.3); only `Accept-Encoding` varied.
+
+The curl stand-in for frot's TLS is **close, not equal**, and that turned out
+to matter: BoringSSL sends `renegotiation_info` (65281) where rustls sends the
+`00ff` cipher, and omits `status_request` (5). Its JA4 is
+`t13d911h2_f91f431d341e_cd9b308b991c`; frot's is
+`t13d1011h2_61a7ad8aa9b6_f9531d972513`.
+
+#### 3.23.1 Challenge rate per variant
+
+"F" = that layer as Firefox sends it, "f" = as frot sends it, "~f" = the curl
+stand-in for frot's TLS, "t" = frot's TLS with the two stock-rustls changes of
+§3.23.4. Challenged / requests.
+
+| # | client | TLS | HTTP/2 | `Accept-Encoding` | medium.com | npmjs.com |
+|---|---|---|---|---|---|---|
+| 0 | **rig — real Firefox** | F | F | F | **0/24** | **0/24** |
+| 1 | **frot, `main`** | f | f | f | **8/16** | **14/16** |
+| 2 | frot `-H "Accept-Encoding: gzip, deflate, br, zstd"` | f | f | F | 2/4 | 3/4 |
+| 3 | frot, throwaway: Firefox's SETTINGS set | f | SETTINGS F | f | 1/4 | 3/4 |
+| 4 | **frot, throwaway: Firefox's whole HTTP/2** (akamai hash equal) | f | **F** | f | **2/4** | **4/4** |
+| 5 | frot, throwaway: TLS changed | t | f | f | 2/4 | 4/4 |
+| 6 | **frot, throwaway: TLS changed + Firefox's whole HTTP/2** | t | **F** | f | **0/4** | **1/4** |
+| 7 | curl, everything Firefox | F | F | F | 0/4 | 0/4 |
+| 8 | curl | F | F | f | 0/4 | 0/4 |
+| 9 | curl | F | f | F | 0/4 | 0/4 |
+| 10 | curl | F | f | f | 0/4 | 0/4 |
+| 11 | curl | ~f | F | F | 0/4 | 0/4 |
+| 12 | curl | ~f | F | f | 0/8 | 1/8 |
+| 13 | curl | ~f | f | F | 2/4 | 4/4 |
+| 14 | curl, everything frot-shaped | ~f | f | f | 6/12 | 12/12 |
+
+Inside frot's HTTP/2 (curl, TLS ~f, `Accept-Encoding` f), one component set
+to Firefox's at a time; and inside the TLS stand-in, one ClientHello
+component:
+
+| # | changed to Firefox's | medium.com | npmjs.com |
+|---|---|---|---|
+| 15 | SETTINGS set `1:65536;2:0;4:131072;5:16384` (id 1 added *and* id 6 dropped) | 0/8 | 3/8 |
+| 16 | id 6 `MAX_HEADER_LIST_SIZE` dropped only | 1/4 | 4/4 |
+| 17 | id 1 `HEADER_TABLE_SIZE=65536` added only | 3/4 | 4/4 |
+| 18 | pseudo-header order `m,p,a,s` only | 2/4 | 4/4 |
+| 19 | HEADERS `PRIORITY` weight 42 only | 2/4 | 4/4 |
+| 20 | extension order fixed, not permuted | 1/4 | 4/4 |
+| 21 | signature algorithms in Firefox's order, `ed25519` dropped | 3/4 | 4/4 |
+
+#### 3.23.2 What decides — and how sure that is
+
+1. **Firefox's ClientHello is sufficient.** Rows 7–10: 0/32, with frot's
+   HTTP/2 preface and frot's `Accept-Encoding` included. With the rig's 0/48
+   that is 80 unchallenged requests. *Strong.*
+2. **Stock rustls's ClientHello is sufficient to be challenged, on
+   npmjs.com.** Rows 1–4 — frot's own TLS under four different HTTP layers,
+   row 4 being Firefox's preface exactly — are challenged on npmjs.com
+   24/28, and never fewer than 3 in 4 for any one of them. *Strong* for
+   npmjs.com. medium.com challenges about half the time under every frot-TLS
+   variant (13/28) and separates nothing.
+3. **An unfamiliar ClientHello is challenged only together with a
+   non-Firefox HTTP/2.** The curl stand-in (rows 11–14) and frot with two
+   TLS changes (rows 5–6) both pass with Firefox's preface (1/24 and 1/8)
+   and fail with frot's (24/32 and 6/8). *Moderate:* the real-frot half is
+   8 requests a side.
+4. **One reading fits all three:** Cloudflare scores the request, stock
+   rustls's JA4 (`t13d1011h2_61a7ad8aa9b6_f9531d972513` — the fingerprint of
+   every stock-rustls client, reqwest's included) scores high on its own, and
+   an unknown ClientHello scores high only with a second non-browser signal.
+   That is inferred from the pattern; Cloudflare states none of it.
+5. **`Accept-Encoding` decides nothing** (row 2 against row 1; row 8 against
+   row 7; row 10 against row 9).
+6. **Inside HTTP/2 no single component is enough** (rows 16–19). The
+   SETTINGS set moves the most (row 15, 3/16 against row 14's 18/24), and
+   only with id 1 added *and* id 6 dropped together.
+7. **Not tested:** IP reputation (every variant shared one egress within a
+   round, so it cancels within a session but could shift between sessions);
+   TCP (one kernel for all); anything after the first response; HTTP/2 first
+   stream 3 alone (curl's Firefox preface uses stream 1 and passed, so
+   stream 3 is at least not required).
+
+The small-sample caveat is real: rows of 4 rank, they do not measure, and a
+1/8 against a 6/8 is suggestive, not proven. The two strong findings (1 and
+2) rest on 80 and 28 requests.
+
+#### 3.23.3 Byte-level diff, frot `main` against the rig, first request
+
+Read through `tls.peet.ws/api/all` by each client in the same hour.
+Normalized out: `client_random`, session id, key-share bytes, ECH payload,
+`padding`.
+
+**TLS ClientHello.**
+
+| field | frot (rustls 0.23.42 + aws-lc-rs 1.19.0) | Firefox 153.0esr |
+|---|---|---|
+| ciphers | 9 + `00ff` (SCSV): `1301,1303,1302,c02b,c02f,cca9,cca8,c02c,c030,00ff` | 16: the same 9 in the same order, then `c00a,c013,c014,009c,009d,002f,0035` |
+| extensions (set) | 11: `0,5,10,11,13,16,23,35,43,45,51` | 17: adds `65281` renegotiation_info, `34` delegated_credentials, `18` SCT, `28` record_size_limit `4001`, `27` compress_certificate (zlib, brotli, zstd), `65037` ECH |
+| extension order | **a new random order on every connection**; three reads: `11-35-45-10-5-43-0-51-23-13-16`, `13-0-11-5-35-10-16-43-23-51-45`, `5-13-11-10-23-51-35-43-16-45-0` | fixed: `0,23,65281,10,11,35,16,5,34,18,51,43,13,45,28,27,65037` |
+| supported_groups | `4588,29,23,24` | `4588,29,23,24,25,256,257` |
+| key_share | `4588,29` | `4588,29,23` |
+| signature_algorithms | 10: `0503,0403,0603,0807,0806,0805,0804,0601,0501,0401` | 11: `0403,0503,0603,0804,0805,0806,0401,0501,0601,0203,0201` |
+| ALPN, GREASE | `h2,http/1.1`; none | `h2,http/1.1`; none |
+| JA4 | `t13d1011h2_61a7ad8aa9b6_f9531d972513` | `t13d1617h2_86a278354501_3cbfd9057e0d` |
+| JA3 | a different hash on every connection (the order row) | `6447ab086255d194909d4013b1a89e87` |
+
+**HTTP/2.**
+
+| field | frot (h2 0.4.14, hyper 1.9.0, hyper-util 0.1.20) | Firefox 153.0esr |
+|---|---|---|
+| SETTINGS | `2:0;4:131072;5:16384;6:16384` | `1:65536;2:0;4:131072;5:16384` |
+| WINDOW_UPDATE | 12517377 | 12517377 |
+| first HEADERS stream | 1 | 3 |
+| HEADERS `PRIORITY` flag | absent | set: weight 42, depends on 0, not exclusive |
+| pseudo-header order | `m,s,a,p` | `m,p,a,s` |
+| akamai-h2 hash | `1d26549f3d56dddb439e170ebb802ae1` | `6ea73faa8fc5aac76bded7bd238f6433` |
+
+**Request headers** (after the pseudo-headers): identical names, order and
+values but one — `user-agent`, `accept`, `accept-language`,
+`accept-encoding`, `upgrade-insecure-requests`, `sec-fetch-dest`,
+`sec-fetch-mode`, `sec-fetch-site`, `sec-fetch-user`, `priority: u=0, i`,
+`te: trailers`. `accept-encoding` is `gzip, br` against
+`gzip, deflate, br, zstd`.
+
+**Four statements elsewhere in this document are wrong on this evidence**,
+each marked where it stands:
+
+- §3.2 "signature algorithms — identical, in order" was craftls's
+  ClientHello. Stock rustls sends the list above.
+- §11/§12 say the extension *order* is left free because it is rustls's. It
+  is not a fixed rustls order: rustls 0.23.42 **re-randomizes it on every
+  connection** (`msgs/handshake.rs`, `order_insensitive_extensions_in_random_order`,
+  seeded per handshake by `random_u16`; no knob). No Firefox does that.
+  Row 20 says it is not what decides here.
+- §12 says rustls has no API for `compress_certificate` (27). It has one:
+  `ClientConfig::cert_decompressors` is a public field.
+- §6.5/§11 say dropping SETTINGS id 6 "needs a fork of `h2`". `h2` sends id 6
+  only when `client::Builder::max_header_list_size` is called; it is hyper
+  that calls it unconditionally. A 6-line patch to hyper (row 3's build)
+  sends exactly `1:65536;2:0;4:131072;5:16384`.
+
+#### 3.23.4 What closing each difference would take
+
+Versions are `Cargo.lock`'s; each API was read in that version's source.
+"Throwaway" is what rows 3–6 ran.
+
+| difference | measured weight | what closes it | size |
+|---|---|---|---|
+| **stock-rustls JA4**, made *unfamiliar* | decisive with row 6's HTTP/2 | Two stock-rustls changes, no fork (row 5/6's build): `cert_decompressors` = zlib and brotli decompressors over `flate2`/`brotli`, both already linked (sends 27 with `zlib, brotli`); and the provider's `signature_verification_algorithms.mapping` in Firefox's order without `ed25519` (the two SHA-1 schemes stay out — I2, webpki cannot verify them). JA4 becomes `t13d1012h2_61a7ad8aa9b6_aeebea899f2f`. Production: a static mapping needs `rustls-webpki`'s algorithm statics as a direct dependency (already in the tree; not a new crate) | throwaway ~45 lines; production ~70 + tests; the §12 recorder's "27 absent" assertion flips |
+| **HTTP/2 preface = Firefox's** | decisive with row 6's TLS; not alone (row 4) | (a) SETTINGS: patch hyper's `proto/h2/client.rs` `new_builder` — drop the unconditional `max_header_list_size`, set `header_table_size(65536)` (throwaway: 6 lines). Upstream form: hyper's `max_header_list_size` as `Option` and a hyper-util `http2_header_table_size` passthrough. (b) pseudo-order and `PRIORITY`: fork `h2` — `frame/headers.rs` `Iter::next` emits pseudo-headers in a fixed `method, scheme, authority, path`, and no client API sets `PRIORITY` (throwaway: 14 lines, weight 42 on every request). Production needs a per-request weight — Firefox sends 42 on a navigation and 22 on a `fetch`/XHR (§3.10) — so an API through hyper too. (c) stream 3: not shown to matter | two `[patch.crates-io]` forks (hyper, h2) until upstream takes them; tens of lines each |
+| ClientHello byte-exact (ciphers, 65281/34/18/28/65037, third key share, groups 25/256/257, fixed order) | sufficient (rows 7–10) | rustls implements no CBC or RSA-key-exchange suite, has no API for 65281/34/18/28 or a third key share, and randomizes order unconditionally: a rustls fork. Or BoringSSL, blocked by §1's missing musl C++ toolchain. (P-521 alone could be a custom `SupportedKxGroup` over aws-lc-rs, ~60 lines; ECH GREASE exists as `EchMode::Grease` but `with_ech` forces TLS 1.3 only.) | the §1/§6.3 trade |
+| `Accept-Encoding: gzip, deflate, br, zstd` | none (rows 2, 8, 10) | `deflate` is `flate2::read::ZlibDecoder`, already linked; `zstd` needs a decoder. Measured with `ruzstd` 0.8.3 (pure Rust) in a throwaway build: **+122,720 B** stripped release for both | ~10 lines + one new crate |
+
+#### 3.23.5 Options for Mark
+
+What this reopens is §1's ruling and §6.3's: coherent, not byte-identical, and
+no fork.
+
+- **A. Declare it.** frot is challenged on these two sites about half the
+  time (medium.com) to nearly always (npmjs.com), and says so
+  (`needs:["human"]`). Nothing built.
+- **B. Unfamiliar ClientHello + Firefox's HTTP/2** (rows 5–6). The two
+  stock-rustls changes plus §7's stage C (hyper and `h2` patches, offered
+  upstream, carried as `[patch]` forks meanwhile). Measured 1/8 on real
+  frot against 22/32 for `main`. Every change moves a field *to* the pin, so
+  nothing becomes less coherent. **Its weakness is that it works by being
+  unknown, not by being Firefox**: the new JA4 is frot's alone, and a
+  defence that learns it closes this route again. It also needs two forks,
+  which §6.3 and §7 said to avoid; §7 already planned stage C via upstream.
+- **C. Byte-exact ClientHello.** The only route measured to be *sufficient*
+  on its own and durable (0/32). It needs a rustls fork or BoringSSL — the
+  trade §1 and §6.3 refused; nothing here lowers its price.
+- **Not recommended in any option:** changing `Accept-Encoding`. It costs a
+  crate and 120 KiB and moved nothing.
+
+**Recommendation: B, staged, with A's honesty kept.** Do stage C of §7 as
+§7 already says (upstream first), and the two stock-rustls changes, which are
+Firefox facts frot currently gets wrong and need no fork. Re-measure with this
+same method when both are in; if it holds near row 6, stop there. Revisit C
+only if the unfamiliar fingerprint gets learned (row 6's rate climbing back
+toward row 1's) — that is the trigger, and it is measurable with this
+harness.
+
 ## 4. The one profile
 
 `BrowserProfile` is a single `const` (proposed home: `src/fetch/profile.rs`).
@@ -2485,6 +2702,9 @@ rest of this document does with every unreachable field:
   silently. That row's claim that closing id 1 means *"dropping the pool or
   forking hyper"* was half wrong and is corrected there: dropping
   `hyper_util::Client` closes id 1; **id 6 needs a fork of `h2` either way.**
+  *(Corrected 2026-11-29, `bl-b53e`, §3.23.3: `h2` sends id 6 only when
+  `max_header_list_size` is called; hyper calls it. A 6-line hyper patch
+  drops id 6 and sends id 1 — no `h2` fork.)*
 
 #### The trigger that flips this decision
 
@@ -2871,11 +3091,11 @@ Permanently out of reach, by design or by constraint:
 | **Engine error messages** | Residual (measured 2026-11-23, `bl-3d15`). An error the *engine* raises carries quickjs-ng's wording, not SpiderMonkey's: `Promise()`, `Map()`, `Set()`, the typed arrays, `ArrayBuffer`, `DataView`, `Proxy`, `WeakMap`/`WeakSet` without `new` throw `must be called with new` (`WeakRef`, `FinalizationRegistry`, `Iterator`: `constructor requires 'new'`), where 153.0esr says `calling a builtin Promise constructor without new is forbidden` (`…typed array constructor…` for the eleven typed arrays); `new Symbol()` is `not a constructor` (Firefox: `Symbol is not a constructor`), and so on through `not a function`, `cannot read property …`. Not patched one message at a time: the only hook is a `Proxy` over each intrinsic, and for `Promise` that is measured to be wrong — `Promise.prototype.constructor` must then be the proxy, so `await` of a native promise no longer passes the intrinsic-constructor check and resolves two microtasks later (`await p` vs `p.then` chain: `abcd` → `bcad`). The class closes only in the engine. (Prelude-raised errors — DOM, WebIDL, WebCrypto — are frot's and match the binary.) |
 | **`__frot_*` syscall names enumerable on `globalThis`** | Residual. `Function.prototype.toString` no longer leaks their source or the name (`bl-3926` branding), but the syscall **names** are still enumerable globals (`Object.getOwnPropertyNames(window)`). Making them non-enumerable touches every `bind!` site and is tracked as a separate concern. |
 | **Three key shares** | Blocked by rustls (§6.4). |
-| **ClientHello extension order/set** | Stock rustls emits its own order and omits Firefox's `compress_certificate`/SCT/`record_size_limit`/ECH shaping. Declared residual under Option C (§6.1); would need a rustls fork, which §6.3 forbids on security grounds. **Asserted since `bl-7523` (2026-08-12)**, in the two halves that can be asserted honestly: the *set* is pinned (28 and 27 absent, the three load-bearing extensions present, no GREASE on either side) and reaches the JA4 extension hash; the *order* is deliberately left free, because pinning rustls internals would break the `cargo update` Option C exists to keep cheap — see §12's correction of the same date, which fixes a doc claim that the order **was** pinned. |
+| **ClientHello extension order/set** | Stock rustls emits its own order and omits Firefox's `compress_certificate`/SCT/`record_size_limit`/ECH shaping. Declared residual under Option C (§6.1); would need a rustls fork, which §6.3 forbids on security grounds. **Asserted since `bl-7523` (2026-08-12)**, in the two halves that can be asserted honestly: the *set* is pinned (28 and 27 absent, the three load-bearing extensions present, no GREASE on either side) and reaches the JA4 extension hash; the *order* is deliberately left free, because pinning rustls internals would break the `cargo update` Option C exists to keep cheap — see §12's correction of the same date, which fixes a doc claim that the order **was** pinned. *(2026-11-29, `bl-b53e`, §3.23: rustls 0.23.42 re-randomizes the order on every connection — no Firefox does; and `compress_certificate` has a stock API, `ClientConfig::cert_decompressors`. Stock rustls's whole ClientHello is what Cloudflare challenges on npmjs.com, §3.23.2.)* |
 | **Cipher *list* breadth (9 vs 17) → JA4 cipher component** | rustls advertises only its AEAD suites, not Firefox's legacy CBC/RSA. The cipher *order* matches; the *list* (and thus the JA4 cipher hash) does not. Declared residual (§6.1). |
 | **secp521r1 + FFDHE2048/3072 groups** | Not offered by aws-lc-rs; the other four persona groups match in order (§6.1). |
 | **`m,p,a,s` pseudo-order + HEADERS PRIORITY + first stream id** | Deferred to stage C (§7); the `h2` crate hardcodes `m,s,a,p`, exposes no client PRIORITY, and opens client streams at 1 where the persona's first request rides stream 3. **Asserted since `bl-7523` (2026-08-12)** in `src/fetch/transport/h2_request.rs`, off a real HEADERS frame: order `m,s,a,p` decoded from the HPACK block, `PRIORITY` flag clear (persona weight 42 named), stream 1 (persona `h2_initial_stream_id` 3 named). Before that ball, none of the three was asserted anywhere — §12 claimed all three, and the only mention of `pseudo_order`/`priority_weight` outside the const compared the const to its own literal. |
-| **h2 SETTINGS id 1 `HEADER_TABLE_SIZE` absent; id 6 `MAX_HEADER_LIST_SIZE` present** | Blocked by `hyper-util` (`bl-f312`, 2026-07-22). frot sends `2:0; 4:131072; 5:16384; 6:16384`; Firefox ESR sends `1:65536; 2:0; 4:131072; 5:16384` (measured identical on 140esr and 153esr). ids 4 and 5 are enforced from the profile and the connection WINDOW_UPDATE increment now matches Firefox exactly (12517377). The two that do not: `hyper`'s conn builder has `header_table_size`, but `hyper-util`'s **pooled** `Client` builder — the one giving frot h2 connection reuse (§3.5) — exposes no passthrough and keeps its `h2_builder` private, so id 1 cannot be sent; and hyper types `max_header_list_size` as `u32`, not `Option<u32>`, so id 6 cannot be omitted. Both are asserted, with the persona's 65536 kept as the reference, in `src/fetch/transport/h2_preface.rs`. **Cost corrected 2026-07-24 (`bl-fa12`, §6.5)** — the earlier wording "closing either means dropping the pool or forking hyper" conflated two different prices, verified against `hyper-1.9.0`/`h2-0.4.15`: **id 1** closes by dropping `hyper_util::Client` for a frot-owned pool over `hyper::client::conn` (whose `http2::Builder` *does* have `header_table_size`); **id 6** closes for nobody short of forking `h2` — hyper applies `max_header_list_size` unconditionally and `h2::client::Builder` can only set `Some`. §6.5 declines the pool: it would leave three of the four akamai components still mismatched, so the hash still differs. |
+| **h2 SETTINGS id 1 `HEADER_TABLE_SIZE` absent; id 6 `MAX_HEADER_LIST_SIZE` present** | Blocked by `hyper-util` (`bl-f312`, 2026-07-22). frot sends `2:0; 4:131072; 5:16384; 6:16384`; Firefox ESR sends `1:65536; 2:0; 4:131072; 5:16384` (measured identical on 140esr and 153esr). ids 4 and 5 are enforced from the profile and the connection WINDOW_UPDATE increment now matches Firefox exactly (12517377). The two that do not: `hyper`'s conn builder has `header_table_size`, but `hyper-util`'s **pooled** `Client` builder — the one giving frot h2 connection reuse (§3.5) — exposes no passthrough and keeps its `h2_builder` private, so id 1 cannot be sent; and hyper types `max_header_list_size` as `u32`, not `Option<u32>`, so id 6 cannot be omitted. Both are asserted, with the persona's 65536 kept as the reference, in `src/fetch/transport/h2_preface.rs`. **Cost corrected 2026-07-24 (`bl-fa12`, §6.5)** — the earlier wording "closing either means dropping the pool or forking hyper" conflated two different prices, verified against `hyper-1.9.0`/`h2-0.4.15`: **id 1** closes by dropping `hyper_util::Client` for a frot-owned pool over `hyper::client::conn` (whose `http2::Builder` *does* have `header_table_size`); **id 6** closes for nobody short of forking `h2` — hyper applies `max_header_list_size` unconditionally and `h2::client::Builder` can only set `Some`. §6.5 declines the pool: it would leave three of the four akamai components still mismatched, so the hash still differs. *(2026-11-29, `bl-b53e`, §3.23.3: id 6 too is hyper's doing, not `h2`'s — a hyper patch closes both.)* |
 | **h1 pool check-in is eventual, so a same-origin request can re-dial** | Declared 2026-07-24 (`bl-fa12`, §6.5; measured `bl-df88`). `hyper_util`'s `Client` checks an **HTTP/1.1** connection back in from a task it spawns, not inline, so a next same-origin request arriving before that task is scheduled dials a second socket: 16 of 200 sequential pairs on a saturated 16-core box, 0 of 200 with a 5 ms gap. **h2 is unaffected** (checked in inline via `drop(pooled)`), which is what the fingerprinting origins speak. Accepted rather than fixed because a second h1 socket is *inside* the persona's own behaviour — Firefox opens up to six per host, which is what `POOL_PER_HOST = 6` copies — and because the re-dial rides TLS session resumption (rustls's default `Resumption::in_memory_sessions(256)`, one `ClientConfig` per invocation), so it is an abbreviated handshake exactly as a browser's second connection is. No `hyper-util` knob makes check-in synchronous; owning the pool would, at the cost of rebuilding ALPN-h2 connect dedup, checkout liveness, the checkout/dial race, and canceled-request retry (§6.5). Invariant tests therefore assert reuse as **eventual**, never as a scheduler outcome. |
 | **UTC timezone** | Deliberate — determinism over realism (§9). |
 | **frot is identifiable *as frot*** | See §14 — this is accepted, not solved. |
@@ -2959,7 +3179,8 @@ residual.** Ordered capabilities are identity:
   **Built and dated (`bl-7523`, 2026-08-12):** both are now §4.1 fields of the
   profile const (they were declared in the table but stored nowhere), and
   `recorder.rs` asserts extension 28 and extension 27 are **absent from frot's
-  wire** — declared residuals, since rustls has no API for either — quoting the
+  wire** — declared residuals, since rustls has no API for either *(wrong for 27:
+  `ClientConfig::cert_decompressors` is public — §3.23.3, 2026-11-29)* — quoting the
   persona's 16385 and zlib/brotli/zstd in the failure message so the gap stays
   legible. A residual's assertion is that it still differs in the declared way.
 - absence of GREASE. **Built and dated (`bl-7523`, 2026-08-12):** asserted on

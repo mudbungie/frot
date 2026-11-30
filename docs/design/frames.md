@@ -189,6 +189,14 @@ like. `identity.md` already declares one such difference: frot's TLS
 fingerprint is `t13d1011h2_…`, *"deliberately not the pin's `t13d1617h2_…`"*.
 Which signal decides is **not measured**; `bl-b53e` asks for it.
 
+> **Measured 2026-11-29 (`bl-b53e`, `identity.md` §3.23).** The TLS
+> ClientHello first: frot's stock-rustls ClientHello is challenged on
+> npmjs.com even under Firefox's exact HTTP/2 preface (4 of 4), while
+> Firefox's ClientHello is never challenged whatever HTTP/2 follows it
+> (0 of 32). With two stock-rustls ClientHello changes *and* Firefox's
+> HTTP/2 preface, a throwaway frot was challenged 1 of 8. `Accept-Encoding`
+> moved nothing. Options and a recommendation are in that section.
+
 ### 3.2 Does a real Firefox pass the frame unattended?
 
 A page that challenges every visitor (`nopecha.com/demo/cloudflare`; its
