@@ -1024,6 +1024,15 @@ origin), not a small wall: filed for Mark as `bl-3169`. Whether Turnstile
 then passes unattended was not measured — an interactive checkbox would be
 the refused side (§6).
 
+> **Measured 2026-11-29 (`bl-3169`, `frames.md` §3).** Firefox 153.0esr on
+> the same egress is **not challenged** on either site (200, the real page);
+> frot is, on 2 of 4 medium runs and 5 of 5 npm runs — so the first wall is
+> the challenge being served at all (`bl-b53e`), not the iframe. On a page
+> that challenges every visitor, the same Firefox passed unattended only
+> when run with a display, and never headless. The frame starts 5 Workers and
+> reads canvas, WebGL, audio and WebRTC; loading it is necessary and far from
+> sufficient.
+
 ### 11.6 The undeclared 200 on Amazon, captured (`bl-eed9`, 2026-11-20)
 
 Captured with a throwaway build that saves each navigation's response, from

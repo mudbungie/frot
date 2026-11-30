@@ -2053,7 +2053,10 @@ an invention.
   insertion. A script that waits for an `about:blank` frame's `load` waits
   forever.
 - **No navigation:** `src` is never fetched; `location` writes in a frame are
-  the usual counted no-op. *(2026-11-24, `bl-7b86`: `srcdoc` is parsed and
+  the usual counted no-op. *(2026-11-29, `bl-3169`: whether to fetch a `src`
+  was measured and argued in `frames.md` — a decision document, nothing
+  built. Its recommendation: keep this residual; a frame is loaded, if ever,
+  only behind a flag.)* *(2026-11-24, `bl-7b86`: `srcdoc` is parsed and
   run — `srcdoc.js`, measured in `src/js/tests/srcdoc/`. A task after
   insertion, behind the zero-delay timers queued with it, the frame navigates
   in place to `about:srcdoc`: its document's nodes are replaced by the parsed
