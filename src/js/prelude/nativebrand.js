@@ -79,7 +79,7 @@
       'channelInterpretation',
     HTMLFieldSetElement: 'disabled form name type elements',
     HTMLIFrameElement: 'src srcdoc name width height contentDocument contentWindow',
-    HTMLFormElement: 'action name rel relList elements length',
+    HTMLFormElement: 'submit requestSubmit reset checkValidity reportValidity action name rel relList elements length',
     HTMLObjectElement: 'data type name useMap form width height contentDocument contentWindow',
     HTMLLIElement: 'value type',
     HTMLParamElement: 'value type',

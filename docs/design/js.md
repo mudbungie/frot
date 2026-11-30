@@ -2461,9 +2461,18 @@ control's `form` attribute now names nothing (`dom::form_owner`), as HTML's
 "reset the form owner" says.
 
 **Residuals.** `setFormValue` keeps nothing — frot submits no form and
-`new FormData(form)` is refused (identity.md §11); `form.reset()` is not
+`new FormData(form)` is refused (identity.md §11); ~~`form.reset()` is not
 built, so `formResetCallback` never runs and the probe's `reset` answer is
-declared; `formStateRestoreCallback` never runs (nothing is restored); the
+declared~~ *(built 2026-11-29, `bl-435e`, `prelude/formsubmit.js`, measured in
+`js/tests/formsubmit/`: `reset()` fires a cancelable, bubbling `reset`, then
+forgets every checkedness and selectedness a script set on the form's controls
+— `Document::unpick`, so the attributes answer again — and runs each FACE's
+`formResetCallback`; a value is not reset, since frot keeps no dirty value.
+`submit()` is a navigation, refused and counted (§11); `requestSubmit
+(submitter)` checks the submitter as Firefox does, fires `invalid` at each
+`:invalid` control and stops, else fires a `SubmitEvent` and, uncancelled,
+is refused the same way; `checkValidity`/`reportValidity` are the same
+validation without the submit)*; `formStateRestoreCallback` never runs (nothing is restored); the
 ARIA element-reference members are held but reach no view
 (`ariaLabelledByElements` does not name); a FACE's owner is not re-computed
 when a form with a matching `id` is inserted or renamed; `CSS.supports` does

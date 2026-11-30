@@ -170,6 +170,13 @@ impl Document {
         self.generation += 1;
     }
 
+    /// Forget what a script set on `id`'s checkedness or selectedness, so its
+    /// attribute is the answer again (a form's reset, `bl-435e`).
+    pub fn unpick(&mut self, id: NodeId) {
+        self.live.picked.retain(|p| p.0 != id);
+        self.generation += 1;
+    }
+
     /// Whether a script set `indeterminate` on `id`.
     pub fn indeterminate(&self, id: NodeId) -> bool {
         self.live.indeterminate.contains(&id)

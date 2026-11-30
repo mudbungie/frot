@@ -87,6 +87,10 @@ pub(super) fn install<'js>(
             doc.element(id).is_some_and(|el| picked(&doc, id, el))
         }
     });
+    bind!(ctx, g, "__frot_unpick", {
+        let d = doc.clone();
+        move |id: u32| d.borrow_mut().unpick(id)
+    });
     bind!(ctx, g, "__frot_indeterminate", {
         let d = doc.clone();
         move |id: u32, on: Opt<bool>| {

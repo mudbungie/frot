@@ -1,0 +1,16 @@
+{
+ "shape": "reset:function:0 submit:function:0 requestSubmit:function:0 checkValidity:function:0 reportValidity:function:0",
+ "reset": "false,true,false,true,false,false,true |  | true | false | true | false | false,true,false | reset:f:true:true:true:[object Event]:undefined",
+ "resetValues": "a | a | dflt",
+ "resetAttr": true,
+ "resetCancel": "false reset:f:true:true:true:[object Event]:undefined",
+ "resetSelectNone": "true false",
+ "submitNoEvent": "none",
+ "requestSubmitInvalid": "invalid:req:false:true:true:[object Event]:undefined",
+ "requestSubmit": "submit:f:true:true:true:[object SubmitEvent]:null submit:f:true:true:true:[object SubmitEvent]:sb",
+ "requestSubmitBad": "THROW TypeError: HTMLFormElement.requestSubmit: The submitter is not a submit button.",
+ "requestSubmitOther": "THROW TypeError: HTMLFormElement.requestSubmit: The submitter is not a submit button.",
+ "requestSubmitForeign": "THROW NotFoundError: HTMLFormElement.requestSubmit: The submitter is not owned by this form.",
+ "submitterProto": "function submitter,constructor",
+ "submitEventCtor": "b false null"
+}
