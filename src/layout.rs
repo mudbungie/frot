@@ -262,7 +262,9 @@ fn is_rendered_element(doc: &Document, id: NodeId, styles: &Styles) -> bool {
     let NodeKind::Element(el) = &doc.node(id).kind else {
         return false;
     };
-    renders(doc, id, styles) && !NON_RENDERED_TAGS.contains(&el.name.as_str())
+    renders(doc, id, styles)
+        && !NON_RENDERED_TAGS.contains(&el.name.as_str())
+        && !(crate::tags::svg_referenced_only(&el.name) && crate::css::foreign(doc, id))
 }
 
 /// Give rendered element `id` an empty placeholder box at its containing block's

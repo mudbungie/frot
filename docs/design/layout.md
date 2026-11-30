@@ -91,6 +91,13 @@ overridden by any author or inline declaration: `[hidden] { display: none }`
 `until-found` hides too, `bl-eeb4`; an HTML element's only — SVG and MathML
 elements, `<svg>` and `<math>` themselves included, ignore it while HTML
 inside a `<foreignObject>` keeps it, Chrome 158, `bl-7d99`) and, once `--js` ran, `noscript` (js.md §4).
+*(2026-11-24, `bl-74cb`, Chrome 158: an SVG element that is only ever
+referenced — `<defs>`, `<symbol>`, a gradient, a clip path, a mask, a marker,
+a pattern, a filter and its primitives — has no box, nor does anything inside
+it (`tags::svg_referenced_only`); its text still reaches `innerText` and the
+accessibility tree. The views name SVG elements with their camelCase
+`localName` — `foreignObject`, `linearGradient` — as the HTML parser keeps
+it, `views/local_name.rs`.)*
 The same UA block's third rule, `input[type=hidden i] { display: none !important }`,
 is *not* overridable — `!important` in the UA origin outranks the author origin —
 so it is decided before the cascade is consulted (`bl-a189`). Its AX twin is a

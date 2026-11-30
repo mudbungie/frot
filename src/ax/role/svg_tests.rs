@@ -23,6 +23,8 @@ fn a_graphic_with_nothing_exposed_inside_is_one_picture() {
         "<svg><g>raw</g></svg>",
         "<svg><g aria-hidden=true><text>ah</text></g></svg>",
         "<svg><svg><rect/></svg></svg>",
+        "<svg><foreignObject></foreignObject></svg>",
+        "<svg><foreignObject> <!--c--> </foreignObject></svg>",
         "<svg><g role=presentation><title>pt</title></g></svg>",
     ] {
         assert_eq!(r(html, "svg"), Some("img"), "{html}");
@@ -38,6 +40,7 @@ fn a_graphic_with_exposed_content_is_a_document() {
         "<svg><g><g><title>gg</title></g></g></svg>",
         "<svg><rect><title>rt</title></rect></svg>",
         "<svg><a href=q><text>la</text></a></svg>",
+        "<svg><foreignObject><div>foshown</div></foreignObject></svg>",
         "<svg><a href=q></a></svg>",
         "<svg><g role=img aria-label=GI><rect/></g></svg>",
         "<svg><svg><title>inner</title></svg></svg>",

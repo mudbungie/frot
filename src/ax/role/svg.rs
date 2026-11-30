@@ -106,14 +106,22 @@ fn is_description(el: &Element) -> bool {
 /// cuts a subtree; `visibility:hidden` silences the element it is on and no
 /// further, since a descendant may be `visible` again.
 fn exposes(doc: &Document, id: NodeId, styles: Option<&Styles>) -> bool {
+    let shown = |n| styles.is_none_or(|s| s.visibility(n) == Visibility::Visible);
     doc.ax_children(id).any(|c| {
-        element(doc, c).is_some_and(|el| {
-            let shown = styles.is_none_or(|s| s.visibility(c) == Visibility::Visible);
-            !ax::excluded(doc, c, el)
-                && !is_description(el)
-                && !styles.is_some_and(|s| s.display_none(c))
-                && (shown && (has_role(doc, c) || has_text(doc, c, el)) || exposes(doc, c, styles))
-        })
+        // HTML text in a `<foreignObject>` is exposed text (`bl-74cb`, Chrome
+        // 158): `<svg><foreignObject><div>t</div></foreignObject></svg>` is a
+        // `graphics-document`; empty, or its text `visibility:hidden`, an `img`.
+        let html_text = |t: &String| {
+            !t.trim().is_empty() && shown(id) && context::has_ancestor(doc, c, &["foreignobject"])
+        };
+        matches!(&doc.node(c).kind, NodeKind::Text(t) if html_text(t))
+            || element(doc, c).is_some_and(|el| {
+                !ax::excluded(doc, c, el)
+                    && !is_description(el)
+                    && !styles.is_some_and(|s| s.display_none(c))
+                    && (shown(c) && (has_role(doc, c) || has_text(doc, c, el))
+                        || exposes(doc, c, styles))
+            })
     })
 }
 

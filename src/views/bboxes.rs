@@ -76,7 +76,7 @@ fn emit(
     match layout.rect(id) {
         Some(rect) => out.push(json!({
             "i": ordinals[id as usize],
-            "tag": el.name,
+            "tag": super::local_name::local_name(doc, id, el),
             "rect": rect,
             "text": direct_text(doc, id, styles),
         })),

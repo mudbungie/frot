@@ -123,3 +123,21 @@ fn a_templates_children_are_its_contents_nested_templates_included() {
     );
     assert_eq!(crate::views::text::text(&doc, None).trim(), "after");
 }
+
+/// SVG keeps its camelCase names, HTML does not (`bl-74cb`, Chrome 158).
+#[test]
+fn svg_names_keep_their_case() {
+    let s = serde_json::to_string(&j(
+        "<svg><foreignObject><foreignObject></foreignObject></foreignObject>\
+         <linearGradient></linearGradient><feBlend></feBlend></svg>",
+    ))
+    .unwrap();
+    for name in [
+        "foreignObject",
+        "foreignobject",
+        "linearGradient",
+        "feBlend",
+    ] {
+        assert!(s.contains(&format!("\"name\":\"{name}\"")), "{name}");
+    }
+}

@@ -182,6 +182,27 @@ fn fallback(name: &str) -> Option<bool> {
         .map(|&(_, ax)| ax)
 }
 
+/// SVG elements that are only ever referenced — a gradient, a clip path,
+/// `<defs>`, `<symbol>` — and so have no box where they stand, nor does
+/// anything inside them (Chrome 158, `bl-74cb`). Their text is still in
+/// `innerText` and the accessibility tree, so this is layout's alone, not
+/// `Document::unpainted`.
+pub fn svg_referenced_only(name: &str) -> bool {
+    const NAMES: &[&str] = &[
+        "clippath",
+        "defs",
+        "filter",
+        "lineargradient",
+        "marker",
+        "mask",
+        "pattern",
+        "radialgradient",
+        "stop",
+        "symbol",
+    ];
+    NAMES.contains(&name) || name.starts_with("fe")
+}
+
 /// Whether a UA paints `name`'s children at all — false for every
 /// [`FALLBACK_TAGS`] element, true for any other tag (a void element simply has
 /// no children to paint).

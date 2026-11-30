@@ -77,7 +77,7 @@ fn node_json(doc: &Document, id: NodeId) -> Value {
             }
             json!({
                 "type": "element",
-                "name": el.name,
+                "name": super::local_name::local_name(doc, id, el),
                 "attrs": Value::Object(attrs),
                 "children": children_json(doc, id),
             })
