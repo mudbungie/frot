@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toggle events</title>
+</head>
+<body>
+<div popover id="p1">one</div>
+<div popover id="p2">two</div>
+<div popover="manual" id="pm">manual</div>
+<div popover id="pc">cancelled</div>
+<details id="dt"><summary>s</summary>body</details>
+<details id="do" open><summary>o</summary>opened</details>
+<dialog id="dg">dialog</dialog>
+<dialog id="dc">cancel me</dialog>
+<p id="out"></p>
+<script>
+var log = [], closes = [];
+function L(s) { log.push(s); }
+['p1', 'p2', 'pm', 'pc', 'dt', 'do', 'dg', 'dc'].forEach(function (id) {
+  var el = document.getElementById(id);
+  ['beforetoggle', 'toggle', 'cancel', 'close'].forEach(function (type) {
+    el.addEventListener(type, function (e) {
+      (type === 'close' ? closes : log).push(id + ':' + type + (e.oldState ? '(' + e.oldState + '>' + e.newState + ')' : '') +
+        (e.cancelable ? ':c' : '') + (typeof ToggleEvent !== 'undefined' && e instanceof ToggleEvent ? ':T' : ''));
+    });
+  });
+});
+document.getElementById('pc').addEventListener('beforetoggle', function (e) {
+  if (e.newState === 'open') e.preventDefault();
+});
+document.getElementById('dc').addEventListener('cancel', function (e) { e.preventDefault(); });
+var p1 = document.getElementById('p1');
+L('a');
+p1.showPopover();
+L('b ' + p1.matches(':popover-open'));
+document.getElementById('p2').showPopover();
+L('c ' + p1.matches(':popover-open'));
+document.getElementById('pm').togglePopover();
+document.getElementById('pc').showPopover();
+L('d ' + document.getElementById('pc').matches(':popover-open'));
+document.getElementById('p2').hidePopover();
+document.getElementById('p2').showPopover();
+document.getElementById('p2').hidePopover();
+document.getElementById('dt').open = true;
+document.getElementById('dt').setAttribute('open', 'again');
+L('e');
+var dg = document.getElementById('dg');
+dg.show();
+L('f');
+dg.requestClose('rv');
+L('g ' + dg.open + ' ' + dg.returnValue);
+var dc = document.getElementById('dc');
+dc.showModal();
+dc.requestClose('x');
+L('h ' + dc.open);
+dc.close();
+L('i ' + typeof dg.requestClose + ' ' + typeof ToggleEvent);
+setTimeout(function () {
+  L('t');
+  document.getElementById('out').textContent = log.concat(closes).join(' ');
+}, 100);
+</script>
+</body>
+</html>

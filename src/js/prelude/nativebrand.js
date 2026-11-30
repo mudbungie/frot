@@ -85,6 +85,7 @@
     HTMLParamElement: 'value type',
     HTMLScriptElement: 'src type noModule charset async defer crossOrigin referrerPolicy text ' +
       'fetchPriority event htmlFor integrity',
+    HTMLDialogElement: 'show showModal close requestClose open returnValue',
     HTMLSourceElement: 'src type srcset sizes media width height',
     HTMLImageElement: 'decode alt src srcset crossOrigin useMap referrerPolicy isMap width height ' +
       'decoding loading fetchPriority naturalWidth naturalHeight complete name align hspace vspace ' +

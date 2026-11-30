@@ -1,0 +1,85 @@
+{
+ "stamp": {
+  "chrome": "158.0.8127.88",
+  "flags": [
+    "--headless=new",
+    "--hide-scrollbars",
+    "--disable-gpu",
+    "--disable-extensions",
+    "--disable-background-networking",
+    "--no-first-run",
+    "--no-default-browser-check"
+  ],
+  "viewport": [
+    1280,
+    720
+  ],
+  "virtual_time_ms": 10000,
+  "date": "2026-11-25",
+  "base": "http://fidelity.invalid/corpus/",
+  "recipe": [
+    "--css",
+    "--js"
+  ],
+  "bytes": {
+    "toggleevents.html": "b1c5c5f62cab07a854d3a594c703e27c15f84d2146c37561e63de1540680243c"
+  }
+},
+ "text": "manual\ns\nbody\no\nopened\n\na p1:beforetoggle(closed>open):c:T b true p2:beforetoggle(closed>open):c:T p1:beforetoggle(open>closed):T c false pm:beforetoggle(closed>open):c:T pc:beforetoggle(closed>open):c:T d false p2:beforetoggle(open>closed):T p2:beforetoggle(closed>open):c:T p2:beforetoggle(open>closed):T e dg:beforetoggle(closed>open):c:T f dg:cancel:c dg:beforetoggle(open>closed):T g false rv dc:beforetoggle(closed>open):c:T dc:cancel:c h true dc:beforetoggle(open>closed):T i function function do:toggle(closed>open):T p1:toggle(closed>closed):T pm:toggle(closed>open):T p2:toggle(closed>closed):T dt:toggle(closed>open):T dg:toggle(closed>closed):T dc:toggle(closed>closed):T t dg:close dc:close",
+ "links": [],
+ "forms": [],
+ "boxes": [
+  {"tag":"html","rects":1},
+  {"tag":"head","rects":0},
+  {"tag":"meta","rects":0},
+  {"tag":"title","rects":0},
+  {"tag":"body","rects":1},
+  {"tag":"div","rects":0},
+  {"tag":"div","rects":0},
+  {"tag":"div","rects":1},
+  {"tag":"div","rects":0},
+  {"tag":"details","rects":1},
+  {"tag":"summary","rects":1},
+  {"tag":"details","rects":1},
+  {"tag":"summary","rects":1},
+  {"tag":"dialog","rects":0},
+  {"tag":"dialog","rects":0},
+  {"tag":"p","rects":1},
+  {"tag":"script","rects":0}
+ ],
+ "ax": [
+  {"nodeId":"2","ignored":false,"role":{"type":"internalRole","value":"RootWebArea"},"chromeRole":{"type":"internalRole","value":144},"name":{"type":"computedString","value":"Toggle events","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"},{"type":"attribute","attribute":"aria-label","superseded":true},{"type":"relatedElement","value":{"type":"computedString","value":"Toggle events"},"nativeSource":"title"}]},"properties":[{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"focused","value":{"type":"booleanOrUndefined","value":true}},{"name":"url","value":{"type":"string","value":"http://fidelity.invalid/corpus/toggleevents.html"}}],"childIds":["16"],"backendDOMNodeId":2},
+  {"nodeId":"16","ignored":true,"ignoredReasons":[{"name":"uninteresting","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"2","childIds":["17"],"backendDOMNodeId":16},
+  {"nodeId":"17","ignored":true,"ignoredReasons":[{"name":"uninteresting","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"16","childIds":["5","7","10","15"],"backendDOMNodeId":17},
+  {"nodeId":"5","ignored":false,"role":{"type":"role","value":"group"},"chromeRole":{"type":"internalRole","value":93},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"},{"type":"attribute","attribute":"title"}]},"properties":[],"parentId":"17","childIds":["20"],"backendDOMNodeId":5},
+  {"nodeId":"7","ignored":false,"role":{"type":"role","value":"group"},"chromeRole":{"type":"internalRole","value":34},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"},{"type":"attribute","attribute":"title"}]},"properties":[],"parentId":"17","childIds":["8","9"],"backendDOMNodeId":7},
+  {"nodeId":"10","ignored":false,"role":{"type":"role","value":"group"},"chromeRole":{"type":"internalRole","value":34},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"},{"type":"attribute","attribute":"title"}]},"properties":[],"parentId":"17","childIds":["11","12"],"backendDOMNodeId":10},
+  {"nodeId":"15","ignored":false,"role":{"type":"role","value":"paragraph"},"chromeRole":{"type":"internalRole","value":133},"name":{"type":"computedString","value":"","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"}]},"properties":[],"parentId":"17","childIds":["32"],"backendDOMNodeId":15},
+  {"nodeId":"20","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"manual","sources":[{"type":"contents","value":{"type":"computedString","value":"manual"}}]},"properties":[],"parentId":"5","childIds":["-1000000015"],"backendDOMNodeId":20},
+  {"nodeId":"8","ignored":true,"ignoredReasons":[{"name":"uninteresting","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"7","childIds":["22"],"backendDOMNodeId":8},
+  {"nodeId":"22","ignored":false,"role":{"type":"internalRole","value":"DisclosureTriangle"},"chromeRole":{"type":"internalRole","value":37},"name":{"type":"computedString","value":"s","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"},{"type":"contents","value":{"type":"computedString","value":"s"}},{"type":"attribute","attribute":"title","superseded":true}]},"properties":[{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"expanded","value":{"type":"booleanOrUndefined","value":true}}],"parentId":"8","childIds":["23","24"],"backendDOMNodeId":22},
+  {"nodeId":"9","ignored":false,"role":{"type":"role","value":"generic"},"chromeRole":{"type":"internalRole","value":88},"name":{"type":"computedString","value":""},"properties":[],"parentId":"7","childIds":["25"],"backendDOMNodeId":9},
+  {"nodeId":"11","ignored":true,"ignoredReasons":[{"name":"uninteresting","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"10","childIds":["26"],"backendDOMNodeId":11},
+  {"nodeId":"26","ignored":false,"role":{"type":"internalRole","value":"DisclosureTriangle"},"chromeRole":{"type":"internalRole","value":37},"name":{"type":"computedString","value":"o","sources":[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"},{"type":"contents","value":{"type":"computedString","value":"o"}},{"type":"attribute","attribute":"title","superseded":true}]},"properties":[{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"expanded","value":{"type":"booleanOrUndefined","value":true}}],"parentId":"11","childIds":["27","28"],"backendDOMNodeId":26},
+  {"nodeId":"12","ignored":false,"role":{"type":"role","value":"generic"},"chromeRole":{"type":"internalRole","value":88},"name":{"type":"computedString","value":""},"properties":[],"parentId":"10","childIds":["29"],"backendDOMNodeId":12},
+  {"nodeId":"32","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"a p1:beforetoggle(closed>open):c:T b true p2:beforetoggle(closed>open):c:T p1:beforetoggle(open>closed):T c false pm:beforetoggle(closed>open):c:T pc:beforetoggle(closed>open):c:T d false p2:beforetoggle(open>closed):T p2:beforetoggle(closed>open):c:T p2:beforetoggle(open>closed):T e dg:beforetoggle(closed>open):c:T f dg:cancel:c dg:beforetoggle(open>closed):T g false rv dc:beforetoggle(closed>open):c:T dc:cancel:c h true dc:beforetoggle(open>closed):T i function function do:toggle(closed>open):T p1:toggle(closed>closed):T pm:toggle(closed>open):T p2:toggle(closed>closed):T dt:toggle(closed>open):T dg:toggle(closed>closed):T dc:toggle(closed>closed):T t dg:close dc:close","sources":[{"type":"contents","value":{"type":"computedString","value":"a p1:beforetoggle(closed>open):c:T b true p2:beforetoggle(closed>open):c:T p1:beforetoggle(open>closed):T c false pm:beforetoggle(closed>open):c:T pc:beforetoggle(closed>open):c:T d false p2:beforetoggle(open>closed):T p2:beforetoggle(closed>open):c:T p2:beforetoggle(open>closed):T e dg:beforetoggle(closed>open):c:T f dg:cancel:c dg:beforetoggle(open>closed):T g false rv dc:beforetoggle(closed>open):c:T dc:cancel:c h true dc:beforetoggle(open>closed):T i function function do:toggle(closed>open):T p1:toggle(closed>closed):T pm:toggle(closed>open):T p2:toggle(closed>closed):T dt:toggle(closed>open):T dg:toggle(closed>closed):T dc:toggle(closed>closed):T t dg:close dc:close"}}]},"properties":[],"parentId":"15","childIds":["-1000000024","-1000000025","-1000000026","-1000000027"],"backendDOMNodeId":32},
+  {"nodeId":"-1000000015","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"manual"},"properties":[],"parentId":"20","childIds":[]},
+  {"nodeId":"23","ignored":true,"ignoredReasons":[{"name":"presentationalRole","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"22","childIds":["-1000000009"],"backendDOMNodeId":23},
+  {"nodeId":"-1000000009","ignored":true,"ignoredReasons":[{"name":"presentationalRole","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"23","childIds":[]},
+  {"nodeId":"24","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"s","sources":[{"type":"contents","value":{"type":"computedString","value":"s"}}]},"properties":[],"parentId":"22","childIds":["-1000000016"],"backendDOMNodeId":24},
+  {"nodeId":"25","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"body","sources":[{"type":"contents","value":{"type":"computedString","value":"body"}}]},"properties":[],"parentId":"9","childIds":["-1000000017"],"backendDOMNodeId":25},
+  {"nodeId":"27","ignored":true,"ignoredReasons":[{"name":"presentationalRole","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"26","childIds":["-1000000010"],"backendDOMNodeId":27},
+  {"nodeId":"-1000000010","ignored":true,"ignoredReasons":[{"name":"presentationalRole","value":{"type":"boolean","value":true}}],"role":{"type":"role","value":"none"},"chromeRole":{"type":"internalRole","value":0},"parentId":"27","childIds":[]},
+  {"nodeId":"28","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"o","sources":[{"type":"contents","value":{"type":"computedString","value":"o"}}]},"properties":[],"parentId":"26","childIds":["-1000000018"],"backendDOMNodeId":28},
+  {"nodeId":"29","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"opened","sources":[{"type":"contents","value":{"type":"computedString","value":"opened"}}]},"properties":[],"parentId":"12","childIds":["-1000000019"],"backendDOMNodeId":29},
+  {"nodeId":"-1000000024","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"a p1:beforetoggle(closed>open):c:T b true p2:beforetoggle(closed>open):c:T p1:beforetoggle(open>closed):T c false pm:beforetoggle(closed>open):c:T pc:beforetoggle(closed>open):c:T d false "},"properties":[],"parentId":"32","childIds":[]},
+  {"nodeId":"-1000000025","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"p2:beforetoggle(open>closed):T p2:beforetoggle(closed>open):c:T p2:beforetoggle(open>closed):T e dg:beforetoggle(closed>open):c:T f dg:cancel:c dg:beforetoggle(open>closed):T g false rv "},"properties":[],"parentId":"32","childIds":[]},
+  {"nodeId":"-1000000026","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"dc:beforetoggle(closed>open):c:T dc:cancel:c h true dc:beforetoggle(open>closed):T i function function do:toggle(closed>open):T p1:toggle(closed>closed):T pm:toggle(closed>open):T "},"properties":[],"parentId":"32","childIds":[]},
+  {"nodeId":"-1000000027","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"p2:toggle(closed>closed):T dt:toggle(closed>open):T dg:toggle(closed>closed):T dc:toggle(closed>closed):T t dg:close dc:close"},"properties":[],"parentId":"32","childIds":[]},
+  {"nodeId":"-1000000016","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"s"},"properties":[],"parentId":"24","childIds":[]},
+  {"nodeId":"-1000000017","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"body"},"properties":[],"parentId":"25","childIds":[]},
+  {"nodeId":"-1000000018","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"o"},"properties":[],"parentId":"28","childIds":[]},
+  {"nodeId":"-1000000019","ignored":false,"role":{"type":"internalRole","value":"InlineTextBox"},"chromeRole":{"type":"internalRole","value":101},"name":{"type":"computedString","value":"opened"},"properties":[],"parentId":"29","childIds":[]}
+ ],
+ "ua_shadow": [39,8,40,41,9,42,43,44,11,45,46,12,47,48]
+}

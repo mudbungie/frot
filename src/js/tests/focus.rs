@@ -90,3 +90,17 @@ fn checked_selected_and_indeterminate_are_state() {
     .unwrap();
     assert_eq!(got, "false true true false false true true true true true");
 }
+
+/// `ToggleEvent`, as Firefox 153.0esr has it (`bl-ed2e`, read on the rig).
+#[test]
+fn toggle_event_is_firefox_shaped() {
+    assert_eq!(
+        eval(
+            "var e=new ToggleEvent('x',{oldState:'a',newState:'b',cancelable:true}),f=new ToggleEvent('y');\
+             return [Object.getOwnPropertyNames(ToggleEvent.prototype).join(' '),e.oldState,e.newState,\
+             e.cancelable,JSON.stringify(f.oldState),f.source,ToggleEvent.length,e instanceof Event,\
+             t(function(){return new ToggleEvent()})].join('|')"
+        ),
+        "oldState newState source constructor|a|b|true|\"\"||1|true|TypeError"
+    );
+}

@@ -1157,6 +1157,18 @@ that, a page walking any of them read frot's implementation instead.
   > focuses its first `autofocus` descendant. Not modelled: a modal dialog
   > making the rest of the page inert, light dismiss between popovers, and
   > the focus a closed dialog hands back.
+  > *(2026-11-24, `bl-ed2e`: the toggle events are modelled —
+  > `prelude/toggle.js`, measured on Firefox 153.0esr and Chrome 158,
+  > `tests/fixtures/fidelity/toggleevents.html`. Showing a popover or dialog
+  > fires a cancelable `beforetoggle` (ToggleEvent, closed→open) first, and a
+  > cancelled one is not shown; hiding — by `hidePopover()`, `close()` or an
+  > auto popover's light dismiss — fires it open→closed, not cancelable. A
+  > `toggle` follows on a later task, coalesced per element (the first
+  > change's `oldState`, the last's `newState`, re-queued at the back), and a
+  > `<details>` whose `open` attribute comes or goes, the parser's included,
+  > fires `toggle` alone. `dialog.requestClose(v)` fires a cancelable `cancel`
+  > and, uncancelled, closes with `v`. `close` and `toggle` tasks run in queue
+  > order, as Firefox runs them; Chrome runs every `toggle` first.)*
 - **EventTarget is one interface, not a per-object stamp (`bl-6438`).** Its three
   methods live on `EventTarget.prototype` over the one listener registry
   (`events.js`, split out of `loop.js`, which keeps only WHEN the host fires), and

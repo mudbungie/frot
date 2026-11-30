@@ -186,10 +186,10 @@ pub const SOURCE: &str = concat!(
     include_str!("prelude/streampipe.js"),
     include_str!("prelude/streamiter.js"),
     include_str!("prelude/streamxform.js"),
-    // Focus management (bl-3a36): activeElement + focus()/blur() — after
-    // events.js, because moving focus dispatches blur/focus through
-    // Node.dispatchEvent.
+    // Focus (bl-3a36) and toggle events (bl-ed2e) — after events.js: both
+    // dispatch through Node.dispatchEvent.
     include_str!("prelude/focus.js"),
+    include_str!("prelude/toggle.js"),
     "\n",
     // Observers (bl-07ab). observer.js is the GENUINE MutationObserver seam: it
     // captures the five raw mutation syscalls and republishes them wrapped, so
