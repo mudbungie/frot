@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.11](https://github.com/mudbungie/frot/compare/v0.0.10...v0.0.11) - 2026-12-01
+
+### Changes
+
+- an offline oracle that compares frot's ClientHello with the recorded Firefox 153.0esr one, byte for byte, modulo the random fields [bl-aaa7]
+- byte-exact Firefox 153 ClientHello via a fork of rustls (Mark ruled C, fork route, 2026-12-01) — design pass: fork shape, publishability on crates.io, what Firefox advertises that rustls cannot negotiate, HTTP/2 preface, NSS-static alternative weighed [bl-29b5]
+
 ## [0.0.10](https://github.com/mudbungie/frot/compare/v0.0.9...v0.0.10) - 2026-11-29
 
 ### Changes
