@@ -28,7 +28,10 @@ rust-version = "1.95"
 # vendored in tests/fixtures/licenses/. Fixtures that only need a *shape*
 # (tests/fixtures/needs/) are synthetic instead, so nothing third-party is
 # redistributed for them at all.
-exclude = ["tests/fixtures/"]
+#
+# docs/design/identity-evidence/ is excluded for size alone: recorded handshakes,
+# survey tables and a prototype patch that only the design doc reads.
+exclude = ["tests/fixtures/", "docs/design/identity-evidence/"]
 
 [lib]
 name = "frot"

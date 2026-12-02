@@ -1,0 +1,125 @@
+// usage: probe hello HOST PORT          -- send one ClientHello, exit
+//        probe survey HOSTS_FILE [stock] -- full handshake per host, print negotiated facts
+use rustls::client::ClientHelloShape;
+use rustls::compress::{CertDecompressor, DecompressionFailed};
+use rustls::crypto::aws_lc_rs::{self, cipher_suite as cs, kx_group};
+use rustls::crypto::CryptoProvider;
+use rustls::{CertificateCompressionAlgorithm, ClientConfig, ClientConnection, RootCertStore};
+use std::io::{Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+static FIREFOX_153: ClientHelloShape = ClientHelloShape {
+    extension_order: &[0, 23, 65281, 10, 11, 35, 16, 5, 34, 18, 51, 42, 43, 13, 44, 45, 28, 27, 65037],
+    cipher_suites: &[
+        0x1301, 0x1303, 0x1302, 0xc02b, 0xc02f, 0xcca9, 0xcca8, 0xc02c, 0xc030, 0xc00a, 0xc013, 0xc014,
+        0x009c, 0x009d, 0x002f, 0x0035,
+    ],
+    groups: &[4588, 29, 23, 24, 25, 256, 257],
+    extra_key_shares: &[23],
+    signature_schemes: &[
+        0x0403, 0x0503, 0x0603, 0x0804, 0x0805, 0x0806, 0x0401, 0x0501, 0x0601, 0x0203, 0x0201,
+    ],
+    delegated_credentials: &[0x0403, 0x0503, 0x0603, 0x0203],
+    record_size_limit: Some(16385),
+    signed_certificate_timestamp: true,
+    renegotiation_info: true,
+    ech_grease: true,
+};
+
+static USED: AtomicU16 = AtomicU16::new(0);
+#[derive(Debug)]
+struct Spy(&'static dyn CertDecompressor);
+impl CertDecompressor for Spy {
+    fn decompress(&self, i: &[u8], o: &mut [u8]) -> Result<(), DecompressionFailed> {
+        USED.store(u16::from(self.algorithm()), Ordering::SeqCst);
+        self.0.decompress(i, o)
+    }
+    fn algorithm(&self) -> CertificateCompressionAlgorithm {
+        self.0.algorithm()
+    }
+}
+#[derive(Debug)]
+struct ZstdStub;
+impl CertDecompressor for ZstdStub {
+    fn decompress(&self, _: &[u8], _: &mut [u8]) -> Result<(), DecompressionFailed> {
+        USED.store(3, Ordering::SeqCst);
+        Err(DecompressionFailed)
+    }
+    fn algorithm(&self) -> CertificateCompressionAlgorithm {
+        CertificateCompressionAlgorithm::Zstd
+    }
+}
+static ZLIB: Spy = Spy(rustls::compress::ZLIB_DECOMPRESSOR);
+static BROTLI: Spy = Spy(rustls::compress::BROTLI_DECOMPRESSOR);
+
+fn config(shaped: bool) -> Arc<ClientConfig> {
+    let provider = CryptoProvider {
+        cipher_suites: vec![
+            cs::TLS13_AES_128_GCM_SHA256, cs::TLS13_CHACHA20_POLY1305_SHA256, cs::TLS13_AES_256_GCM_SHA384,
+            cs::TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, cs::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+            cs::TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, cs::TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+            cs::TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, cs::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+        ],
+        kx_groups: vec![kx_group::X25519MLKEM768, kx_group::X25519, kx_group::SECP256R1, kx_group::SECP384R1],
+        ..aws_lc_rs::default_provider()
+    };
+    let mut roots = RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let mut c = ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])
+        .unwrap()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    c.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    if shaped {
+        c.cert_decompressors = vec![&ZLIB, &BROTLI, &ZstdStub];
+        c.hello_shape = Some(&FIREFOX_153);
+    }
+    Arc::new(c)
+}
+
+fn dial(host: &str, port: u16) -> std::io::Result<TcpStream> {
+    let addr = (host, port).to_socket_addrs()?.next().ok_or(std::io::ErrorKind::NotFound)?;
+    let s = TcpStream::connect_timeout(&addr, Duration::from_secs(8))?;
+    s.set_read_timeout(Some(Duration::from_secs(8)))?;
+    Ok(s)
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    if a[1] == "hello" {
+        let mut sock = dial(&a[2], a[3].parse().unwrap()).unwrap();
+        let mut conn = ClientConnection::new(config(a.len() < 5), a[2].clone().try_into().unwrap()).unwrap();
+        conn.write_tls(&mut sock).unwrap();
+        let mut b = [0u8; 16];
+        let _ = sock.read(&mut b);
+        return;
+    }
+    let cfg = config(a.len() < 4);
+    for host in std::fs::read_to_string(&a[2]).unwrap().split_whitespace() {
+        USED.store(0, Ordering::SeqCst);
+        let res = (|| -> Result<String, String> {
+            let mut sock = dial(host, 443).map_err(|e| format!("tcp {e}"))?;
+            let mut conn = ClientConnection::new(cfg.clone(), host.to_string().try_into().unwrap()).unwrap();
+            while conn.is_handshaking() {
+                conn.complete_io(&mut sock).map_err(|e| format!("tls {e}"))?;
+            }
+            let out = format!(
+                "ok {:?} {:?} {:?} alpn={}",
+                conn.protocol_version().unwrap(),
+                conn.negotiated_cipher_suite().unwrap().suite(),
+                conn.negotiated_key_exchange_group().map(|g| g.name()),
+                String::from_utf8_lossy(conn.alpn_protocol().unwrap_or(b"-")),
+            );
+            conn.send_close_notify();
+            let _ = conn.write_tls(&mut sock);
+            let _ = sock.flush();
+            Ok(out)
+        })();
+        let r = match res { Ok(s) => s, Err(s) => format!("FAIL {s}") };
+        println!("{host} certcomp={} {r}", USED.load(Ordering::SeqCst));
+    }
+}

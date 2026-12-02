@@ -1,0 +1,389 @@
+diff --git a/src/client/builder.rs b/src/client/builder.rs
+index ccecde2..97c5717 100644
+--- a/src/client/builder.rs
++++ b/src/client/builder.rs
+@@ -185,6 +185,7 @@ impl ConfigBuilder<ClientConfig, WantsClientCert> {
+             cert_compression_cache: Arc::new(compress::CompressionCache::default()),
+             cert_decompressors: compress::default_cert_decompressors().to_vec(),
+             ech_mode: self.state.client_ech_mode,
++            hello_shape: None,
+             send_ticket_request: None,
+         }
+     }
+diff --git a/src/client/client_conn.rs b/src/client/client_conn.rs
+index 3ce1245..5406871 100644
+--- a/src/client/client_conn.rs
++++ b/src/client/client_conn.rs
+@@ -288,6 +288,9 @@ pub struct ClientConfig {
+     /// How to offer Encrypted Client Hello (ECH). The default is to not offer ECH.
+     pub(super) ech_mode: Option<EchMode>,
+ 
++    /// A fixed ClientHello shape. The default is rustls's own.
++    pub hello_shape: Option<&'static super::shape::ClientHelloShape>,
++
+     /// Request a specific number of TLS 1.3 session tickets via [RFC 9149].
+     ///
+     /// Set to `None` to disable sending the extension (the default).
+diff --git a/src/client/common.rs b/src/client/common.rs
+index 9afa0c3..b23c5bb 100644
+--- a/src/client/common.rs
++++ b/src/client/common.rs
+@@ -39,6 +39,7 @@ pub(super) struct ClientHelloDetails {
+     pub(super) sent_extensions: Vec<ExtensionType>,
+     pub(super) extension_order_seed: u16,
+     pub(super) offered_cert_compression: bool,
++    pub(super) extra_key_shares: Vec<Box<dyn crate::crypto::ActiveKeyExchange>>,
+ }
+ 
+ impl ClientHelloDetails {
+@@ -48,6 +49,7 @@ impl ClientHelloDetails {
+             sent_extensions: Vec::new(),
+             extension_order_seed,
+             offered_cert_compression: false,
++            extra_key_shares: Vec::new(),
+         }
+     }
+ 
+diff --git a/src/client/hs.rs b/src/client/hs.rs
+index ffa84ef..20c5704 100644
+--- a/src/client/hs.rs
++++ b/src/client/hs.rs
+@@ -26,8 +26,11 @@ use crate::enums::{
+ use crate::error::{Error, PeerIncompatible, PeerMisbehaved};
+ use crate::hash_hs::HandshakeHashBuffer;
+ use crate::log::{debug, trace};
+-use crate::msgs::base::Payload;
+-use crate::msgs::enums::{Compression, ExtensionType};
++use crate::msgs::base::{Payload, PayloadU16, PayloadU8};
++use crate::msgs::enums::{Compression, ExtensionType, HpkeAead, HpkeKdf};
++use crate::msgs::handshake::{EncryptedClientHelloOuter, HpkeSymmetricCipherSuite};
++use crate::enums::SignatureScheme;
++use crate::NamedGroup;
+ use crate::msgs::handshake::{
+     CertificateStatusRequest, ClientExtensions, ClientExtensionsInput, ClientHelloPayload,
+     ClientSessionTicket, ClientTicketRequest, EncryptedClientHello, HandshakeMessagePayload,
+@@ -138,7 +141,7 @@ impl ClientHelloInput {
+     }
+ 
+     pub(super) fn start_handshake(
+-        self,
++        mut self,
+         extra_exts: ClientExtensionsInput<'static>,
+         cx: &mut ClientContext<'_>,
+     ) -> NextStateOrError<'static> {
+@@ -161,6 +164,16 @@ impl ClientHelloInput {
+             None
+         };
+ 
++        if let Some(shape) = self.config.hello_shape.filter(|_| key_share.is_some()) {
++            for group in shape.extra_key_shares {
++                let skxg = self
++                    .config
++                    .find_kx_group(NamedGroup::from(*group), ProtocolVersion::TLSv1_3)
++                    .ok_or(Error::General("shaped key share without a provider group".into()))?;
++                self.hello.extra_key_shares.push(skxg.start()?);
++            }
++        }
++
+         let ech_state = match self.config.ech_mode.as_ref() {
+             Some(EchMode::Enable(ech_config)) => {
+                 Some(ech_config.state(self.server_name.clone(), &self.config)?)
+@@ -296,6 +309,11 @@ fn emit_client_hello_for_retry(
+                 shares.push(KeyShareEntry::new(component_group, component_share));
+             }
+         }
++        if retryreq.is_none() {
++            for extra in &input.hello.extra_key_shares {
++                shares.push(KeyShareEntry::new(extra.group(), extra.pub_key()));
++            }
++        }
+ 
+         exts.key_shares = Some(shares);
+     }
+@@ -357,6 +375,31 @@ fn emit_client_hello_for_retry(
+         }
+     }
+ 
++    if let Some(shape) = config.hello_shape {
++        exts.named_groups = Some(shape.groups.iter().map(|g| NamedGroup::from(*g)).collect());
++        exts.signature_schemes = Some(
++            shape
++                .signature_schemes
++                .iter()
++                .map(|s| SignatureScheme::from(*s))
++                .collect(),
++        );
++        exts.renegotiation_info = shape
++            .renegotiation_info
++            .then(|| PayloadU8::new(Vec::new()));
++        exts.sct_request = shape.signed_certificate_timestamp.then_some(());
++        exts.record_size_limit = shape.record_size_limit;
++        exts.delegated_credentials = Some(
++            shape
++                .delegated_credentials
++                .iter()
++                .map(|s| SignatureScheme::from(*s))
++                .collect::<Vec<_>>(),
++        )
++        .filter(|schemes| !schemes.is_empty());
++        exts.fixed_order = Some(shape.extension_order);
++    }
++
+     // Do we have a SessionID or ticket cached for this host?
+     let tls13_session = prepare_resumption(&input.resuming, &mut exts, suite, cx, config);
+ 
+@@ -374,9 +417,18 @@ fn emit_client_hello_for_retry(
+         })
+         .collect();
+ 
+-    if supported_versions.tls12 {
++    match config.hello_shape {
++        Some(shape) => {
++            cipher_suites = shape.cipher_suites.iter().map(|c| CipherSuite::from(*c)).collect();
++            if !shape.renegotiation_info {
++                cipher_suites.push(CipherSuite::TLS_EMPTY_RENEGOTIATION_INFO_SCSV);
++            }
++        }
+         // We don't do renegotiation at all, in fact.
+-        cipher_suites.push(CipherSuite::TLS_EMPTY_RENEGOTIATION_INFO_SCSV);
++        None if supported_versions.tls12 => {
++            cipher_suites.push(CipherSuite::TLS_EMPTY_RENEGOTIATION_INFO_SCSV)
++        }
++        None => {}
+     }
+ 
+     let mut chp_payload = ClientHelloPayload {
+@@ -388,7 +440,11 @@ fn emit_client_hello_for_retry(
+         extensions: exts,
+     };
+ 
+-    let ech_grease_ext = config
++    let nss_grease = config
++        .hello_shape
++        .filter(|shape| shape.ech_grease && retryreq.is_none())
++        .map(|_| nss_grease_ext(config.provider.secure_random));
++    let ech_grease_ext = nss_grease.or_else(|| config
+         .ech_mode
+         .as_ref()
+         .and_then(|mode| match mode {
+@@ -398,7 +454,7 @@ fn emit_client_hello_for_retry(
+                 &chp_payload,
+             )),
+             _ => None,
+-        });
++        }));
+ 
+     match (cx.data.ech_status, &mut ech_state) {
+         // If we haven't offered ECH, or have offered ECH but got a non-rejecting HRR, then
+@@ -527,6 +583,27 @@ fn emit_client_hello_for_retry(
+     })
+ }
+ 
++/// A GREASE ECH extension as NSS builds one (`tls13_MaybeGreaseEch`): HKDF-SHA256,
++/// AES-128-GCM or ChaCha20-Poly1305 by one random bit, a random config id, a
++/// 32-byte `enc`, and a payload the length of a padded inner hello plus its tag.
++fn nss_grease_ext(rng: &'static dyn crate::crypto::SecureRandom) -> Result<EncryptedClientHello, Error> {
++    const PAYLOAD: usize = 223 + 16; // prototype: the first-hello length only
++    let mut raw = vec![0u8; 34 + PAYLOAD];
++    rng.fill(&mut raw)?;
++    Ok(EncryptedClientHello::Outer(EncryptedClientHelloOuter {
++        cipher_suite: HpkeSymmetricCipherSuite {
++            kdf_id: HpkeKdf::HKDF_SHA256,
++            aead_id: match raw[0] & 1 {
++                1 => HpkeAead::AES_128_GCM,
++                _ => HpkeAead::CHACHA20_POLY_1305,
++            },
++        },
++        config_id: raw[1],
++        enc: PayloadU16::new(raw[2..34].to_vec()),
++        payload: PayloadU16::new(raw[34..].to_vec()),
++    }))
++}
++
+ /// Prepares `exts` and `cx` with TLS 1.2 or TLS 1.3 session
+ /// resumption.
+ ///
+diff --git a/src/client/shape.rs b/src/client/shape.rs
+new file mode 100644
+index 0000000..ec9f5ac
+--- /dev/null
++++ b/src/client/shape.rs
+@@ -0,0 +1,27 @@
++//! A fixed ClientHello shape (fork addition): the wire lists a persona pins.
++
++/// What the ClientHello must look like on the wire, where that differs from
++/// what rustls would emit on its own. Lists are complete and in wire order.
++#[derive(Debug)]
++pub struct ClientHelloShape {
++    /// Extension types in wire order. `pre_shared_key` is always last.
++    pub extension_order: &'static [u16],
++    /// Cipher suites. One the provider lacks is advertised and never negotiated.
++    pub cipher_suites: &'static [u16],
++    /// `supported_groups`. One the provider lacks is advertised and never negotiated.
++    pub groups: &'static [u16],
++    /// Provider groups that get a key share of their own after the first.
++    pub extra_key_shares: &'static [u16],
++    /// `signature_algorithms`.
++    pub signature_schemes: &'static [u16],
++    /// `delegated_credentials` schemes; empty sends no extension.
++    pub delegated_credentials: &'static [u16],
++    /// `record_size_limit`.
++    pub record_size_limit: Option<u16>,
++    /// Send an empty `signed_certificate_timestamp`.
++    pub signed_certificate_timestamp: bool,
++    /// Send `renegotiation_info` instead of the SCSV cipher suite.
++    pub renegotiation_info: bool,
++    /// Send a GREASE `encrypted_client_hello` in NSS's form.
++    pub ech_grease: bool,
++}
+diff --git a/src/client/tls13.rs b/src/client/tls13.rs
+index 5f15f36..98c8cd3 100644
+--- a/src/client/tls13.rs
++++ b/src/client/tls13.rs
+@@ -108,7 +108,7 @@ pub(super) fn handle_server_hello(
+         _ => None,
+     };
+ 
+-    let our_key_share = KeyExchangeChoice::new(&config, cx, our_key_share, their_key_share)
++    let our_key_share = KeyExchangeChoice::new(&config, cx, our_key_share, their_key_share, &mut hello.extra_key_shares)
+         .map_err(|_| {
+             cx.common.send_fatal_alert(
+                 AlertDescription::IllegalParameter,
+@@ -261,11 +261,20 @@ impl KeyExchangeChoice {
+         cx: &mut ClientContext<'_>,
+         our_key_share: Box<dyn ActiveKeyExchange>,
+         their_key_share: &KeyShareEntry,
++        extra: &mut Vec<Box<dyn ActiveKeyExchange>>,
+     ) -> Result<Self, ()> {
+         if our_key_share.group() == their_key_share.group {
+             return Ok(Self::Whole(our_key_share));
+         }
+ 
++        if let Some(i) = extra.iter().position(|k| k.group() == their_key_share.group) {
++            let skxg = config
++                .find_kx_group(their_key_share.group, ProtocolVersion::TLSv1_3)
++                .ok_or(())?;
++            cx.common.kx_state = KxState::Start(skxg);
++            return Ok(Self::Whole(extra.swap_remove(i)));
++        }
++
+         let (component_group, _) = our_key_share
+             .hybrid_component()
+             .ok_or(())?;
+diff --git a/src/lib.rs b/src/lib.rs
+index 8652415..18b09c4 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -586,6 +586,7 @@ pub mod client {
+     mod ech;
+     pub(super) mod handy;
+     mod hs;
++    mod shape;
+     #[cfg(test)]
+     mod test;
+     #[cfg(feature = "tls12")]
+@@ -600,6 +601,7 @@ pub mod client {
+     #[cfg(feature = "std")]
+     pub use client_conn::{ClientConnection, WriteEarlyData};
+     pub use ech::{EchConfig, EchGreaseConfig, EchMode, EchStatus};
++    pub use shape::ClientHelloShape;
+     pub use handy::AlwaysResolvesClientRawPublicKeys;
+     #[cfg(any(feature = "std", feature = "hashbrown"))]
+     pub use handy::ClientSessionMemoryCache;
+diff --git a/src/msgs/enums.rs b/src/msgs/enums.rs
+index 264dc13..0e1acdb 100644
+--- a/src/msgs/enums.rs
++++ b/src/msgs/enums.rs
+@@ -126,6 +126,8 @@ enum_builder! {
+         ServerCertificateType => 0x0014,
+         Padding => 0x0015,
+         ExtendedMasterSecret => 0x0017,
++        RecordSizeLimit => 0x001c,
++        DelegatedCredential => 0x0022,
+         CompressCertificate => 0x001b,
+         SessionTicket => 0x0023,
+         PreSharedKey => 0x0029,
+diff --git a/src/msgs/handshake.rs b/src/msgs/handshake.rs
+index 19a9ce3..b3194bc 100644
+--- a/src/msgs/handshake.rs
++++ b/src/msgs/handshake.rs
+@@ -972,7 +972,22 @@ extension_struct! {
+         /// Encrypted client hello outer extensions (draft-ietf-tls-esni)
+         ExtensionType::EncryptedClientHelloOuterExtensions =>
+             pub(crate) encrypted_client_hello_outer: Option<Vec<ExtensionType>>,
++
++        /// Signed certificate timestamps are requested (RFC6962)
++        ExtensionType::SCT =>
++            pub(crate) sct_request: Option<()>,
++
++        /// Record size limit (RFC8449)
++        ExtensionType::RecordSizeLimit =>
++            pub(crate) record_size_limit: Option<u16>,
++
++        /// Delegated credential schemes (RFC9345)
++        ExtensionType::DelegatedCredential =>
++            pub(crate) delegated_credentials: Option<Vec<SignatureScheme>>,
+     } + {
++        /// A fixed wire order, replacing the random one.
++        pub(crate) fixed_order: Option<&'static [u16]>,
++
+         /// Order randomization seed.
+         pub(crate) order_seed: u16,
+ 
+@@ -1008,6 +1023,10 @@ impl ClientExtensions<'_> {
+             transport_parameters_draft,
+             encrypted_client_hello,
+             encrypted_client_hello_outer,
++            sct_request,
++            record_size_limit,
++            delegated_credentials,
++            fixed_order,
+             order_seed,
+             contiguous_extensions,
+         } = self;
+@@ -1036,6 +1055,10 @@ impl ClientExtensions<'_> {
+             transport_parameters_draft: transport_parameters_draft.map(|x| x.into_owned()),
+             encrypted_client_hello,
+             encrypted_client_hello_outer,
++            sct_request,
++            record_size_limit,
++            delegated_credentials,
++            fixed_order,
+             order_seed,
+             contiguous_extensions,
+         }
+@@ -1090,6 +1113,14 @@ impl ClientExtensions<'_> {
+             let seed = ((self.order_seed as u32) << 16) | (u16::from(*new_ext) as u32);
+             low_quality_integer_hash(seed)
+         });
++        if let Some(fixed) = self.fixed_order {
++            order.sort_by_key(|ext| {
++                fixed
++                    .iter()
++                    .position(|f| *f == u16::from(*ext))
++                    .unwrap_or(usize::MAX)
++            });
++        }
+ 
+         order
+     }
+@@ -1729,6 +1760,10 @@ extension_struct! {
+     pub(crate) struct CertificateExtensions<'a> {
+         ExtensionType::StatusRequest =>
+             pub(crate) status: Option<CertificateStatus<'a>>,
++        ExtensionType::SCT =>
++            pub(crate) sct_list: Option<Payload<'a>>,
++        ExtensionType::DelegatedCredential =>
++            pub(crate) delegated_credential: Option<Payload<'a>>,
+     }
+ }
+ 
+@@ -1736,6 +1771,8 @@ impl CertificateExtensions<'_> {
+     fn into_owned(self) -> CertificateExtensions<'static> {
+         CertificateExtensions {
+             status: self.status.map(|s| s.into_owned()),
++            sct_list: self.sct_list.map(|s| s.into_owned()),
++            delegated_credential: self.delegated_credential.map(|s| s.into_owned()),
+         }
+     }
+ }
