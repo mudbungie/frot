@@ -5,7 +5,7 @@
 //! that read it live elsewhere. Nothing here is computed; everything here is a
 //! measured fact of Mozilla Firefox 153.0esr.
 
-use super::{BrowserProfile, CivilDate, H2Profile, TlsProfile};
+use super::{BrowserProfile, CivilDate, EchGrease, H2Profile, TlsProfile};
 
 /// The pinned persona: Mozilla Firefox 153.0esr, linux-x86_64 en-US
 /// (identity.md §2). Captured 2026-08-11 via Marionette from Gecko's own
@@ -70,6 +70,18 @@ pub const FIREFOX_153_ESR: BrowserProfile = BrowserProfile {
         ],
         record_size_limit: 16_385,
         cert_compression: &[1, 2, 3], // zlib, brotli, zstd
+        // The rest of §16.1's first-hello table, read off the wire 2026-12-01.
+        delegated_credentials: &[0x0403, 0x0503, 0x0603, 0x0203],
+        point_formats: &[0], // uncompressed
+        psk_modes: &[1],     // psk_dhe_ke
+        versions: &[0x0304, 0x0303],
+        // HKDF-SHA256; AES-128-GCM or ChaCha20-Poly1305; 32-byte key; 239 bytes.
+        ech_grease: EchGrease {
+            kdf: 1,
+            aeads: &[1, 3],
+            enc_len: 32,
+            payload_len: 239,
+        },
     },
     h2: H2Profile {
         header_table_size: 65_536,

@@ -3548,7 +3548,8 @@ C++ toolchain is needed.
 
 Everything in this section was measured or built on 2026-12-01 unless it says
 otherwise. The captures, scripts, survey results and the prototype patch are
-tracked in `docs/design/identity-evidence/`.
+tracked in `docs/design/identity-evidence/`, except the first-hello fixture,
+which the oracle reads from `src/fetch/transport/recorder/` (§16.7).
 
 ### 16.1 The target, read off the wire
 
@@ -3803,6 +3804,25 @@ switch flips it to equality and deletes the residual assertions it closes.
 JA4 computed from the wire then equals JA4 computed from the profile
 (`t13d1617h2_86a278354501_3cbfd9057e0d`), which §12 has asserted *unequal*
 since Option C.
+
+> **Built, 2026-12-01 (`bl-aaa7`).** `src/fetch/transport/recorder/hello_tests.rs`,
+> with the first-hello fixture moved beside it
+> (`recorder/firefox-153.0esr-fresh.hex`; the other five stay in
+> `identity-evidence/`). The hello is cut into named fields (record header,
+> handshake header, version, random, session id, cipher suites, compression,
+> extensions length, extension order, one field per extension); `mask` is the
+> §16.1 list's only home in code. The equality test compares the list of
+> fields that differ with a ledger, `RESIDUALS`, and asserts the masked bytes
+> are equal exactly when the ledger is empty — so `bl-b225` deletes rows and
+> rewrites nothing. On stock rustls 0.23 the ledger is 14 rows: the two
+> header lengths and the extensions length (consequences), cipher suites
+> (9 AEAD + `00ff`), extension order (shuffled), and extensions 65281 (not
+> sent), 10 (4 of 7 groups), 34, 18 (not sent), 51 (2 shares), 13 (rustls's
+> order, with ed25519/ed448, no SHA-1), 28, 27 and 65037 (not sent). Every
+> other field — 0, 23, 11, 35, 16, 5, 43, 45, version, session id length,
+> compression — is already byte-equal. The profile gained the facts the
+> fixture test needs: delegated-credential schemes, point formats, PSK modes,
+> supported versions and the ECH placeholder's shape (`EchGrease`).
 
 **Live (`bl-e5c7`).** §3.23's method: medium.com and
 npmjs.com/package/react, at least 16 requests each, the pinned Firefox as

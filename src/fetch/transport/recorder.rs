@@ -120,8 +120,8 @@ fn spawn_recorder() -> (u16, mpsc::Receiver<Vec<u8>>) {
     (port, rx)
 }
 
-/// One real ClientHello, taken off the wire through the production path.
-fn capture() -> ClientHello {
+/// One real ClientHello record, taken off the wire through the production path.
+fn capture_raw() -> Vec<u8> {
     let (port, rx) = spawn_recorder();
     // The handshake will not complete (the recorder is not a TLS server); we only
     // need the ClientHello frot sends, so the request error is discarded.
@@ -131,14 +131,19 @@ fn capture() -> ClientHello {
         MAX_BODY_BYTES,
         Duration::from_secs(5),
     );
-    parse(&rx.recv().unwrap())
+    rx.recv().unwrap()
+}
+
+/// [`capture_raw`], parsed.
+fn capture() -> ClientHello {
+    parse(&capture_raw())
 }
 
 /// The persona's §4.1 lists as a JA4 input — a *declaration*, not an observation.
 fn persona_hello() -> Ja4Hello<'static> {
     let tls = FIREFOX_153_ESR.tls;
     Ja4Hello {
-        version: 0x0304,
+        version: tls.versions[0],
         sni: true,
         ciphers: tls.ciphers,
         extensions: tls.extensions,
@@ -175,8 +180,9 @@ fn the_client_hello_carries_the_pinned_cipher_and_group_order() {
 fn the_firefox_only_extensions_are_absent_and_neither_side_greases() {
     let hello = capture();
     let tls = FIREFOX_153_ESR.tls;
-    // Residuals, asserted *as* residuals (§11, §6.1): rustls has no API for
-    // either extension, so frot omits both although the persona declares them.
+    // Residuals, asserted *as* residuals (§11, §6.1): frot omits both although
+    // the persona declares them. Stock rustls has no API for 28; it has one for
+    // 27 (`ClientConfig::cert_decompressors`), unused until zstd (§16.2, bl-beec).
     // The persona values are named in the message so the gap stays legible.
     assert!(
         !hello.extensions.contains(&28),
@@ -242,3 +248,6 @@ fn ja4_is_computed_from_both_sides_and_differs_exactly_where_option_c_says() {
     // fingerprint rather than a transcript.
     assert_ne!(wire.raw(false), w);
 }
+
+/// The byte-exact oracle against the recorded Firefox hello (§16.7, `bl-aaa7`).
+mod hello_tests;

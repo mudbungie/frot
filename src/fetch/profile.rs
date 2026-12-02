@@ -85,6 +85,32 @@ pub struct TlsProfile {
     /// `compress_certificate` (extension 27) algorithms — zlib(1), brotli(2),
     /// zstd(3) — **declared residual**: rustls sends no such extension.
     pub cert_compression: &'static [u16],
+    /// `delegated_credentials` (34) schemes — **not sent** by stock rustls.
+    pub delegated_credentials: &'static [u16],
+    /// `ec_point_formats` (11) list.
+    pub point_formats: &'static [u8],
+    /// `psk_key_exchange_modes` (45) list.
+    pub psk_modes: &'static [u8],
+    /// `supported_versions` (43) list, wire order.
+    pub versions: &'static [u16],
+    /// The encrypted-client-hello placeholder (65037) — **not sent** by stock
+    /// rustls. identity.md §16.1.
+    pub ech_grease: EchGrease,
+}
+
+/// The shape of Firefox's ECH placeholder ("GREASE": random bytes shaped like
+/// a real encrypted client hello) on a **first** ClientHello. Only the shape is
+/// a fact; the bytes inside are random per connection (identity.md §16.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EchGrease {
+    /// HPKE KDF id.
+    pub kdf: u16,
+    /// HPKE AEAD ids, one drawn per connection.
+    pub aeads: &'static [u16],
+    /// Length of the encapsulated key.
+    pub enc_len: u16,
+    /// Length of the payload on a first hello (NSS pads a real inner hello).
+    pub payload_len: u16,
 }
 
 /// One browser persona. A pure `const`; construct nothing at runtime.
