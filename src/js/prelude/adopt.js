@@ -31,7 +31,7 @@
     if (kind === 'element') {
       id = g.__frot_create_element.apply(null, from.__frot_ns(fid).concat(from.__frot_tag(fid)));
       from.__frot_attrs(fid).forEach(function (a) {
-        g.__frot_set_attr(id, a[0], a[1]);
+        g.__frot_set_attr(id, a[0], a[1], a[2]);
       });
     } else if (kind === 'document-fragment') id = g.__frot_create_fragment();
     else if (kind === 'comment') id = g.__frot_create_comment(from.__frot_text(fid));

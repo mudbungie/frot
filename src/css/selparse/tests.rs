@@ -75,6 +75,7 @@ fn attribute_selectors() {
         simples("[data-k]"),
         vec![Simple::Attr {
             name: "data-k".into(),
+            exact: "data-k".into(),
             test: None
         }]
     );
@@ -82,6 +83,7 @@ fn attribute_selectors() {
         simples("[Data-X = y ]"),
         vec![Simple::Attr {
             name: "data-x".into(),
+            exact: "Data-X".into(),
             test: Some(eq("y"))
         }]
     );
@@ -89,6 +91,7 @@ fn attribute_selectors() {
         simples(r#"[a="b c"]"#),
         vec![Simple::Attr {
             name: "a".into(),
+            exact: "a".into(),
             test: Some(eq("b c"))
         }]
     );
@@ -96,6 +99,7 @@ fn attribute_selectors() {
         simples("[a=]"),
         vec![Simple::Attr {
             name: "a".into(),
+            exact: "a".into(),
             test: Some(eq(String::new()))
         }]
     );

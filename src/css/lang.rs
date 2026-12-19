@@ -2,7 +2,7 @@
 //! inherits. Measured in Chrome 158 (`bl-2a85`).
 //!
 //! **Language.** The nearest `lang` on the element or above it, as written
-//! (an SVG element's `xml:lang` arrives here as `lang`; an HTML element's
+//! (an SVG element's `xml:lang` counts; an HTML element's
 //! `xml:lang` is ignored, as in Chrome). With none, the last
 //! `<meta http-equiv=content-language>` in the document, its `content` as
 //! written. `lang=""` is an unknown language and matches no range.
@@ -28,7 +28,7 @@ use crate::dom::{Document, Element, NodeId, NodeKind, Ns, WalkEvent};
 
 /// The element's language, as written ([module docs](self)).
 pub fn language(doc: &Document, id: NodeId) -> Option<String> {
-    let own = chain(doc, id).find_map(|(_, e)| e.attr("lang"));
+    let own = chain(doc, id).find_map(|(_, e)| e.attr("lang").or(e.attr_ns("xml:lang")));
     own.map(str::to_owned).or_else(|| default(doc))
 }
 

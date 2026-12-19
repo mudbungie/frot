@@ -66,7 +66,11 @@ pub(super) fn node_data_to_kind(data: &NodeData) -> NodeKind {
                 .borrow()
                 .iter()
                 .map(|a| Attr {
-                    name: a.name.local.to_string().to_ascii_lowercase(),
+                    ns: (!a.name.ns.is_empty()).then(|| (*a.name.ns).into()),
+                    name: match &a.name.prefix {
+                        Some(p) => format!("{p}:{}", a.name.local),
+                        None => a.name.local.to_string(),
+                    },
                     value: a.value.to_string(),
                 })
                 .collect(),

@@ -58,37 +58,34 @@ fn create_comment_appends_a_real_comment_node() {
 fn set_attr_adds_then_overwrites() {
     let mut doc = Document::default();
     let id = doc.create_element(crate::dom::Ns::Html, None, "a");
-    doc.set_attr(id, "HREF", "one"); // None arm: new attribute
+    doc.set_attr(id, Some("urn:x"), "x:HREF", "one"); // None arm: new attribute, named as given
     assert_eq!(
         attrs(&doc, id),
         vec![Attr {
-            name: "href".into(),
+            ns: Some("urn:x".into()),
+            name: "x:HREF".into(),
             value: "one".into()
         }]
     );
-    doc.set_attr(id, "href", "two"); // Some arm: overwrite in place
-    assert_eq!(
-        attrs(&doc, id),
-        vec![Attr {
-            name: "href".into(),
-            value: "two".into()
-        }]
-    );
+    doc.set_attr(id, None, "x:HREF", "two"); // Some arm: overwrite in place
+    assert_eq!(attrs(&doc, id).len(), 1);
+    assert_eq!(attrs(&doc, id)[0].value, "two");
 }
 
 #[test]
 fn remove_attr_drops_the_named_attribute() {
     let mut doc = Document::default();
     let id = doc.create_element(crate::dom::Ns::Html, None, "a");
-    doc.set_attr(id, "href", "x");
-    doc.set_attr(id, "rel", "y");
+    doc.set_attr(id, None, "href", "x");
+    doc.set_attr(id, None, "rel", "y");
     doc.remove_attr(id, "href");
     doc.remove_attr(id, "absent"); // retain no-op still bumps generation
     assert_eq!(
         attrs(&doc, id),
         vec![Attr {
             name: "rel".into(),
-            value: "y".into()
+            value: "y".into(),
+            ..Attr::default()
         }]
     );
 }
@@ -111,7 +108,7 @@ fn attr_and_text_ops_are_total_no_ops_on_the_wrong_kind() {
     let elem = doc.create_element(crate::dom::Ns::Html, None, "p");
     // Attribute ops on a text node change nothing but still bump generation.
     let g = doc.generation();
-    doc.set_attr(text, "id", "x");
+    doc.set_attr(text, None, "id", "x");
     doc.remove_attr(text, "id");
     // set_text on an element node is likewise a no-op.
     doc.set_text(elem, "y");
@@ -284,7 +281,7 @@ fn every_mutation_bumps_the_generation_counter() {
     step(doc.generation());
     let t = doc.create_text("x");
     step(doc.generation());
-    doc.set_attr(a, "id", "k");
+    doc.set_attr(a, None, "id", "k");
     step(doc.generation());
     doc.remove_attr(a, "id");
     step(doc.generation());

@@ -47,7 +47,7 @@
   var ON = g.__frot_handler_names.replace(' onerror', '');
   var ORDER = {
     Element: 'getAttributeNames getAttribute getAttributeNS toggleAttribute setAttribute setAttributeNS ' +
-      'removeAttribute removeAttributeNS hasAttribute hasAttributes closest matches getElementsByTagName getElementsByTagNameNS ' +
+      'removeAttribute removeAttributeNS hasAttribute hasAttributeNS hasAttributes closest matches getElementsByTagName getElementsByTagNameNS ' +
       'getElementsByClassName getBoundingClientRect insertAdjacentHTML attachShadow setHTMLUnsafe getHTML ' +
       'remove prepend append querySelector ' +
       'querySelectorAll namespaceURI prefix localName tagName id className classList attributes clientWidth clientHeight ' +

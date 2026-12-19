@@ -61,18 +61,19 @@ impl Document {
         self.append_node(kind)
     }
 
-    /// Set (or overwrite) an attribute on an element node; a no-op on any other
-    /// kind. Totality keeps the caller from having to pre-check the node kind.
-    pub fn set_attr(&mut self, id: NodeId, name: &str, value: &str) {
+    /// Set (or overwrite) the attribute of this qualified name on an element
+    /// node; a new one is made in namespace `ns`. A no-op on any other kind:
+    /// totality keeps the caller from having to pre-check the node kind.
+    pub fn set_attr(&mut self, id: NodeId, ns: Option<&str>, name: &str, value: &str) {
         let mut added = false;
         if let NodeKind::Element(el) = &mut self.nodes[id as usize].kind {
-            let name = name.to_ascii_lowercase();
             match el.attrs.iter_mut().find(|a| a.name == name) {
                 Some(a) => a.value = value.to_string(),
                 None => {
                     added = name == "async";
                     el.attrs.push(Attr {
-                        name,
+                        ns: ns.map(Into::into),
+                        name: name.to_string(),
                         value: value.to_string(),
                     })
                 }
@@ -89,7 +90,6 @@ impl Document {
     /// other kind.
     pub fn remove_attr(&mut self, id: NodeId, name: &str) {
         if let NodeKind::Element(el) = &mut self.nodes[id as usize].kind {
-            let name = name.to_ascii_lowercase();
             el.attrs.retain(|a| a.name != name);
         }
         self.generation += 1;

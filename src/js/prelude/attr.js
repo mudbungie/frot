@@ -33,13 +33,21 @@
   // The element still carrying this attribute, else null; reading it keeps
   // the value a removed attribute goes on answering (measured).
   function owner(a) {
-    var v = a.el.getAttribute(a.name);
-    if (v === null) return null;
+    var v = g.__frot_attr(slots(a.el).id, a.name);
+    if (v === null || v === undefined) return null;
     a.last = v;
     return a.el;
   }
   function state(attr) {
     return slots(attr).attr;
+  }
+  // Its [name, value, namespace] on the element; of a removed attribute,
+  // the name alone.
+  function entry(attr) {
+    var a = state(attr);
+    return g.__frot_attrs(slots(a.el).id).filter(function (e) {
+      return e[0] === a.name;
+    })[0] || [a.name];
   }
   function value() {
     var a = state(this);
@@ -48,12 +56,12 @@
   }
   function setValue(v) {
     var a = state(this);
-    if (owner(a)) a.el.setAttribute(a.name, v);
+    if (owner(a)) g.__frot_set_attr(slots(a.el).id, a.name, String(v));
     else a.last = String(v);
   }
   g.__frot_ifaceattrs(Attr.prototype, {
     localName: function () {
-      return state(this).name;
+      return g.__frot_attr_local(entry(this));
     },
   });
   Object.defineProperty(Attr.prototype, 'value', {
@@ -67,10 +75,11 @@
       return state(this).name;
     },
     namespaceURI: function () {
-      return null;
+      return entry(this)[2] || null;
     },
     prefix: function () {
-      return null;
+      var a = entry(this);
+      return a[2] && a[0].indexOf(':') >= 0 ? a[0].slice(0, a[0].indexOf(':')) : null;
     },
     specified: function () {
       return true;
@@ -87,7 +96,7 @@
   }
   g.__frot_ifaceops(NamedNodeMap.prototype, {
     getNamedItem: function getNamedItem(name) {
-      var n = String(name).toLowerCase();
+      var n = g.__frot_attr_fold(el(this), name);
       return el(this).hasAttribute(n) ? attrOf(el(this), n) : null;
     },
     item: function item(i) {
@@ -156,7 +165,7 @@
         throw new TypeError('Element.toggleAttribute: At least 1 argument required, but only 0 passed');
       }
       var force = arguments[1];
-      var n = String(name).toLowerCase();
+      var n = g.__frot_attr_fold(this, name);
       var has = this.hasAttribute(n);
       var want = force === undefined ? !has : !!force;
       if (want && !has) this.setAttribute(n, '');

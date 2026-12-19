@@ -9,8 +9,11 @@ pub type NodeId = u32;
 
 pub use ns::Ns;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An attribute: its qualified name exactly as whatever made it gave it —
+/// the name it is found by — and its namespace, `None` for none (js.md §22).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Attr {
+    pub ns: Option<Box<str>>,
     pub name: String,
     pub value: String,
 }
@@ -26,6 +29,19 @@ pub struct Element {
 }
 
 impl Element {
+    /// The value of the attribute of this qualified name that has a
+    /// namespace: `xlink:href`, `xml:lang`. An HTML element's attribute of
+    /// that spelling has none, and is not it.
+    pub fn attr_ns(&self, name: &str) -> Option<&str> {
+        let found = self.attrs.iter().find(|a| a.name == name && a.ns.is_some());
+        found.map(|a| a.value.as_str())
+    }
+
+    /// The link target: `href`, else SVG's older `xlink:href`.
+    pub fn href(&self) -> Option<&str> {
+        self.attr("href").or_else(|| self.attr_ns("xlink:href"))
+    }
+
     pub fn attr(&self, name: &str) -> Option<&str> {
         self.attrs
             .iter()

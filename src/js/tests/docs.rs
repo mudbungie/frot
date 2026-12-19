@@ -16,14 +16,13 @@ const PAGE: &str = include_str!("docs/page.html");
 const CAPTURE: &str = include_str!("docs/firefox153.json");
 
 /// Declared (js.md §22.2 steps 3 and 4, §22.3): an XML document's markup
-/// still serializes as HTML, an attribute name is still lower-cased, and SVG
-/// has one interface.
+/// still serializes as HTML, and SVG has one interface.
 const DECLARED: [(&str, &str); 2] = [
     ("xmlNames", "Kid | Kid |  | <root><Kid>t</Kid><b></b></root>"),
     (
         "svgNames",
         "http://www.w3.org/2000/svg | [object SVGElement] | linearGradient | <svg \
-         viewbox=\"0 0 2 2\"><linearGradient id=\"g\"></linearGradient><path d=\"M0\"></path></svg>",
+         viewBox=\"0 0 2 2\"><linearGradient id=\"g\"></linearGradient><path d=\"M0\"></path></svg>",
     ),
 ];
 

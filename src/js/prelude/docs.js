@@ -52,12 +52,15 @@
   // An element's qualified name — its prefix and local name as stored —
   // upper-cased only for an XHTML-namespace element of an HTML document
   // (js.md §22).
-  function qname(id) {
-    var n = g.__frot_ns(id), q = (n[1] ? n[1] + ':' : '') + g.__frot_tag(id), doc = g.__frot_owner(id);
-    var html = n[0] === XHTML && (doc === g.__frot_document || info(wrap(doc)).type === HTML);
-    return html ? q.replace(/[a-z]+/g, function (c) { return c.toUpperCase(); }) : q;
+  function isHtml(id) {
+    var doc = g.__frot_owner(id);
+    return g.__frot_ns(id)[0] === XHTML && (doc === g.__frot_document || info(wrap(doc)).type === HTML);
   }
-  [['__frot_docinfo', info], ['__frot_qname', qname]].forEach(function (p) {
+  function qname(id) {
+    var n = g.__frot_ns(id), q = (n[1] ? n[1] + ':' : '') + g.__frot_tag(id);
+    return isHtml(id) ? q.replace(/[a-z]+/g, function (c) { return c.toUpperCase(); }) : q;
+  }
+  [['__frot_docinfo', info], ['__frot_qname', qname], ['__frot_is_html', isHtml]].forEach(function (p) {
     Object.defineProperty(g, p[0], { value: p[1], configurable: true });
   });
 

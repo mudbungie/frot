@@ -109,10 +109,7 @@ impl State {
                     NodeKind::Text(t) => t.is_empty(),
                     kind => matches!(kind, NodeKind::Comment(_)),
                 }),
-            State::AnyLink => {
-                let href = el.attr("href").or(el.attr("xlink:href"));
-                matches!(name, "a" | "area") && href.is_some()
-            }
+            State::AnyLink => matches!(name, "a" | "area") && el.href().is_some(),
             State::Focus => focused(doc, id),
             State::FocusWithin => focus_within(doc, id),
             State::Target => doc.target() == Some(id),

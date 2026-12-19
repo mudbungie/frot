@@ -152,6 +152,7 @@ fn nodekind_equality_works() {
         attrs: vec![Attr {
             name: "id".into(),
             value: "x".into(),
+            ..Attr::default()
         }],
         ..Element::default()
     });

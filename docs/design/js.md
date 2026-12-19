@@ -3155,7 +3155,13 @@ anywhere, and one made by `createElement('clipPath')` stays
    `name` the qualified name as made; `localName` and `prefix` are the two
    sides of its colon when it has a namespace, and the whole name when it has
    none. `setAttribute`/`getAttribute` lower-case the name they are given
-   only on an XHTML-namespace element of an HTML document.
+   only on an XHTML-namespace element of an HTML document (`fold`, in
+   `elem2.js`, the one place). An attribute is found by its qualified name;
+   the `…AttributeNS` methods find it by namespace and local name and then
+   use the name it has. An attribute selector keeps both spellings, as a
+   type selector does. Rust that means "the link" or "the language" asks
+   for it: `Element::href` is `href`, else an `xlink:href` that has a
+   namespace; `:lang()` reads `lang`, else a namespaced `xml:lang`.
 5. **Serialization reads the document kind.** An HTML document writes the
    stored names with the HTML rules it has (no `xmlns`). An XML document —
    and `XMLSerializer` on any node — writes XML: a namespace declaration
@@ -3176,6 +3182,13 @@ printed. Only script-made elements differ, toward Firefox: one made by
 `createElementNS(svgNS, 'clipPath')` prints `clipPath` wherever it is, and
 an HTML `foreignobject` a script puts under `<svg>` stays lower-case. No
 field is added; the namespace itself is not printed.
+
+Attribute names are printed as stored too, and here a parsed page does
+change, toward Firefox: an SVG element's `viewBox` was `viewbox`, and its
+`xlink:href` and `xml:lang` were `href` and `lang` (the old flattening,
+under which `<a href=x xlink:href=y>` held two attributes named `href`).
+The `links` view and the accessibility tree read the same targets as
+before.
 
 ### 22.2 The build, in four steps
 
@@ -3215,6 +3228,14 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 are their own balls, in this order:
   is true of an SVG `<a>`, a `<title>` in an `<svg>`, and a null-namespace
   `a` of an XML document, exactly as before; only the code that already asked
   "is this foreign content?" now gets the stored answer.
+- **An attribute's identity is its qualified name.** Firefox's is its
+  namespace and local name, so two attributes spelled `x:y` in two
+  namespaces are one here: the second `setAttributeNS` sets the first's
+  value.
+- **The XML parser keeps no `xmlns` declaration as an attribute.**
+  `<r xmlns:a="urn:a">` has no attributes; in Firefox it has `xmlns:a`, in
+  the xmlns namespace. The elements and attributes it scopes do get their
+  namespaces.
 - **`lookupNamespaceURI`, `lookupPrefix`, `isDefaultNamespace`,
   `createAttributeNS`, `getAttributeNodeNS`, `setAttributeNodeNS`** are not
   built.

@@ -70,8 +70,8 @@
     if (!why && g.__frot_connected(parent)) kids.forEach(loadAll);
     return why;
   });
-  seam('__frot_set_attr', function (id, name, value) {
-    raw.set(id, name, value);
+  seam('__frot_set_attr', function (id, name, value, ns) {
+    raw.set(id, name, value, ns);
     if (srcdocOf(id, name)) load(g.__frot_wrap(id));
   });
   seam('__frot_remove_attr', function (id, name) {

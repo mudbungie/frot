@@ -2,7 +2,7 @@
 //!
 //! Covered elements: `<a href>`, `<area href>`, `<link href rel>` — every
 //! hyperlink in the document, plus the link relations. An SVG `<a>` is one
-//! with `href` or with `xlink:href` (the parser files both under `href`),
+//! with `href` or with `xlink:href` (`Element::href`),
 //! as Chrome's `:any-link` has it (`bl-4650`). Each href is
 //! resolved against the document base URL ([`crate::base`]) — the shared
 //! authority, so a `<base href>` means the same thing here as everywhere else.
@@ -38,7 +38,7 @@ fn collect(doc: &Document, id: NodeId, base: Option<&Url>, math: bool, out: &mut
         let kind = el.name.as_str();
         math |= kind == "math";
         if matches!(kind, "a" | "area" | "link") && !math {
-            if let Some(href) = el.attr("href") {
+            if let Some(href) = el.href() {
                 let resolved = base::resolve(base, href);
                 let text = if kind == "link" {
                     Value::Null

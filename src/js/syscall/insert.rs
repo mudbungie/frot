@@ -12,6 +12,7 @@
 //! parsed script, an inserted one and one a frame inserts obey the same gate.
 
 use rquickjs::context::EvalOptions;
+use rquickjs::function::Opt;
 use rquickjs::{CatchResultExt, Ctx, Function, Object, Value};
 
 use super::{push_message, Host};
@@ -42,8 +43,10 @@ pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, h: &Host) -> rquickjs::Resu
     });
     bind!(ctx, g, "__frot_set_attr", {
         let r = run.clone();
-        move |ctx: Ctx<'js>, id: u32, name: String, value: String| {
-            r.doc.borrow_mut().set_attr(id, &name, &value);
+        move |ctx: Ctx<'js>, id: u32, name: String, value: String, ns: Opt<Option<String>>| {
+            r.doc
+                .borrow_mut()
+                .set_attr(id, ns.0.flatten().as_deref(), &name, &value);
             if name.eq_ignore_ascii_case("src") {
                 r.prepare(&ctx, id);
             }

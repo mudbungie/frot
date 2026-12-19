@@ -175,16 +175,16 @@
   function seam(name, fn) {
     g[name] = brand(fn, name);
   }
-  seam('__frot_set_attr', function (id, name, value) {
-    if (active === 0 || raw.kind(id) !== 'element') return raw.setAttr(id, name, value);
-    var an = String(name).toLowerCase(); // the arena stores lowercased names
+  seam('__frot_set_attr', function (id, name, value, ns) {
+    if (active === 0 || raw.kind(id) !== 'element') return raw.setAttr(id, name, value, ns);
+    var an = String(name); // the stored name, cased by its caller (js.md §22)
     var list = interested(id, 'attributes', an);
     var old = null;
     if (list.length) {
       var v = raw.attr(id, an);
       old = v == null ? null : v;
     }
-    raw.setAttr(id, name, value);
+    raw.setAttr(id, name, value, ns);
     for (var i = 0; i < list.length; i++) {
       var r = mkRecord('attributes', id);
       slots(r).attributeName = an;
@@ -194,7 +194,7 @@
   });
   seam('__frot_remove_attr', function (id, name) {
     if (active === 0 || raw.kind(id) !== 'element') return raw.removeAttr(id, name);
-    var an = String(name).toLowerCase();
+    var an = String(name);
     var list = interested(id, 'attributes', an);
     var old = list.length ? raw.attr(id, an) : null;
     raw.removeAttr(id, name);

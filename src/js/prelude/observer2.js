@@ -22,7 +22,7 @@
     opts = opts || {};
     var filter = opts.attributeFilter === undefined ? null
       : Array.prototype.map.call(opts.attributeFilter, function (s) {
-        return String(s).toLowerCase(); // the arena stores lowercased names
+        return String(s); // compared with the stored name, exactly (js.md §22)
       });
     var o = {
       childList: !!opts.childList,

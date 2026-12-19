@@ -172,12 +172,12 @@
     if (r === 'img') request(id);
     if (r === 'source') touched(g.__frot_parent(id), id);
   }
-  seam('__frot_set_attr', function (id, name, value) {
-    raw.set(id, name, value);
+  seam('__frot_set_attr', function (id, name, value, ns) {
+    raw.set(id, name, value, ns);
     changed(id, name);
   });
   seam('__frot_remove_attr', function (id, name) {
-    var had = g.__frot_attr(id, String(name).toLowerCase()) != null;
+    var had = g.__frot_attr(id, name) != null;
     raw.remove(id, name);
     if (had) changed(id, name);
   });

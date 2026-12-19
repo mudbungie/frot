@@ -152,9 +152,12 @@ fn reads<'js>(ctx: &Ctx<'js>, g: &rquickjs::Object<'js>, h: &Host) -> rquickjs::
             NodeKind::Element(e) => e
                 .attrs
                 .iter()
-                .map(|a| vec![a.name.clone(), a.value.clone()])
+                .map(|a| {
+                    let ns = a.ns.as_deref().map(String::from);
+                    vec![Some(a.name.clone()), Some(a.value.clone()), ns]
+                })
                 .collect(),
-            _ => Vec::<Vec<String>>::new(),
+            _ => Vec::<Vec<Option<String>>>::new(),
         }
     });
     bind!(ctx, g, "__frot_text", {

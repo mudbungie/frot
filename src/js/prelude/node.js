@@ -110,7 +110,7 @@
       // The copy is the original's document's (js.md §17).
       g.__frot_adopt_node(slots(copy).id, g.__frot_owner(id));
       g.__frot_attrs(id).forEach(function (a) {
-        g.__frot_set_attr(slots(copy).id, a[0], a[1]);
+        g.__frot_set_attr(slots(copy).id, a[0], a[1], a[2]);
       });
       // A clone of a script that started is started too: it never runs.
       g.__frot_clone_started(id, slots(copy).id);

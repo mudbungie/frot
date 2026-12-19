@@ -124,9 +124,9 @@
   function seam(name, fn) {
     Object.defineProperty(g, name, { value: g.__frot_brand(fn, name), configurable: true, writable: true });
   }
-  seam('__frot_set_attr', function (id, name, value) {
+  seam('__frot_set_attr', function (id, name, value, ns) {
     details(id, name, function () {
-      rawSet(id, name, value);
+      rawSet(id, name, value, ns);
     });
   });
   seam('__frot_remove_attr', function (id, name) {

@@ -36,10 +36,10 @@ pub enum Simple {
     Type(String, String),
     Class(String),
     Id(String),
-    /// `[name]`, or `[name OP value]` when `test` is present
-    /// ([`super::attrsel`]).
+    /// `[name]` or `[name OP value]` ([`super::attrsel`]); `exact` as written.
     Attr {
         name: String,
+        exact: String,
         test: Option<AttrTest>,
     },
     /// `:is(…)`: matches when any argument does; as specific as its most
@@ -197,8 +197,8 @@ fn compound_matches(c: &Compound, cx: Context, id: NodeId, el: &Element) -> bool
             Simple::Type(lower, exact) => el.name == *if el.ns == Ns::Html { lower } else { exact },
             Simple::Class(cl) => class_list(el).contains(&cl.as_str()),
             Simple::Id(id) => el.attr("id") == Some(id.as_str()),
-            Simple::Attr { name, test } => el
-                .attr(name)
+            Simple::Attr { name, exact, test } => el
+                .attr(if el.ns == Ns::Html { name } else { exact })
                 .is_some_and(|v| test.as_ref().is_none_or(|t| t.holds(v))),
         })
 }

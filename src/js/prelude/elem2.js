@@ -25,31 +25,56 @@
     g.__frot_detach(slots(this).id);
   }
 
+  // The name an attribute of `el` is found by: lower-cased only on an
+  // XHTML-namespace element of an HTML document.
+  function fold(el, name) {
+    name = String(name);
+    var lower = name.toLowerCase();
+    return lower === name || !g.__frot_is_html(slots(el).id) ? name : lower;
+  }
+  // The local name of an attribute entry [name, value, namespace].
+  function local(a) {
+    return a[2] ? a[0].slice(a[0].indexOf(':') + 1) : a[0];
+  }
+  // `el`'s attribute of this namespace and local name.
+  function inNs(el, ns, name) {
+    ns = ns === null || ns === undefined || ns === '' ? null : String(ns);
+    return g.__frot_attrs(slots(el).id).filter(function (a) {
+      return (a[2] || null) === ns && local(a) === String(name);
+    })[0];
+  }
+  Object.defineProperty(g, '__frot_attr_fold', { value: fold, configurable: true });
+  Object.defineProperty(g, '__frot_attr_local', { value: local, configurable: true });
+
   g.__frot_ifaceops(proto, {
+    // An attribute is found by its qualified name, stored as made (js.md
+    // §22); `fold` is the one place a name is lower-cased.
     getAttribute: function getAttribute(name) {
-      // The arena stores attribute names ASCII-lowercased (the parser and
-      // set_attr both normalize), so reads normalize too — SVG's camelCase
-      // (viewBox) round-trips instead of silently missing (bl-3a36).
-      var v = g.__frot_attr(slots(this).id, String(name).toLowerCase());
+      var v = g.__frot_attr(slots(this).id, fold(this, name));
       return v === null || v === undefined ? null : v;
     },
-    // Namespaced attributes (bl-3a36): the arena stores plain attribute names
-    // (the parser flattens foreign-content attrs the same way), so the NS
-    // variants delegate — React sets xlink:href/xml:lang through setAttributeNS.
-    getAttributeNS: function getAttributeNS(_ns, name) {
-      return this.getAttribute(name);
+    getAttributeNS: function getAttributeNS(ns, local) {
+      var a = inNs(this, ns, local);
+      return a ? a[1] : null;
     },
     setAttribute: function setAttribute(name, value) {
-      g.__frot_set_attr(slots(this).id, name, String(value));
+      g.__frot_set_attr(slots(this).id, fold(this, name), String(value));
     },
-    setAttributeNS: function setAttributeNS(_ns, name, value) {
-      this.setAttribute(name, value);
+    // The attribute of this namespace and local name keeps its name; a new
+    // one is named as given (React sets xlink:href and xml:lang this way).
+    setAttributeNS: function setAttributeNS(ns, name, value) {
+      var q = g.__frot_qualify(ns, name), a = inNs(this, q[0], q[2]);
+      g.__frot_set_attr(slots(this).id, a ? a[0] : String(name), String(value), q[0]);
     },
     removeAttribute: function removeAttribute(name) {
-      g.__frot_remove_attr(slots(this).id, name);
+      g.__frot_remove_attr(slots(this).id, fold(this, name));
     },
-    removeAttributeNS: function removeAttributeNS(_ns, name) {
-      this.removeAttribute(name);
+    removeAttributeNS: function removeAttributeNS(ns, local) {
+      var a = inNs(this, ns, local);
+      if (a) g.__frot_remove_attr(slots(this).id, a[0]);
+    },
+    hasAttributeNS: function hasAttributeNS(ns, local) {
+      return !!inNs(this, ns, local);
     },
     hasAttribute: function hasAttribute(name) {
       return this.getAttribute(name) !== null;

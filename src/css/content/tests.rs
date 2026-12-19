@@ -11,6 +11,7 @@ fn el(attrs: &[(&str, &str)]) -> Element {
             .map(|(n, v)| Attr {
                 name: n.to_string(),
                 value: v.to_string(),
+                ..Attr::default()
             })
             .collect(),
         ..Element::default()

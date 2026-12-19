@@ -185,9 +185,9 @@
   function seam(name, fn) {
     Object.defineProperty(g, name, { value: brand(fn, name), configurable: true, writable: true });
   }
-  seam('__frot_set_attr', function (id, name, value) {
+  seam('__frot_set_attr', function (id, name, value, ns) {
     var h = handlerOf(id, name);
-    raw.set(id, name, value);
+    raw.set(id, name, value, ns);
     if (!h) return;
     h.st.value = String(value);
     h.st.owner = h.el;

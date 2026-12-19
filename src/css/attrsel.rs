@@ -63,10 +63,13 @@ pub(super) fn parse_attr(b: &[char], start: usize) -> Option<(Simple, usize)> {
     if name.is_empty() {
         return None;
     }
-    let name = name.to_ascii_lowercase();
+    // Lower-cased, which an HTML element's attribute is found by, and as
+    // written, which any other element's is (js.md §22).
+    let (name, exact) = (name.to_ascii_lowercase(), name);
     let mut i = skip_ws(b, i);
     if b.get(i) == Some(&']') {
-        return Some((Simple::Attr { name, test: None }, i + 1));
+        let test = None;
+        return Some((Simple::Attr { name, exact, test }, i + 1));
     }
     let (op, n) = operator(b, i)?;
     i = skip_ws(b, n);
@@ -98,6 +101,7 @@ pub(super) fn parse_attr(b: &[char], start: usize) -> Option<(Simple, usize)> {
     Some((
         Simple::Attr {
             name,
+            exact,
             test: Some(test),
         },
         i + 1,

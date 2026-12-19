@@ -199,7 +199,7 @@
   }
   function around(roots, fallback, raw, args) {
     var before = roots.length ? snapshot(roots, []) : null;
-    var why = raw.f(args[0], args[1], args[2]);
+    var why = raw.f.apply(null, args);
     if (fallback.length && !why) fallback.forEach(g.__frot_signal_slot);
     if (!before || why) return why;
     var after = snapshot(roots, Array.from(before.keys()));

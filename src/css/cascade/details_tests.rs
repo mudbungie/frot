@@ -48,7 +48,7 @@ fn open_toggles_the_disclosure_content_back_on() {
     assert!(!body_rendered(closed));
     let mut doc = Document::parse(closed);
     let d = first_tag(&doc, "details");
-    doc.set_attr(d, "open", "");
+    doc.set_attr(d, None, "open", "");
     assert!(!compute(&doc).display_none(first_tag(&doc, "p")));
     // …and back off again.
     doc.remove_attr(d, "open");

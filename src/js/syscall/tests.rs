@@ -50,11 +50,11 @@ fn reads_expose_kind_tag_attr_text_and_links() {
         s.eval("String(__frot_attr(p, 'missing'))").unwrap(),
         "undefined"
     );
-    // attrs enumerates an element's [name, value] pairs (the faithful-clone
+    // attrs enumerates an element's [name, value, namespace] entries (the faithful-clone
     // primitive); on a non-element it is the empty list, not an error.
     assert_eq!(
         s.eval("JSON.stringify(__frot_attrs(p))").unwrap(),
-        "[[\"id\",\"x\"],[\"class\",\"a b\"]]"
+        "[[\"id\",\"x\",null],[\"class\",\"a b\",null]]"
     );
     assert_eq!(s.eval("__frot_text(p)").unwrap(), "hi");
     assert_eq!(s.eval("__frot_tag(__frot_parent(p))").unwrap(), "body");
@@ -99,18 +99,22 @@ fn mutations_build_relink_and_detach_nodes() {
         .unwrap();
     assert_eq!(s.eval("__frot_ns(d).join()").unwrap(), "urn:x,p");
     assert_eq!(s.eval("__frot_ns(__frot_document).join()").unwrap(), ",");
-    s.eval("__frot_set_attr(d, 'ID', 'main')").unwrap();
+    s.eval("__frot_set_attr(d, 'x:ID', 'main', 'urn:a')")
+        .unwrap();
     s.eval("__frot_insert_child(body, d, null)").unwrap();
     assert_eq!(s.eval("__frot_tag(d)").unwrap(), "Div");
-    assert_eq!(s.eval("__frot_attr(d, 'id')").unwrap(), "main");
+    assert_eq!(s.eval("__frot_attrs(d).join()").unwrap(), "x:ID,main,urn:a");
     // create_text + set_text, then splice under d.
     s.eval("globalThis.t = __frot_create_text('old')").unwrap();
     s.eval("__frot_set_text(t, 'new')").unwrap();
     s.eval("__frot_insert_child(d, t, null)").unwrap();
     assert_eq!(s.eval("__frot_text(d)").unwrap(), "new");
     // remove_attr, then detach unlinks the text (subtree unreachable).
-    s.eval("__frot_remove_attr(d, 'id')").unwrap();
-    assert_eq!(s.eval("String(__frot_attr(d, 'id'))").unwrap(), "undefined");
+    s.eval("__frot_remove_attr(d, 'x:ID')").unwrap();
+    assert_eq!(
+        s.eval("String(__frot_attr(d, 'x:ID'))").unwrap(),
+        "undefined"
+    );
     s.eval("__frot_detach(t)").unwrap();
     assert_eq!(s.eval("__frot_text(d)").unwrap(), "");
     // Fragment parsing returns one fragment node holding the parsed nodes;
