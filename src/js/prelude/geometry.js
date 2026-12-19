@@ -57,26 +57,17 @@
       return min(r[0], r[0] + r[2]);
     },
   };
-  // The rect `obj` holds, or Gecko's receiver error. A DOMRect setter needs a
-  // rect made as a DOMRect; every other member takes either.
-  function held(obj, member, name) {
-    var st = slots(obj);
-    if (st.rect && (name !== 'DOMRect' || st.iface === name)) return st.rect;
-    throw new TypeError("'" + member + "' called on an object that does not implement interface " +
-      name + '.');
-  }
   // WebIDL `unrestricted double`: ToNumber, `undefined` the member's default 0.
   function dbl(v) {
     return v === undefined ? 0 : +v;
   }
-  function shape(inst, name, x, y, w, h) {
+  function shape(inst, x, y, w, h) {
     slots(inst).rect = [dbl(x), dbl(y), dbl(w), dbl(h)];
-    slots(inst).iface = name;
     return inst;
   }
   function rectIface(name) {
     var C = iface(name, {}, function (inst, args) {
-      shape(inst, name, args[0], args[1], args[2], args[3]);
+      shape(inst, args[0], args[1], args[2], args[3]);
     });
     // DOMRectInit's members are read in lexicographic order (measured).
     // The dictionary is optional, so `fromRect.length` is 0 (measured).
@@ -89,14 +80,13 @@
       var h = d.height;
       var w = d.width;
       var x = d.x;
-      return shape(Object.create(C.prototype), name, x, d.y, w, h);
+      return shape(Object.create(C.prototype), x, d.y, w, h);
     }, 'fromRect');
     return C;
   }
   var DOMRectReadOnly = rectIface('DOMRectReadOnly');
   ops(DOMRectReadOnly.prototype, {
     toJSON: function toJSON() {
-      held(this, 'toJSON', 'DOMRectReadOnly');
       var self = this;
       var o = {};
       CORNERS.concat(Object.keys(EDGES)).forEach(function (k) {
@@ -108,12 +98,12 @@
   var readers = {};
   CORNERS.forEach(function (k, i) {
     readers[k] = function () {
-      return held(this, 'get ' + k, 'DOMRectReadOnly')[i];
+      return slots(this).rect[i];
     };
   });
   Object.keys(EDGES).forEach(function (k) {
     readers[k] = function () {
-      return EDGES[k](held(this, 'get ' + k, 'DOMRectReadOnly'));
+      return EDGES[k](slots(this).rect);
     };
   });
   attrs(DOMRectReadOnly.prototype, readers);
@@ -123,10 +113,10 @@
   CORNERS.forEach(function (k, i) {
     Object.defineProperty(DOMRect.prototype, k, {
       get: brand(function () {
-        return held(this, 'get ' + k, 'DOMRect')[i];
+        return slots(this).rect[i];
       }, 'get ' + k),
       set: brand(function (v) {
-        held(this, 'set ' + k, 'DOMRect')[i] = +v;
+        slots(this).rect[i] = +v;
       }, 'set ' + k),
       enumerable: true,
       configurable: true,
@@ -135,7 +125,7 @@
 
   P.getBoundingClientRect = function () {
     var r = box(slots(this).id);
-    return shape(Object.create(DOMRect.prototype), 'DOMRect', r[0], r[1], r[2], r[3]);
+    return shape(Object.create(DOMRect.prototype), r[0], r[1], r[2], r[3]);
   };
 
   function offset(index) {

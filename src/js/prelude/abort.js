@@ -28,25 +28,25 @@
   // three methods stamped onto each instance by the constructor.
   // A page cannot construct one (measured: `Illegal constructor.`, with or
   // without `new`); the controller and the three statics make them.
-  function Signal() {
+  function AbortSignal() {
     throw new TypeError('Illegal constructor.');
   }
   function makeSignal() {
-    var s = Object.create(Signal.prototype);
+    var s = Object.create(AbortSignal.prototype);
     slots(s).aborted = false;
     return s;
   }
-  Signal.prototype = Object.create(g.EventTarget.prototype);
-  Object.defineProperty(Signal.prototype, 'constructor', {
-    value: Signal,
+  AbortSignal.prototype = Object.create(g.EventTarget.prototype);
+  Object.defineProperty(AbortSignal.prototype, 'constructor', {
+    value: AbortSignal,
     configurable: true,
     writable: true,
   });
-  Signal.prototype.throwIfAborted = function () {
+  AbortSignal.prototype.throwIfAborted = function () {
     if (this.aborted) throw this.reason;
   };
-  attrs(Signal.prototype, ['aborted', 'reason']);
-  g.__frot_onevent(Signal.prototype, 'onabort');
+  attrs(AbortSignal.prototype, ['aborted', 'reason']);
+  g.__frot_onevent(AbortSignal.prototype, 'onabort');
 
   // The one place a signal flips: state moves, then 'abort' is dispatched —
   // `onabort` runs in its registration place among the listeners (measured).
@@ -81,17 +81,17 @@
   attrs(Controller.prototype, ['signal']);
   g.AbortController = Controller;
 
-  Signal.abort = function (reason) {
+  AbortSignal.abort = function (reason) {
     return aborted(orAbortError(reason));
   };
-  Signal.timeout = function (ms) {
+  AbortSignal.timeout = function (ms) {
     var s = makeSignal();
     g.setTimeout(function () {
       doAbort(s, named('TimeoutError', 'The operation timed out.'));
     }, ms);
     return s;
   };
-  Signal.any = function (signals) {
+  AbortSignal.any = function (signals) {
     var list = Array.prototype.slice.call(signals);
     for (var i = 0; i < list.length; i++)
       if (list[i].aborted) return aborted(list[i].reason);
@@ -103,5 +103,8 @@
     });
     return s;
   };
-  g.AbortSignal = Signal;
+  g.AbortSignal = AbortSignal;
+  [Controller, AbortSignal].forEach(function (C) {
+    Object.defineProperty(C.prototype, Symbol.toStringTag, { value: C.name, configurable: true });
+  });
 })(globalThis);

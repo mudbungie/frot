@@ -150,9 +150,9 @@
     requireArgs('IDBFactory.deleteDatabase', arguments, 1);
     return openRequest();
   }, 'deleteDatabase');
-  IDBFactory.prototype.databases = brand(function () {
+  IDBFactory.prototype.databases = brand(g.__frot_promised(function () {
     return Promise.resolve([]);
-  }, 'databases');
+  }), 'databases');
   IDBFactory.prototype.cmp = brand(function (a, b) {
     requireArgs('IDBFactory.cmp', arguments, 2);
     return cmpKeys(a, b);

@@ -182,7 +182,7 @@
   }
 
   var w = 'ReadableStream.';
-  S.members(g.ReadableStream.prototype, 'RS', 'ReadableStream', {
+  S.members(g.ReadableStream.prototype, {
     pipeThrough: function pipeThrough(transform) {
       var at = w + 'pipeThrough: ';
       S.need(arguments, 1, at);

@@ -144,9 +144,9 @@
   };
   // Their order is Firefox's, set once with every interface's (nativebrand.js).
   g.__frot_ifaceops(proto, {
-    decode: function decode() {
+    decode: g.__frot_promised(function decode() {
       return load.decode(id(this));
-    },
+    }),
   });
   Object.keys(members).forEach(function (k) {
     var d = members[k];

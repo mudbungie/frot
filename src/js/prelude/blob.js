@@ -26,15 +26,6 @@
     Object.assign(slots(b), { bytes: bytes, type: type });
     return b;
   }
-  // The receiver's bytes, or the WebIDL brand-check failure.
-  function own(blob, member) {
-    var bytes = slots(blob).bytes;
-    if (!bytes) {
-      throw new TypeError("'" + member + "' called on an object that does not implement "
-        + 'interface Blob.');
-    }
-    return bytes;
-  }
   function partBytes(part, native) {
     if (part instanceof ArrayBuffer) return new Uint8Array(part);
     if (ArrayBuffer.isView(part)) {
@@ -86,18 +77,15 @@
     init(inst, args[0] === undefined ? [] : sequence(args[0], at), args[1], at,
       "Argument 2 can't be converted to a dictionary.");
   });
-  // A promise for `read(bytes)`; a wrong receiver REJECTS (measured).
-  function later(member, read) {
-    return function () {
-      var blob = this;
-      return new Promise(function (resolve) {
-        resolve(read(own(blob, member)));
-      });
-    };
+  // A promise for `read(bytes)`.
+  function later(read) {
+    return g.__frot_promised(function () {
+      return Promise.resolve(read(slots(this).bytes));
+    });
   }
   g.__frot_ifaceops(Blob.prototype, {
     slice: function slice() {
-      var bytes = own(this, 'slice'), size = bytes.length;
+      var bytes = slots(this).bytes, size = bytes.length;
       // A relative index: negative counts from the end; both clamp to the blob.
       function index(v, fallback) {
         var n = v === undefined ? fallback : Math.trunc(Number(v)) || 0;
@@ -107,22 +95,21 @@
       var type = arguments[2] === undefined ? '' : mime(arguments[2]);
       return make(bytes.slice(start, Math.max(start, end)), type);
     },
-    text: later('text', function (bytes) {
+    text: later(function (bytes) {
       return decoder.decode(bytes);
     }),
-    arrayBuffer: later('arrayBuffer', function (bytes) {
+    arrayBuffer: later(function (bytes) {
       return bytes.slice().buffer;
     }),
-    bytes: later('bytes', function (bytes) {
+    bytes: later(function (bytes) {
       return bytes.slice();
     }),
   });
   g.__frot_ifaceattrs(Blob.prototype, {
     size: function () {
-      return own(this, 'get size').length;
+      return slots(this).bytes.length;
     },
     type: function () {
-      own(this, 'get type');
       return slots(this).type;
     },
   });
@@ -144,26 +131,13 @@
     });
   }), Blob);
   Object.defineProperty(File, 'length', { value: 2, configurable: true });
-  function fileAttr(key, read) {
-    return function () {
-      if (slots(this).name === undefined) {
-        throw new TypeError("'get " + key + "' called on an object that does not implement "
-          + 'interface File.');
-      }
-      return read(slots(this));
-    };
-  }
   g.__frot_ifaceattrs(File.prototype, {
-    name: fileAttr('name', function (s) {
-      return s.name;
-    }),
-    lastModified: fileAttr('lastModified', function (s) {
-      return s.lastModified;
-    }),
+    name: null,
+    lastModified: null,
     // A path relative to a directory the user picked: nobody picks one here.
-    webkitRelativePath: fileAttr('webkitRelativePath', function () {
+    webkitRelativePath: function () {
       return '';
-    }),
+    },
   });
 
   // --- blob: URLs ----------------------------------------------------------------

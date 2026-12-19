@@ -17,19 +17,10 @@
   var FLAGS = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow',
     'rangeOverflow', 'stepMismatch', 'badInput', 'customError'];
 
-  // The internals (or state set) `o` is, after Gecko's brand check.
-  function own(o, iface, member) {
-    var st = slots(o);
-    if (st.iface !== iface) {
-      throw new TypeError("'" + member + "' called on an object that does not implement interface " + iface + '.');
-    }
-    return st;
-  }
   // The internals of a form-associated element, or Firefox's refusal;
   // `member` is an operation's name or an attribute's `<name> getter`.
   function face(o, member) {
-    var get = / getter$/.test(member);
-    var st = own(o, 'ElementInternals', get ? 'get ' + member.slice(0, -7) : member);
+    var st = slots(o);
     if (!st.face) {
       throw err('NotSupportedError', 'ElementInternals.' + member +
         ': Target element is not a form-associated custom element');
@@ -104,7 +95,7 @@
   }
   g.__frot_ifaceattrs(EI.prototype, {
     shadowRoot: function () {
-      var r = g.__frot_shadow(id(own(this, 'ElementInternals', 'get shadowRoot')));
+      var r = g.__frot_shadow(id(slots(this)));
       return r === null || r === undefined ? null : wrap(r);
     },
     form: function () {
@@ -118,7 +109,6 @@
       var st = face(this, 'validity getter');
       if (!st.validity) {
         st.validity = Object.create(VS.prototype);
-        slots(st.validity).iface = 'ValidityState';
         slots(st.validity).of = st;
       }
       return st.validity;
@@ -138,10 +128,9 @@
       return st.labels;
     },
     states: function () {
-      var st = own(this, 'ElementInternals', 'get states');
+      var st = slots(this);
       if (!st.states) {
         st.states = Object.create(CSS.prototype);
-        slots(st.states).iface = 'CustomStateSet';
         slots(st.states).el = st.el;
       }
       return st.states;
@@ -163,13 +152,13 @@
     var refs = /Elements?$/.test(k);
     Object.defineProperty(EI.prototype, prop, {
       get: getter(prop, function () {
-        var st = own(this, 'ElementInternals', 'get ' + prop);
+        var st = slots(this);
         if (refs) return st.refs && st.refs[prop] !== undefined ? st.refs[prop] : null;
         var v = g.__frot_aria_default(id(st), attr);
         return v === undefined ? null : v;
       }),
       set: brand(function (v) {
-        var st = own(this, 'ElementInternals', 'set ' + prop);
+        var st = slots(this);
         if (refs) {
           (st.refs || (st.refs = {}))[prop] = v == null ? null : v;
           return;
@@ -183,22 +172,19 @@
 
   g.__frot_ifaceattrs(VS.prototype, FLAGS.concat('valid').reduce(function (o, f) {
     o[f] = function () {
-      var st = own(this, 'ValidityState', 'get ' + f).of;
+      var st = slots(this).of;
       return f === 'valid' ? !invalid(st) : !!st.flags[f];
     };
     return o;
   }, {}));
 
   // --- CustomStateSet: a setlike over the arena's states ----------------------
-  function states(o, member) {
-    return slots(own(o, 'CustomStateSet', member).el).id;
-  }
-  function list(o, member) {
-    return g.__frot_states(states(o, member));
+  function list(o) {
+    return g.__frot_states(slots(slots(o).el).id);
   }
   // Change the states of `o` by `f(list)`; answers what `f` did.
-  function change(o, member, f) {
-    var n = states(o, member);
+  function change(o, f) {
+    var n = slots(slots(o).el).id;
     var s = g.__frot_states(n);
     var did = f(s);
     g.__frot_set_states(n, s);
@@ -208,47 +194,47 @@
   g.__frot_ifaceops(CSS.prototype, {
     add: function add(v) {
       v = String(v);
-      change(this, 'add', function (s) {
+      change(this, function (s) {
         if (s.indexOf(v) < 0) s.push(v);
       });
     },
     delete: function delete_(v) {
       v = String(v);
-      return change(this, 'delete', function (s) {
+      return change(this, function (s) {
         var i = s.indexOf(v);
         if (i >= 0) s.splice(i, 1);
         return i >= 0;
       });
     },
     clear: function clear() {
-      change(this, 'clear', function (s) {
+      change(this, function (s) {
         s.length = 0;
       });
     },
     entries: function entries() {
-      return A.map.call(list(this, 'entries'), function (v) {
+      return A.map.call(list(this), function (v) {
         return [v, v];
       }).values();
     },
     keys: function keys() {
-      return list(this, 'keys').values();
+      return list(this).values();
     },
     values: function values() {
-      return list(this, 'values').values();
+      return list(this).values();
     },
     forEach: function forEach(cb, self) {
       var set = this;
-      list(this, 'forEach').forEach(function (v) {
+      list(this).forEach(function (v) {
         cb.call(self, v, v, set);
       });
     },
     has: function has(v) {
-      return list(this, 'has').indexOf(String(v)) >= 0;
+      return list(this).indexOf(String(v)) >= 0;
     },
   });
   g.__frot_ifaceattrs(CSS.prototype, {
     size: function () {
-      return list(this, 'size').length;
+      return list(this).length;
     },
   });
   Object.defineProperty(CSS.prototype, Symbol.iterator, {
@@ -279,7 +265,6 @@
       }
       var i = Object.create(EI.prototype);
       var is = slots(i);
-      is.iface = 'ElementInternals';
       is.el = this;
       is.face = def.face;
       is.flags = {};

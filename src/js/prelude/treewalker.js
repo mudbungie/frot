@@ -51,12 +51,6 @@
   }
 
   var TreeWalker = g.__frot_iface('TreeWalker');
-  function state(w, member) {
-    var st = slots(w);
-    if (st.walker) return st;
-    throw new TypeError("'" + member + "' called on an object that does not implement interface " +
-      'TreeWalker.');
-  }
   // DOM §6.1 "filter": whatToShow first, then the page's filter under the
   // active flag. A callable is called with `this` undefined; otherwise its
   // `acceptNode` with `this` the filter. The answer is a WebIDL unsigned short.
@@ -125,7 +119,7 @@
 
   g.__frot_ifaceops(TreeWalker.prototype, {
     parentNode: function parentNode() {
-      var st = state(this, 'parentNode');
+      var st = slots(this);
       var node = st.current;
       while (node !== null && node !== st.root) {
         node = parent(node);
@@ -134,19 +128,19 @@
       return null;
     },
     firstChild: function firstChild() {
-      return children(state(this, 'firstChild'), false);
+      return children(slots(this), false);
     },
     lastChild: function lastChild() {
-      return children(state(this, 'lastChild'), true);
+      return children(slots(this), true);
     },
     previousSibling: function previousSibling() {
-      return siblings(state(this, 'previousSibling'), true);
+      return siblings(slots(this), true);
     },
     nextSibling: function nextSibling() {
-      return siblings(state(this, 'nextSibling'), false);
+      return siblings(slots(this), false);
     },
     previousNode: function previousNode() {
-      var st = state(this, 'previousNode');
+      var st = slots(this);
       var node = st.current;
       while (node !== st.root) {
         var sib = sibling(node, true);
@@ -170,7 +164,7 @@
     // A walk that leaves the root's subtree (a removed current node, or one
     // set outside the root) ends rather than climbing past the top.
     nextNode: function nextNode() {
-      var st = state(this, 'nextNode');
+      var st = slots(this);
       var node = st.current;
       var result = ACCEPT;
       for (;;) {
@@ -191,21 +185,21 @@
   });
   g.__frot_ifaceattrs(TreeWalker.prototype, {
     root: function () {
-      return wrap(state(this, 'get root').root);
+      return wrap(slots(this).root);
     },
     whatToShow: function () {
-      return state(this, 'get whatToShow').whatToShow;
+      return slots(this).whatToShow;
     },
     filter: function () {
-      return state(this, 'get filter').filter;
+      return slots(this).filter;
     },
   });
   Object.defineProperty(TreeWalker.prototype, 'currentNode', {
     get: g.__frot_brand(function () {
-      return wrap(state(this, 'get currentNode').current);
+      return wrap(slots(this).current);
     }, 'get currentNode'),
     set: g.__frot_brand(function (v) {
-      var st = state(this, 'set currentNode');
+      var st = slots(this);
       var at = 'TreeWalker.currentNode setter: Value being assigned ';
       if (v === null || (typeof v !== 'object' && typeof v !== 'function')) {
         throw new TypeError(at + 'is not an object.');

@@ -72,7 +72,7 @@
   function released(what) {
     return Promise.reject(new TypeError(gone + what + ': Missing stream'));
   }
-  S.members(Writer.prototype, 'WSDW', 'WritableStreamDefaultWriter', {
+  S.members(Writer.prototype, {
     abort: function abort_() {
       return slots(this).stream ? abort(slots(this).stream, arguments[0]) : released('abort');
     },
@@ -101,9 +101,9 @@
     get_ready: function () {
       return slots(this).ready.promise;
     },
-  }, ['abort', 'close', 'write']);
+  }, ['abort', 'close', 'write', 'get_closed', 'get_ready']);
 
-  S.members(Controller.prototype, 'WSDC', 'WritableStreamDefaultController', {
+  S.members(Controller.prototype, {
     error: function error() {
       if (slots(slots(this).stream).state === 'writable') errorIfNeeded(this, arguments[0]);
     },
@@ -112,7 +112,7 @@
     },
   });
   var ws = 'WritableStream.';
-  S.members(WritableStream.prototype, 'WS', 'WritableStream', {
+  S.members(WritableStream.prototype, {
     abort: function abort_() {
       if (locked(this)) {
         return Promise.reject(new TypeError('Canceled Locked Stream'));

@@ -53,12 +53,6 @@
   }
 
   var NodeIterator = g.__frot_iface('NodeIterator');
-  function state(it, member) {
-    var st = slots(it);
-    if (st.iterator) return st;
-    throw new TypeError("'" + member + "' called on an object that does not implement interface " +
-      'NodeIterator.');
-  }
   // DOM §6.1 "traverse".
   function traverse(st, next) {
     var node = st.reference, before = st.before;
@@ -75,30 +69,29 @@
   }
   g.__frot_ifaceops(NodeIterator.prototype, {
     nextNode: function nextNode() {
-      return traverse(state(this, 'nextNode'), true);
+      return traverse(slots(this), true);
     },
     previousNode: function previousNode() {
-      return traverse(state(this, 'previousNode'), false);
+      return traverse(slots(this), false);
     },
     detach: function detach() {
-      state(this, 'detach');
     },
   });
   g.__frot_ifaceattrs(NodeIterator.prototype, {
     root: function () {
-      return wrap(state(this, 'get root').root);
+      return wrap(slots(this).root);
     },
     referenceNode: function () {
-      return wrap(state(this, 'get referenceNode').reference);
+      return wrap(slots(this).reference);
     },
     pointerBeforeReferenceNode: function () {
-      return state(this, 'get pointerBeforeReferenceNode').before;
+      return slots(this).before;
     },
     whatToShow: function () {
-      return state(this, 'get whatToShow').whatToShow;
+      return slots(this).whatToShow;
     },
     filter: function () {
-      return state(this, 'get filter').filter;
+      return slots(this).filter;
     },
   });
 

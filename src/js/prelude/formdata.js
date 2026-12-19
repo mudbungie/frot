@@ -44,25 +44,17 @@
     if (args.length > 2) throw new TypeError('FormData.' + name + ': Argument 2 is not an object.');
     return String(value);
   }
-  function list(fd, name) {
-    var l = slots(fd).list;
-    if (!l) {
-      throw new TypeError("'" + name + "' called on an object that does not implement "
-        + 'interface FormData.');
-    }
-    return l;
-  }
   // Every value filed under `name`, in order.
-  function named(fd, method, name) {
+  function named(fd, name) {
     name = String(name);
-    return list(fd, method).filter(function (e) {
+    return slots(fd).list.filter(function (e) {
       return e[0] === name;
     }).map(function (e) {
       return e[1];
     });
   }
-  function column(fd, name, pick) {
-    return list(fd, name).map(pick)[Symbol.iterator]();
+  function column(fd, pick) {
+    return slots(fd).list.map(pick)[Symbol.iterator]();
   }
 
   var FormData = g.__frot_iface('FormData', null, function (inst, args) {
@@ -83,34 +75,34 @@
   g.__frot_ifaceops(proto, {
     append: function append(name, value) {
       overload(arguments, 'append');
-      list(this, 'append').push([String(name), entryValue(arguments, 'append')]);
+      slots(this).list.push([String(name), entryValue(arguments, 'append')]);
     },
     'delete': function (name) {
       need(1, arguments, 'delete');
       name = String(name);
-      slots(this).list = list(this, 'delete').filter(function (e) {
+      slots(this).list = slots(this).list.filter(function (e) {
         return e[0] !== name;
       });
     },
     get: function get(name) {
       need(1, arguments, 'get');
-      var all = named(this, 'get', name);
+      var all = named(this, name);
       return all.length ? all[0] : null;
     },
     getAll: function getAll(name) {
       need(1, arguments, 'getAll');
-      return named(this, 'getAll', name);
+      return named(this, name);
     },
     has: function has(name) {
       need(1, arguments, 'has');
-      return named(this, 'has', name).length > 0;
+      return named(this, name).length > 0;
     },
     // Replace the first entry of that name in place, drop the rest; else append.
     set: function set(name, value) {
       overload(arguments, 'set');
       name = String(name);
       var entry = [name, entryValue(arguments, 'set')], placed = false;
-      var kept = list(this, 'set').filter(function (e) {
+      var kept = slots(this).list.filter(function (e) {
         return e[0] !== name || (!placed && (placed = true));
       }).map(function (e) {
         return e[0] === name ? entry : e;
@@ -119,17 +111,17 @@
       slots(this).list = kept;
     },
     entries: function entries() {
-      return column(this, 'entries', function (e) {
+      return column(this, function (e) {
         return [e[0], e[1]];
       });
     },
     keys: function keys() {
-      return column(this, 'keys', function (e) {
+      return column(this, function (e) {
         return e[0];
       });
     },
     values: function values() {
-      return column(this, 'values', function (e) {
+      return column(this, function (e) {
         return e[1];
       });
     },
@@ -138,7 +130,7 @@
         throw new TypeError('FormData.forEach: Argument 1 is not an object.');
       }
       var thisArg = arguments[1];
-      list(this, 'forEach').slice().forEach(function (e) {
+      slots(this).list.slice().forEach(function (e) {
         callback.call(thisArg, e[1], e[0], this);
       }, this);
     },

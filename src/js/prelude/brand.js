@@ -13,6 +13,8 @@
   // fn -> display name. A WeakMap so a branded function pins no extra reference
   // and never becomes enumerable state on any object a page can walk.
   var reg = new WeakMap();
+  // What the engine itself defines: everything else on the window is the prelude's.
+  var engine = Object.getOwnPropertyNames(g);
   var realToString = Function.prototype.toString;
 
   // The one wrapper. A registered function renders as native code under its
@@ -69,11 +71,6 @@
   // and `window.Name` work, exactly as a browser exposes its interfaces).
   // Returns the constructor; the caller makes its singleton via
   // `Object.create(Ctor.prototype)`.
-  // Every interface the registry builds, so `sealInterfaces` can put
-  // `constructor` last on all of them AFTER the later modules have finished
-  // adding members to their prototypes.
-  var built = [];
-
   // A constructable interface called as a plain function throws this, before
   // any argument is looked at (measured on 34 interfaces, `bl-6404`).
   function requireNew(target, name) {
@@ -215,26 +212,40 @@
       configurable: true,
     });
     Object.defineProperty(g, name, { value: Ctor, configurable: true, writable: true });
-    built.push(Ctor);
     return Ctor;
   }
 
-  // Move `constructor` to the end of every registered interface prototype, and
-  // of any extra constructors handed in (the hand-rolled ones — EventTarget and
-  // Worker's constructable twin — which do not come through `iface`). Called
-  // once, from the final sweep, when every prototype is complete. Measured basis:
-  // all 41 Gecko interface prototypes read in `bl-706b` list `constructor` last
-  // (identity.md §3.15); a JS function's prototype is born owning it first.
-  function sealInterfaces(extra) {
-    return built.concat(extra || []).filter(function (Ctor) {
-      var proto = Ctor && Ctor.prototype;
-      if (!proto) return false;
+  // Every interface: a global the prelude added whose prototype is tagged with
+  // its name — a query, so a hand-rolled constructor needs no registration and
+  // an alias (`WebKitCSSMatrix`) is not a second interface. `constructor` is
+  // moved to the end of each prototype — all 41 Gecko prototypes read in
+  // `bl-706b` list it last (identity.md §3.15); a JS function's is born owning
+  // it first. Called once, from the final sweep, when every prototype is complete.
+  function sealInterfaces() {
+    return Object.getOwnPropertyNames(g).filter(function (name) {
+      var Ctor = Object.getOwnPropertyDescriptor(g, name).value;
+      var proto = engine.indexOf(name) < 0 && typeof Ctor === 'function' && Ctor.prototype;
+      var tag = proto && Object.getOwnPropertyDescriptor(proto, Symbol.toStringTag);
+      if (!tag || tag.value !== name) return false;
       delete proto.constructor;
       return Object.defineProperty(proto, 'constructor', {
         value: Ctor, writable: true, enumerable: false, configurable: true,
       });
+    }).map(function (name) {
+      return g[name];
     });
   }
+
+  // A promise-returning member is marked HERE, where it is defined, and the
+  // receiver check (nativebrand.js, js.md §20) rejects where it would throw.
+  // By function, not by name: `close` is a promise on a stream and not on a
+  // dialog.
+  var promises = new WeakSet();
+  function promised(fn) {
+    promises.add(fn);
+    return fn;
+  }
+  promised.has = WeakSet.prototype.has.bind(promises);
 
   // WebIDL inheritance: prototype under prototype AND interface object under
   // interface object (measured: `Object.getPrototypeOf(Node) === EventTarget`).
@@ -263,6 +274,7 @@
     ['__frot_iface', iface],
     ['__frot_domerror', domError],
     ['__frot_iface_seal', sealInterfaces],
+    ['__frot_promised', promised],
     ['__frot_extends', extend],
     ['__frot_new', requireNew],
     ['__frot_ifaceattrs', attrs],

@@ -109,9 +109,9 @@
     return pump();
   }
   function reading(what, shape) {
-    return function () {
+    return g.__frot_promised(function () {
       return consume(this, what).then(shape);
-    };
+    });
   }
   var text = reading('text', function (b) {
     return new g.TextDecoder().decode(b);
@@ -137,21 +137,21 @@
     arrayBuffer: reading('arrayBuffer', function (b) {
       return b.buffer;
     }),
-    blob: function blob() {
+    blob: g.__frot_promised(function blob() {
       var type = slots(this).headers.get('content-type') || '';
       return consume(this, 'blob').then(function (b) {
         return new Blob([b], { type: type });
       });
-    },
+    }),
     bytes: reading('bytes', function (b) {
       return b;
     }),
-    json: function json() {
+    json: g.__frot_promised(function json() {
       return text.call(this).then(JSON.parse);
-    },
-    text: function text_() {
+    }),
+    text: g.__frot_promised(function text_() {
       return text.call(this);
-    },
+    }),
   });
   attrs(Response.prototype, ['url', 'status', 'ok', 'statusText', 'headers']);
   attrs(Response.prototype, {

@@ -69,7 +69,7 @@
   // query() is a promise-returning WebIDL operation, so EVERY argument error is a
   // REJECTED promise (never a synchronous throw), matching Firefox's shape.
   var Permissions = iface('Permissions', {});
-  Permissions.prototype.query = brand(function query(permission) {
+  Permissions.prototype.query = brand(g.__frot_promised(function query(permission) {
     if (arguments.length < 1) {
       return Promise.reject(new TypeError(
         'Permissions.query: At least 1 argument required, but only 0 passed'));
@@ -89,7 +89,7 @@
         'PermissionDescriptor) is not a valid value for enumeration PermissionName.'));
     }
     return Promise.resolve(status(name));
-  }, 'query');
+  }), 'query');
 
   var permissions = Object.create(Permissions.prototype);
   Object.defineProperty(g.Navigator.prototype, 'permissions', {

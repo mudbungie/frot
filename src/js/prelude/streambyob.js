@@ -11,7 +11,7 @@
     var cs = slots(c);
     return !cs.closeRequested && slots(cs.stream).state === 'readable';
   }
-  S.members(Controller.prototype, 'RBSC', 'ReadableByteStreamController', {
+  S.members(Controller.prototype, {
     close: function close_() {
       if (!live(this)) {
         throw new TypeError(at + 'close: Cannot close a stream that is already closed.');
@@ -54,7 +54,7 @@
     if (!c) throw new TypeError(req + what + ': This BYOB request has been invalidated');
     return c;
   }
-  S.members(Request.prototype, 'BYOBR', 'ReadableStreamBYOBRequest', {
+  S.members(Request.prototype, {
     respond: function respond(n) {
       S.need(arguments, 1, req + 'respond: ');
       var c = owner(this, 'respond'), first = slots(c).pending[0];

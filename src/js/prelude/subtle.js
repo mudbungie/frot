@@ -210,31 +210,22 @@
   var subtle = Object.create(SubtleCrypto.prototype);
   Object.keys(OPS).forEach(function (name) {
     var arity = OPS[name][0], body = OPS[name][1];
-    var fn = function () {
-      var self = this, args = arguments;
+    var fn = g.__frot_promised(function () {
+      var args = arguments;
       return new Promise(function (resolve) {
-        if (self !== subtle) {
-          throw new TypeError("'" + name + "' called on an object that does not implement "
-            + 'interface SubtleCrypto.');
-        }
         if (args.length < arity) {
           throw new TypeError('SubtleCrypto.' + name + ': At least ' + arity
             + ' arguments required, but only ' + args.length + ' passed');
         }
         resolve(body.apply(null, args));
       });
-    };
+    });
     Object.defineProperty(fn, 'length', { value: arity, configurable: true });
     SubtleCrypto.prototype[name] = brand(fn, name);
   });
 
-  var crypto = g.crypto;
   Object.defineProperty(g.Crypto.prototype, 'subtle', {
     get: brand(function () {
-      if (this !== crypto) {
-        throw new TypeError("'get subtle' called on an object that does not implement "
-          + 'interface Crypto.');
-      }
       return subtle;
     }, 'get subtle'),
     enumerable: true,

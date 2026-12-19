@@ -92,10 +92,10 @@
       rules.splice(at >>> 0, 1);
       changed(this);
     },
-    replace: function replace(text) {
+    replace: g.__frot_promised(function replace(text) {
       this.replaceSync(text);
       return Promise.resolve(this);
-    },
+    }),
     replaceSync: function replaceSync(text) {
       slots(this).rules = split(String(text));
       changed(this);

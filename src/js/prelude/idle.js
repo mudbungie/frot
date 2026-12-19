@@ -23,10 +23,6 @@
     // callback has returned (measured).
     timeRemaining: function timeRemaining() {
       var s = slots(this);
-      if (s.until === undefined) {
-        throw new TypeError("'timeRemaining' called on an object that does not implement "
-          + 'interface IdleDeadline.');
-      }
       return s.open ? Math.max(0, s.until - hook.observe()) : 0;
     },
   });

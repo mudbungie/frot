@@ -12,7 +12,7 @@
 // the deterministic persona. No syscall — determinism forbids entropy.
 (function (g) {
   'use strict';
-  var brand = g.__frot_brand;
+  var brand = g.__frot_brand, promised = g.__frot_promised;
   var iface = g.__frot_iface;
   var klass = g.__frot_audio_class;
   var mix = g.__frot_audio_mix;
@@ -32,7 +32,7 @@
   // `complete`/`statechange` through addEventListener as well as its handler.
   g.__frot_extends(Base, g.EventTarget);
   g.__frot_onevent(Base.prototype, 'onstatechange');
-  Base.prototype.resume = brand(function () { return Promise.resolve(undefined); }, 'resume');
+  Base.prototype.resume = brand(promised(function () { return Promise.resolve(undefined); }), 'resume');
   var CREATE = {
     createOscillator: 'OscillatorNode', createDynamicsCompressor: 'DynamicsCompressorNode',
     createGain: 'GainNode', createBiquadFilter: 'BiquadFilterNode',
@@ -68,7 +68,7 @@
     outputLatency: function () { return A.outputLatency; },
   });
   ['suspend', 'close'].forEach(function (m) {
-    AudioContext.prototype[m] = brand(function () { return Promise.resolve(undefined); }, m);
+    AudioContext.prototype[m] = brand(promised(function () { return Promise.resolve(undefined); }), m);
   });
 
   // --- OfflineAudioContext (constructable) -----------------------------------
@@ -112,7 +112,7 @@
   // then fires `complete` as a task — after the page's own `.then` (Firefox
   // 153.0esr, measured: promise, listener, handler) — which the run driver
   // drains before it reports the run settled.
-  OfflineAudioContext.prototype.startRendering = brand(function () {
+  OfflineAudioContext.prototype.startRendering = brand(promised(function () {
     var st = slots(this);
     var buf = makeBuffer(st.numberOfChannels, st.length, st.sampleRate, true, SEED, st.d);
     st.currentTime = st.sampleRate ? st.length / st.sampleRate : 0;
@@ -124,5 +124,5 @@
       g.__frot_dispatch(self, ev);
     });
     return Promise.resolve(buf);
-  }, 'startRendering');
+  }), 'startRendering');
 })(globalThis);

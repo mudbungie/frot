@@ -131,7 +131,7 @@
       } });
     started.resolve(start ? start.call(tr, c) : undefined);
   });
-  S.members(Controller.prototype, 'TSDC', 'TransformStreamDefaultController', {
+  S.members(Controller.prototype, {
     enqueue: function enqueue_() {
       enqueue(slots(this).stream, arguments[0]);
     },
@@ -156,7 +156,7 @@
       return slots(this).writable;
     },
   };
-  S.members(TS.prototype, 'TS', 'TransformStream', ends);
+  S.members(TS.prototype, ends);
 
   // --- Queuing strategies: one shared `size` function per interface ----------
   function strategyIface(name, size) {
@@ -170,7 +170,7 @@
       Object.assign(slots(inst), { tag: name, hwm: Number(hwm) });
     });
     g.__frot_brand(size, 'size');
-    S.members(C.prototype, name, name, {
+    S.members(C.prototype, {
       get_highWaterMark: function () {
         return slots(this).hwm;
       },
@@ -199,7 +199,7 @@
         return slots(this).codec[k];
       };
     });
-    S.members(C.prototype, name, name, table);
+    S.members(C.prototype, table);
   }
   textStream('TextEncoderStream', function () {
     var enc = new g.TextEncoder(), held = '';
@@ -254,11 +254,7 @@
     return [k, d];
   });
   g.__frot_ifaceops(BP, { stream: function stream() {
-    var b = slots(this).bytes;
-    if (!b) {
-      throw new TypeError("'stream' called on an object that does not implement interface Blob.");
-    }
-    return bytesStream(b);
+    return bytesStream(slots(this).bytes);
   } });
   moved.forEach(function (p) {
     Object.defineProperty(BP, p[0], p[1]);

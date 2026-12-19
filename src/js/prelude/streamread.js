@@ -9,36 +9,18 @@
   var iface = g.__frot_iface;
   var at = 'ReadableStream constructor: ', dat = 'ReadableStream.constructor: ';
 
-  // Wrap a table of members so a foreign receiver fails the WebIDL brand check
-  // (`'read' called on an object that does not implement interface …`) — thrown,
-  // or a rejection for the promise-returning ones. `.length` is the member's.
-  function guard(tag, name, table, async) {
-    var out = {};
-    Object.keys(table).forEach(function (k) {
-      var f = table[k];
-      var key = k.replace(/^get_/, 'get ');
-      out[k] = function () {
-        if (slots(this).tag === tag) return f.apply(this, arguments);
-        var e = new TypeError("'" + key + "' called on an object that does not implement interface "
-          + name + '.');
-        if (async && async.indexOf(k) >= 0) return Promise.reject(e);
-        throw e;
-      };
-      Object.defineProperty(out[k], 'length', { value: f.length, configurable: true });
-    });
-    return out;
-  }
   // Members onto a prototype: methods (`name`) and getters (`get_name`), in the
-  // given order, each branded native.
-  function members(proto, tag, name, table, async) {
-    var w = guard(tag, name, table, async);
-    Object.keys(w).forEach(function (k) {
+  // given order, each branded native; `async` names the promise-returning ones
+  // (a foreign receiver rejects, nativebrand.js).
+  function members(proto, table, async) {
+    Object.keys(table).forEach(function (k) {
+      var f = (async || []).indexOf(k) >= 0 ? g.__frot_promised(table[k]) : table[k];
       if (k.indexOf('get_') === 0) {
         var key = k.slice(4);
-        Object.defineProperty(proto, key, { get: brand(w[k], 'get ' + key),
+        Object.defineProperty(proto, key, { get: brand(f, 'get ' + key),
           enumerable: true, configurable: true });
       } else {
-        proto[k] = brand(w[k], k);
+        proto[k] = brand(f, k);
       }
     });
   }
@@ -168,7 +150,7 @@
     lockCheck(args[0], w);
     readerInit(inst, args[0], false);
   });
-  S.members(Reader.prototype, 'RSDR', 'ReadableStreamDefaultReader', readerOps(
+  S.members(Reader.prototype, readerOps(
     'ReadableStreamDefaultReader', function (gone) {
       return { read: function read_() {
         if (!slots(this).stream) return gone('read');
@@ -176,7 +158,7 @@
         read(this, request(d));
         return d.promise;
       } };
-    }), ['read', 'cancel']);
+    }), ['read', 'cancel', 'get_closed']);
 
   var BYOB = S.ctor('ReadableStreamBYOBReader', 1, function (inst, args) {
     var w = 'ReadableStreamBYOBReader constructor: ';
@@ -187,7 +169,7 @@
     }
     readerInit(inst, args[0], true);
   });
-  S.members(BYOB.prototype, 'BYOB', 'ReadableStreamBYOBReader', readerOps(
+  S.members(BYOB.prototype, readerOps(
     'ReadableStreamBYOBReader', function (gone) {
       return { read: function read_(view) {
         var w = 'ReadableStreamBYOBReader.read: ';
@@ -214,11 +196,11 @@
         else S.pullInto(ss.controller, view, min, request(d, true));
         return d.promise;
       } };
-    }), ['read', 'cancel']);
+    }), ['read', 'cancel', 'get_closed']);
 
   // --- The default controller's members --------------------------------------
   var rsdc = 'ReadableStreamDefaultController.';
-  S.members(S.RSDC.prototype, 'RSDC', 'ReadableStreamDefaultController', {
+  S.members(S.RSDC.prototype, {
     close: function close() {
       if (!S.canEnqueue(this)) {
         throw new TypeError(rsdc + 'close: Cannot close a stream that is already closed.');
@@ -240,7 +222,7 @@
   });
 
   // --- The stream's members (tee/pipe/iteration are streampipe.js's) ---------
-  S.members(ReadableStream.prototype, 'RS', 'ReadableStream', {
+  S.members(ReadableStream.prototype, {
     cancel: function cancel() {
       if (S.locked(this)) {
         return Promise.reject(new TypeError('ReadableStream.cancel: Cannot cancel a stream locked '

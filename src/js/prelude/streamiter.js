@@ -91,7 +91,7 @@
     }, 0));
   }
 
-  S.members(g.ReadableStream.prototype, 'RS', 'ReadableStream', {
+  S.members(g.ReadableStream.prototype, {
     values: function values() {
       var prevent = !!S.dict(arguments[0], 'ReadableStream.values: ', 1).preventCancel;
       if (S.locked(this)) {

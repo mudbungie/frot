@@ -431,15 +431,8 @@ Consequences of the repo's hard rules:
   (`window.someId`) needs an exotic object, and a Proxy there makes quickjs
   answer `undefined` for every unresolvable identifier instead of throwing
   `ReferenceError` — declared, `bl-de60`.
-- **The node interfaces check their receiver (`bl-a1a1`, 2026-11-24).**
-  `nativebrand.js`, after every prototype is complete, wraps each getter,
-  setter and operation of `Node` and every interface under it: called on
-  anything that does not implement the interface — the prototype itself
-  included — it throws Firefox 153.0esr's `TypeError: '<member>' called on an
-  object that does not implement interface <I>.` (a promise-returning one
-  rejects with it). A null/undefined receiver is the window; another window's
-  node passes by its chain's interface names. Measured in
-  `src/js/tests/brandck/`; the other interfaces are `bl-9df0`.
+- **Every interface checks its receiver (`bl-a1a1`, 2026-11-24; all
+  interfaces `bl-9df0`, 2026-12-18).** One check, in one place — §20.
 
 - **The window's everyday members (`bl-d8f7`, 2026-11-24).** `window.js`,
   measured on Firefox 153.0esr (`src/js/tests/winmembers/`), the top of
@@ -2899,3 +2892,94 @@ points (declared in the probe, two keys). The content methods
 `surroundContents`), the comparisons (`compareBoundaryPoints`, `comparePoint`,
 `isPointInRange`, `intersectsNode`) and `getClientRects`/
 `getBoundingClientRect` are not built; `StaticRange` is not built either.
+
+## 20. The receiver check (`bl-9df0`, 2026-12-18)
+
+**The invariant.** A member of a web interface — getter, setter or operation
+— runs only on a receiver that inherits that interface's prototype. On
+anything else it answers Firefox's `TypeError: '<member>' called on an object
+that does not implement interface <I>.` — thrown, or as a rejection when the
+member returns a promise. A null or undefined receiver is the window.
+
+**Measured** on Firefox 153.0esr (identity.md §3.19 rig):
+`js/tests/brandck/sweep.js` calls every member of every interface prototype
+the window exposes on a plain object — 9047 members. All but 266 answer
+exactly that error. The 266, kept verbatim in `sweep153.json`: 204 members
+return a promise and reject with it; 44 are `Array.prototype`'s own functions
+on a list interface (`NodeList.prototype.forEach === Array.prototype.forEach`,
+@@iterator, `keys`/`values`/`entries`), which take any receiver; 18 are the
+[LegacyLenientThis] handlers (`onmouseenter`, `onmouseleave`,
+`onreadystatechange`), which answer `undefined`.
+
+### 20.1 The design, in the order it happens
+
+1. **A module defines its members and checks nothing.** No file carries a
+   receiver check. A member reads its state (`slots(this)`) as if the receiver
+   were right, because by the time it runs it is.
+2. **A promise-returning member is marked where it is defined:**
+   `__frot_promised(fn)` (brand.js) records the function and returns it. The
+   mark is the function's, not a name's — `close` is a promise on a stream and
+   not on a dialog. The name table this replaces (`decode`,
+   `requestFullscreen`, `exitFullscreen`, looked up in a plain object) would
+   have made `TextDecoder.decode` and every `toString` reject.
+3. **After the last module, `nativebrand.js` asks which interfaces exist**
+   (`__frot_iface_seal`): every global the prelude added whose prototype is
+   tagged (@@toStringTag) with the global's name. A query, not a registry — a
+   hand-rolled constructor needs no registration (the observers and the audio
+   nodes were never registered, so never checked), and an alias (`Image`) is
+   not a second interface. `URL`, `URLSearchParams`, `AbortController` and
+   `AbortSignal` had no tag; they have Firefox's now.
+4. **It wraps every own member of each prototype once** in the check above.
+   The wrapper keeps the member's `length` and is branded with the member's
+   WebIDL name (`get href`, `append`). Two keys holding one function
+   (`entries` and @@iterator) get one wrapper; a function that is
+   `Array.prototype`'s is left alone.
+5. **At call time** the wrapper tests `P.isPrototypeOf(receiver)`, else — for
+   another window's object, whose prototypes are that window's — whether the
+   receiver's chain holds a prototype tagged `<I>`.
+
+Deleted by this: the receiver checks in `streamread.js` (`guard`, with its
+per-call tag and name arguments on all fifteen `S.members` calls), `blob.js`
+(two), `filereader.js`, `formdata.js`, `geometry.js`, `idle.js`, `subtle.js`
+(two), `internals.js`, `treewalker.js`, `nodeiter.js`, `perfobserver.js` and
+`streamxform.js`; the `iface` slots two of them stored to check against;
+the registry of built interfaces and the list of ten hand-rolled constructors
+passed to it; and the second native-code sweep over the node interfaces (the
+wrapper is branded when it is made).
+
+**The test is the whole surface, not a sample.**
+`every_member_answers_a_foreign_receiver_as_firefox_153_does` runs the same
+sweep in frot and requires every member frot has to answer as the capture
+says: the receiver error unless the capture lists it. A promise-returning
+member added without its mark, a check that names the wrong interface, and a
+constructor left untagged (so unchecked) each fail it.
+
+### 20.2 What this does not solve (declared residuals)
+
+- **A forged receiver passes.** `Object.create(Blob.prototype).size` and
+  `Object.setPrototypeOf(url, Blob.prototype)` throw the receiver error in
+  Firefox (measured), where an object *is* its interface from birth. Here
+  "implements" is the prototype chain — computed, nothing stored on any
+  object — so a forged object passes the check and the member runs on empty
+  state: an engine `TypeError` (`cannot read property 'length' of undefined`)
+  or `undefined`. The dozen files that checked a private slot were exact for
+  their own interfaces; the node interfaces never were. Exactness everywhere
+  means recording every platform object at each of ~90 creation sites, shared
+  across windows; not built.
+- **Members that live on the instance are unchecked**: the window's own
+  (`setTimeout.call({})`, `atob.call({})`) and the [LegacyUnforgeable] ones of
+  `Location` and `document.location`. Firefox throws the receiver error naming
+  `Window`, `Location`, `HTMLDocument` (measured).
+- **[LegacyLenientThis]**: the handler accessors (14 in frot) throw instead of answering
+  `undefined` — `bl-0fc8`.
+- **The engine's own classes keep the engine's messages**: `DOMException`'s
+  three getters (`DOMException object expected`), and `forEach` on a list
+  interface with no callback (`not a function`; Firefox `missing argument 0
+  when calling function Array.prototype.forEach`).
+- **Only the receiver check rejects.** WebIDL turns *every* exception of a
+  promise-returning operation into a rejection; the argument checks of those
+  members still reject by hand, each in its own module.
+- **Cost**: one wrapper per member, made at startup, and one prototype-chain
+  test per call. A `--js` run of a one-script page takes ~50 ms with the check
+  on the node interfaces only and with it on all of them (40 runs each; the
+  difference is inside the noise).

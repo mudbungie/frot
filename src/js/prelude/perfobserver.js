@@ -32,42 +32,23 @@
     'connectEnd', 'secureConnectionStart', 'requestStart', 'finalResponseHeadersStart',
     'firstInterimResponseStart', 'responseStart', 'responseEnd', 'transferSize',
     'encodedBodySize', 'decodedBodySize', 'responseStatus', 'contentType', 'serverTiming'];
-  // PerformanceEntry's members take any entry; the resource ones a resource.
-  function own(entry, member, name) {
-    var st = slots(entry);
-    if (st.entryType === undefined || (name !== 'PerformanceEntry' && st.entryType !== 'resource')) {
-      throw new TypeError("'" + member + "' called on an object that does not implement "
-        + 'interface ' + name + '.');
-    }
-    return st;
-  }
-  function getters(names, name) {
-    var out = {};
-    names.forEach(function (k) {
-      out[k] = function () {
-        return own(this, 'get ' + k, name)[k];
-      };
-    });
-    return out;
-  }
   var Entry = g.__frot_iface('PerformanceEntry');
   g.__frot_ifaceops(Entry.prototype, { toJSON: function toJSON() {
-    var st = own(this, 'toJSON', 'PerformanceEntry');
+    var st = slots(this);
     return { name: st.name, entryType: st.entryType, startTime: st.startTime,
       duration: st.duration };
   } });
-  g.__frot_ifaceattrs(Entry.prototype,
-    getters(['name', 'entryType', 'startTime', 'duration'], 'PerformanceEntry'));
+  g.__frot_ifaceattrs(Entry.prototype, ['name', 'entryType', 'startTime', 'duration']);
   var Resource = g.__frot_extends(g.__frot_iface('PerformanceResourceTiming'), Entry);
   g.__frot_ifaceops(Resource.prototype, { toJSON: function toJSON() {
-    var st = own(this, 'toJSON', 'PerformanceResourceTiming');
+    var st = slots(this);
     var o = Entry.prototype.toJSON.call(this);
     TIMING.forEach(function (k) {
       o[k] = k === 'serverTiming' ? [] : st[k];
     });
     return o;
   } });
-  g.__frot_ifaceattrs(Resource.prototype, getters(TIMING, 'PerformanceResourceTiming'));
+  g.__frot_ifaceattrs(Resource.prototype, TIMING);
   // net.js names an XMLHttpRequest's entries (the host knows only "a page
   // fetch"), by index, through `__frot_initiator`, which it takes off the global.
   var labels = {};

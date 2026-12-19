@@ -135,7 +135,7 @@
       var def = ctors.get(ctor);
       return def ? def.name : null;
     },
-    whenDefined: function whenDefined(name) {
+    whenDefined: g.__frot_promised(function whenDefined(name) {
       name = String(name);
       if (!valid(name)) {
         return Promise.reject(err('SyntaxError', at + "whenDefined: '" + name + "' is not a valid custom element name"));
@@ -149,7 +149,7 @@
         waiting[name] = [p, resolve];
       }
       return waiting[name][0];
-    },
+    }),
     upgrade: function upgrade_(root) {
       need('upgrade', 1, arguments.length);
       if (!(root instanceof g.Node)) throw new TypeError(at + 'upgrade: Argument 1 does not implement interface Node.');

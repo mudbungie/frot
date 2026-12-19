@@ -23,13 +23,13 @@
   // otherwise `SecurityError: The operation is insecure.` outside fullscreen —
   // both measured, and frot is never in fullscreen, so the rejection is honest
   // rather than a refusal frot invented. `unlock()` returns undefined.
-  Orientation.prototype.lock = g.__frot_brand(function lock(o) {
+  Orientation.prototype.lock = g.__frot_brand(g.__frot_promised(function lock(o) {
     if (arguments.length < 1) {
       return Promise.reject(new TypeError(
         'ScreenOrientation.lock: At least 1 argument required, but only 0 passed'));
     }
     return Promise.reject(g.__frot_domerror('SecurityError', 'The operation is insecure.'));
-  }, 'lock');
+  }), 'lock');
   Orientation.prototype.unlock = g.__frot_brand(function unlock() {}, 'unlock');
   g.__frot_ifaceattrs(Orientation.prototype, {
     type: function () { return 'landscape-primary'; },

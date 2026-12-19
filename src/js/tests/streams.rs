@@ -14,7 +14,7 @@ const FIREFOX: &str = include_str!("../../../tests/fixtures/js/streams-firefox15
 
 /// Where frot answers otherwise, each a declared residual (js.md §16), pinned
 /// to frot's answer so a change in either direction is seen.
-const RESIDUAL: [(&str, &str); 3] = [
+const RESIDUAL: [(&str, &str); 2] = [
     // encoding.js decodes UTF-8 only (identity.md §11).
     (
         "tdsEnc",
@@ -27,8 +27,6 @@ const RESIDUAL: [(&str, &str); 3] = [
         "clone,arrayBuffer,blob,bytes,json,text,url,status,ok,statusText,headers,body,bodyUsed,\
          constructor",
     ),
-    // AbortSignal has no toStringTag of its own (abort.js).
-    ("signal", "false,true,rr,[object EventTarget]"),
 ];
 
 fn answers() -> Map<String, Value> {

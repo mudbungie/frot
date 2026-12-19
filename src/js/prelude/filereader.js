@@ -49,15 +49,6 @@
   });
   var proto = FileReader.prototype;
   Object.setPrototypeOf(proto, g.EventTarget.prototype);
-  // The receiver's state, or the WebIDL brand-check failure.
-  function own(reader, member) {
-    var st = slots(reader);
-    if (!st.on) {
-      throw new TypeError("'" + member + "' called on an object that does not implement "
-        + 'interface FileReader.');
-    }
-    return st;
-  }
   function emit(reader, type, loaded, total) {
     var ev = new ProgressEvent(type, { lengthComputable: true, loaded: loaded, total: total });
     slots(ev).trusted = true; // the browser raised it, not the page
@@ -86,7 +77,7 @@
   var ops = {};
   Object.keys(READS).forEach(function (name) {
     ops[name] = function (blob) {
-      var reader = this, st = own(reader, name), at = 'FileReader.' + name + ': ';
+      var reader = this, st = slots(reader), at = 'FileReader.' + name + ': ';
       if (!arguments.length) {
         throw new TypeError(at + 'At least 1 argument required, but only 0 passed');
       }
@@ -119,7 +110,7 @@
   // carry the blob's size as `total` (measured). The message's trailing space
   // is Gecko's.
   ops.abort = function () {
-    var st = own(this, 'abort');
+    var st = slots(this);
     if (st.readyState !== STATES.LOADING) return;
     st.run++;
     Object.assign(st, {
@@ -133,7 +124,7 @@
   var attrs = {};
   ['readyState', 'result', 'error'].forEach(function (key) {
     attrs[key] = function () {
-      return own(this, 'get ' + key)[key];
+      return slots(this)[key];
     };
   });
   g.__frot_ifaceattrs(proto, attrs);
@@ -144,11 +135,11 @@
     var key = 'on' + type;
     Object.defineProperty(proto, key, {
       get: brand(function () {
-        var held = own(this, 'get ' + key).on[type];
+        var held = slots(this).on[type];
         return held ? held.fn : null;
       }, 'get ' + key),
       set: brand(function (fn) {
-        var on = own(this, 'set ' + key).on, held = on[type];
+        var on = slots(this).on, held = on[type];
         if (typeof fn !== 'function') {
           if (held) this.removeEventListener(type, held.call);
           delete on[type];

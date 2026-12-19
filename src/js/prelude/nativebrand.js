@@ -33,11 +33,8 @@
   }
 
   // `constructor` last on every interface prototype (identity.md §3.15). Here
-  // because here is where every prototype is finally complete: the registry
-  // records each interface as it is built, and this is the one place that runs
-  // after all of them. `EventTarget` and `Worker` are passed explicitly — they
-  // are hand-rolled constructors rather than `__frot_iface` products, so the
-  // registry never saw them.
+  // because here is where every prototype is finally complete: this is the one
+  // place that runs after every module.
   //
   // First, the DOM interfaces whose members several modules define (bl-78cb):
   // each is put in the order Firefox 153.0esr's prototype lists the members
@@ -108,18 +105,23 @@
       Object.defineProperty(proto, k, d);
     });
   });
-  var built = g.__frot_iface_seal([g.EventTarget, g.Worker, g.SharedWorker, g.Notification,
-    g.AbortSignal, g.AbortController, g.Event, g.CustomEvent, g.AudioContext, g.OfflineAudioContext]);
+  var built = g.__frot_iface_seal();
 
-  // Every member of the node interfaces checks its receiver (bl-a1a1), as
+  // Every member of every interface checks its receiver (js.md §20), as
   // Firefox 153.0esr's do: a getter, setter or operation called on anything
   // that does not implement its interface — the prototype itself included —
   // throws "'<member>' called on an object that does not implement interface
-  // <I>.", and a promise-returning one rejects with it. A null or undefined
-  // receiver is the window (WebIDL); another window's node passes by its
-  // chain's interface names. The other interfaces: bl-a1a1's follow-up.
+  // <I>.", and a promise-returning one (marked where it is defined, through
+  // `__frot_promised`) rejects with it. A null or undefined receiver is the
+  // window (WebIDL); another window's object passes by its chain's interface
+  // names. One function under two keys (`entries` and @@iterator) stays one
+  // function, and Array.prototype's, which a list interface shares, stay
+  // Array's: they take any receiver.
   var isProto = Object.prototype.isPrototypeOf, TAG = Symbol.toStringTag;
-  var PROMISED = { decode: 1, requestFullscreen: 1, exitFullscreen: 1 };
+  var promised = g.__frot_promised, arrays = new Set();
+  Object.getOwnPropertyNames(Array.prototype).forEach(function (k) {
+    arrays.add(Array.prototype[k]);
+  });
   function implementsIface(o, P, name) {
     if (isProto.call(P, o)) return true;
     for (var q = Object.getPrototypeOf(Object(o)); q; q = Object.getPrototypeOf(q)) {
@@ -133,30 +135,28 @@
       if (implementsIface(this == null ? g : this, P, name)) return fn.apply(this, arguments);
       var e = new TypeError("'" + member + "' called on an object that does not implement interface "
         + name + '.');
-      if (PROMISED[member]) return Promise.reject(e);
+      if (promised.has(fn)) return Promise.reject(e);
       throw e;
     };
     Object.defineProperty(w, 'length', { value: fn.length, configurable: true });
-    return brand(w, fn.name);
+    return brand(w, member);
   }
   built.forEach(function (C) {
-    var P = C.prototype, name = C.name;
-    if (P !== g.Node.prototype && !(P instanceof g.Node)) return;
-    Object.getOwnPropertyNames(P).forEach(function (k) {
-      var d = Object.getOwnPropertyDescriptor(P, k);
+    var P = C.prototype, name = C.name, made = new Map();
+    Reflect.ownKeys(P).forEach(function (k) {
+      var d = Object.getOwnPropertyDescriptor(P, k), f = d.value;
       if (k === 'constructor') return;
-      if (d.get) d.get = guard(d.get, 'get ' + k, P, name);
-      if (d.set) d.set = guard(d.set, 'set ' + k, P, name);
-      if (typeof d.value === 'function') d.value = guard(d.value, k, P, name);
+      if (d.get) d.get = guard(d.get, 'get ' + String(k), P, name);
+      if (d.set) d.set = guard(d.set, 'set ' + String(k), P, name);
+      if (typeof f === 'function' && !arrays.has(f)) {
+        if (!made.has(f)) made.set(f, guard(f, typeof k === 'string' ? k : f.name, P, name));
+        d.value = made.get(f);
+      }
       Object.defineProperty(P, k, d);
     });
   });
 
   sweep(g); // window's own methods + the raw __frot_* syscalls (source hidden)
-  // Every node interface, not only the ones one sample element reaches.
-  built.forEach(function (C) {
-    if (C.prototype instanceof g.EventTarget) sweep(C.prototype);
-  });
   [g.document, g.navigator, g.screen, g.crypto, g.location, g.history].forEach(function (o) {
     if (o) sweepChain(o);
   });

@@ -189,6 +189,10 @@
     return slots(this).href;
   };
 
-  g.URL = URL;
-  g.URLSearchParams = URLSearchParams;
+  // Tagged with its name, as every interface prototype is — which is also what
+  // makes it one to the receiver check (nativebrand.js).
+  [URL, URLSearchParams].forEach(function (C) {
+    Object.defineProperty(C.prototype, Symbol.toStringTag, { value: C.name, configurable: true });
+    g[C.name] = C;
+  });
 })(globalThis);
