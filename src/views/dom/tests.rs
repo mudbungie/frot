@@ -141,3 +141,29 @@ fn svg_names_keep_their_case() {
         assert!(s.contains(&format!("\"name\":\"{name}\"")), "{name}");
     }
 }
+
+/// A foreign element's attributes are printed with the names Firefox 153.0esr
+/// gives them (identity.md §3.19 rig): `xmlns` has no prefix (`bl-ee1a`;
+/// it printed `:xmlns`), the others keep theirs, an SVG one its case.
+#[test]
+fn foreign_attributes_keep_firefoxs_names() {
+    let v = j(
+        "<svg xmlns='s' xmlns:xlink='l' xml:lang='en' xml:space='preserve' viewBox='v'>\
+         <use xlink:href='#a'/></svg><math xmlns='m' xlink:href='#m' xml:lang='fr'></math>",
+    );
+    let body = &v[0]["children"][1]["children"];
+    let names = |e: &Value| {
+        e["attrs"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(&body[0]),
+        ["xmlns", "xmlns:xlink", "xml:lang", "xml:space", "viewBox"]
+    );
+    assert_eq!(names(&body[0]["children"][0]), ["xlink:href"]);
+    assert_eq!(names(&body[1]), ["xmlns", "xlink:href", "xml:lang"]);
+}

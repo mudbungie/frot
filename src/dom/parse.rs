@@ -67,9 +67,10 @@ pub(super) fn node_data_to_kind(data: &NodeData) -> NodeKind {
                 .iter()
                 .map(|a| Attr {
                     ns: (!a.name.ns.is_empty()).then(|| (*a.name.ns).into()),
+                    // html5ever gives `xmlns` an empty prefix: no prefix.
                     name: match &a.name.prefix {
-                        Some(p) => format!("{p}:{}", a.name.local),
-                        None => a.name.local.to_string(),
+                        Some(p) if !p.is_empty() => format!("{p}:{}", a.name.local),
+                        _ => a.name.local.to_string(),
                     },
                     value: a.value.to_string(),
                 })

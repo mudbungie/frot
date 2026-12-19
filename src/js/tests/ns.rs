@@ -26,10 +26,9 @@ const OPEN: &[&str] = &[
     "ifaces",
     "svgStyle",
     "xmlBadKid",
-    // §22.3: a parsed `xmlns` is named `:xmlns` (`bl-ee1a`); a renamed
-    // attribute moves to the end; a removed Attr forgets its namespace and
-    // value (`bl-48a9`); HTML serialization writes the stored prefix (`bl-0bce`).
-    "lkSvgXName",
+    // §22.3: a renamed attribute moves to the end; a removed Attr forgets its
+    // namespace and value (`bl-48a9`); HTML serialization writes the stored
+    // prefix (`bl-0bce`).
     "snPos",
     "snRemoved",
     "snSer",

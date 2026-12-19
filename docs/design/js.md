@@ -3237,7 +3237,9 @@ Attribute names are printed as stored too, and here a parsed page does
 change, toward Firefox: an SVG element's `viewBox` was `viewbox`, and its
 `xlink:href` and `xml:lang` were `href` and `lang` (the old flattening,
 under which `<a href=x xlink:href=y>` held two attributes named `href`).
-The `links` view and the accessibility tree read the same targets as
+`xmlns` stays `xmlns`: html5ever gives it an empty prefix, which is no
+prefix (`bl-ee1a`; it printed `:xmlns` from `bl-a584` until then). The
+`links` view and the accessibility tree read the same targets as
 before.
 
 **The namespace lookups** (`bl-67f4`). `lookupNamespaceURI`,
