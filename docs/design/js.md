@@ -1209,6 +1209,14 @@ that, a page walking any of them read frot's implementation instead.
   > fires `toggle` alone. `dialog.requestClose(v)` fires a cancelable `cancel`
   > and, uncancelled, closes with `v`. `close` and `toggle` tasks run in queue
   > order, as Firefox runs them; Chrome runs every `toggle` first.)*
+  > *(2026-12-18, `bl-e5fa`: the focus a closed dialog — and a hidden
+  > popover — hands back is modelled, measured on Firefox 153.0esr
+  > (`js/tests/focusmove.rs`). Each records what was focused when it opened;
+  > closing or hiding it, if focus is still inside, moves focus back there
+  > with `blur`/`focusout`/`focus`/`focusin`. With nothing to go back to —
+  > nothing was focused, or that element can no longer take focus — nothing
+  > moves and nothing fires, though the focused element is now hidden.
+  > Chrome blurs in that case; frot did too until this ball.)*
 - **EventTarget is one interface, not a per-object stamp (`bl-6438`).** Its three
   methods live on `EventTarget.prototype` over the one listener registry
   (`events.js`, split out of `loop.js`, which keeps only WHEN the host fires), and

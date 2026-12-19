@@ -37,6 +37,17 @@
     fire(el, 'blur', false, to);
     fire(el, 'focusout', true, to);
   }
+  // Closing a dialog or hiding a popover: focus still inside it goes back to
+  // where it was when it opened. With nothing to go back to — nothing was
+  // focused, or that element can no longer take focus — Firefox 153.0esr moves
+  // nothing and fires nothing, the focused element hidden or not (bl-e5fa).
+  function giveBack(el) {
+    var back = slots(el).returnFocus;
+    var prev = g.__frot_focused();
+    var inside = g.document.activeElement;
+    if (back === null || back === undefined || (el !== inside && !el.contains(inside))) return;
+    moved(prev, g.__frot_focus(back));
+  }
   // Focus has moved from `prev` to `to` (ids; `to` focused, else undefined):
   // the one path every mover takes — focus(), a dialog, a popover (bl-5913).
   // The loser hears it first, with focus gone from it (the body is active),
@@ -73,16 +84,20 @@
     }
     return g.__frot_popover(id(el), open);
   }
-  // Showing one focuses its first `autofocus` descendant that can take focus
-  // (Chrome 158), and nothing else.
+  // Showing one focuses its first `autofocus` descendant that can take focus,
+  // and nothing else; hiding it gives focus back (Firefox 153.0esr, bl-e5fa).
   g.__frot_ifaceops(g.HTMLElement.prototype, {
     showPopover: function showPopover() {
       if (popover(this, null)) return;
+      var back = g.__frot_focused();
       popover(this, true);
-      moved(g.__frot_focused(), first(this.querySelectorAll('[autofocus]')));
+      slots(this).returnFocus = back;
+      moved(back, first(this.querySelectorAll('[autofocus]')));
     },
     hidePopover: function hidePopover() {
+      if (!popover(this, null)) return;
       popover(this, false);
+      giveBack(this);
     },
     togglePopover: function togglePopover(force) {
       var open = force === undefined ? !popover(this, null) : !!force;
@@ -109,7 +124,7 @@
   });
 
   // Dialogs: show() opens, showModal() opens modally, close() closes, hands
-  // focus back to where it was before the dialog took it, and queues `close`.
+  // focus back (giveBack), and queues `close`.
   // All three keep the `open` attribute, as browsers do.
   // Opening runs the dialog focusing steps, measured in Chrome 158: the first
   // `autofocus` descendant that can take focus, else the first descendant
@@ -143,17 +158,7 @@
       if (value !== undefined) this.returnValue = String(value);
       this.removeAttribute('open');
       g.__frot_modal(id(this), false);
-      // Focus inside the dialog goes back where it was before it opened.
-      var back = slots(this).returnFocus;
-      if (this === g.document.activeElement || this.contains(g.document.activeElement)) {
-        var prev = g.__frot_focused();
-        var to = back === null || back === undefined ? undefined : g.__frot_focus(back);
-        if (to !== undefined) moved(prev, to);
-        else {
-          g.__frot_blur();
-          lose(wrap(prev), null);
-        }
-      }
+      giveBack(this);
       var self = this;
       g.setTimeout(function () {
         emit(self, 'close');
