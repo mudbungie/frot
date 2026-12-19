@@ -215,12 +215,12 @@ fn mutations<'js>(ctx: &Ctx<'js>, g: &rquickjs::Object<'js>, h: &Host) -> rquick
     bind!(ctx, g, "__frot_fragment", {
         let d = doc.clone();
         move |html: String,
-              context: String,
+              context: Option<u32>,
               roots: rquickjs::function::Opt<bool>,
               runnable: rquickjs::function::Opt<bool>| {
             d.borrow_mut().parse_fragment(
                 &html,
-                &context,
+                context,
                 roots.0 == Some(true),
                 runnable.0 == Some(true),
             )

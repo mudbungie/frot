@@ -3122,7 +3122,7 @@ anywhere, and one made by `createElement('clipPath')` stays
 `clippath`/`CLIPPATH`/`HTMLUnknownElement` inside an `<svg>`.
 
 **Measured** on Firefox 153.0esr (identity.md §3.19 rig): `js/tests/ns/`,
-106 answers kept verbatim in `firefox153.json`. What the design rests on:
+109 answers kept verbatim in `firefox153.json`. What the design rests on:
 
 | fact | Firefox 153.0esr |
 |---|---|
@@ -3187,7 +3187,17 @@ anywhere, and one made by `createElement('clipPath')` stays
    type selector does. Rust that means "the link" or "the language" asks
    for it: `Element::href` is `href`, else an `xlink:href` that has a
    namespace; `:lang()` reads `lang`, else a namespaced `xml:lang`.
-5. **Serialization reads the document kind.** An HTML document writes the
+5. **A fragment is parsed in its context element's namespace**
+   (`bl-8d7b`): `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
+   `setHTMLUnsafe`, a shadow root's `innerHTML` and
+   `createContextualFragment` hand the arena the context element itself,
+   and `dom/mutate.rs` builds the parser's context from its stored
+   namespace and name — so `svgG.innerHTML = '<lineargradient/>'` is an SVG
+   `linearGradient`, a `<foreignObject>` or SVG `<title>` context parses
+   HTML, and an element of any namespace but SVG or MathML is taken as
+   HTML (measured: Firefox does not parse null-namespace content as
+   foreign). None, a fragment, a document or an HTML `<html>` is a `<body>`.
+6. **Serialization reads the document kind.** An HTML document writes the
    stored names with the HTML rules it has (no `xmlns`). An XML document —
    and `XMLSerializer` on any node — writes XML: a namespace declaration
    wherever an element's namespace is not the one in scope, `<b/>` for an
@@ -3207,8 +3217,10 @@ respelled as SVG spells them.
 parsed page nothing changes — the parser's names are what `bl-84d5` already
 printed. Only script-made elements differ, toward Firefox: one made by
 `createElementNS(svgNS, 'clipPath')` prints `clipPath` wherever it is, and
-an HTML `foreignobject` a script puts under `<svg>` stays lower-case. No
-field is added; the namespace itself is not printed.
+an HTML `foreignobject` a script puts under `<svg>` stays lower-case;
+markup a script parses into an SVG element is SVG (`linearGradient`,
+`viewBox`; it was HTML and lower-case until `bl-8d7b`). No field is added;
+the namespace itself is not printed.
 
 Attribute names are printed as stored too, and here a parsed page does
 change, toward Firefox: an SVG element's `viewBox` was `viewbox`, and its
@@ -3264,10 +3276,6 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
 - **An XHTML-namespace element of an XML document is matched as in an HTML
   one** — a selector's name lower-cased. The arena does not know what kind
   of document a node is in; the wrapper does (js.md §17).
-- **A fragment's context element is always taken as HTML.**
-  `svgElement.innerHTML = '<lineargradient/>'` makes an HTML
-  `lineargradient`, where Firefox parses in SVG context (`linearGradient`).
-  Markup that opens its own `<svg>` is adjusted as before.
 - **The XML error document is a lone `parsererror`** in its namespace, with
   no `sourcetext` child.
 - **Name comparisons in Rust are still namespace-blind.** `el.name == "a"`

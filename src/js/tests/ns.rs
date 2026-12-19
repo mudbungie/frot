@@ -1,7 +1,7 @@
 //! Namespaces (js.md §22, `bl-5f05`): `ns/probe.js` run over `ns/page.html`
 //! in frot, against Firefox 153.0esr's answers to the same probe
 //! (`ns/firefox153.json`, the identity.md §3.19 rig, 2026-12-18; re-taken
-//! with the keys of `bl-67f4` and `bl-47e4`).
+//! with the keys of `bl-67f4`, `bl-47e4` and `bl-8d7b`).
 
 use serde_json::Value;
 
@@ -20,12 +20,11 @@ const OPEN: &[&str] = &[
     // declaration a script writes against an element's namespace (`bl-e664`).
     "xdOrder",
     "xdConflict",
-    // §22.3: one SVG interface, no SVGAnimatedString; a fragment's context is
-    // always an HTML element; the error document has no `sourcetext`.
+    // §22.3: one SVG interface, no SVGAnimatedString; the error document has
+    // no `sourcetext`.
     "ifaceWin",
     "ifaces",
     "svgStyle",
-    "innerOnSvg",
     "xmlBadKid",
     // §22.3: a parsed `xmlns` is named `:xmlns` (`bl-ee1a`); a renamed
     // attribute moves to the end; a removed Attr forgets its namespace and

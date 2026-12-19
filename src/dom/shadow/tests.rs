@@ -40,7 +40,7 @@ fn the_parser_attaches_a_declarative_root_instead_of_a_child() {
     let mut doc = doc;
     let f = doc.parse_fragment(
         "<div><template shadowrootmode=open>z</template></div>",
-        "body",
+        None,
         false,
         false,
     );

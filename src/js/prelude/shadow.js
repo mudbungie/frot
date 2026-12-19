@@ -30,7 +30,7 @@
       if (!arguments.length) {
         throw new TypeError(iface + '.setHTMLUnsafe: At least 1 argument required, but only 0 passed');
       }
-      g.__frot_set_inner(this, html, (iface === 'ShadowRoot' ? this.host : this).localName, true);
+      g.__frot_set_inner(this, html, iface === 'ShadowRoot' ? this.host : this, true);
     };
   }
   g.__frot_ifaceops(P, {
@@ -64,8 +64,7 @@
     set: brand(function (html) {
       g.__frot_clear(this);
       // The host is the context element (HTML, ShadowRoot `innerHTML`).
-      var host = this.host.localName;
-      g.__frot_insert_child(slots(this).id, g.__frot_fragment(String(html), host), null);
+      g.__frot_insert_child(slots(this).id, g.__frot_fragment(String(html), slots(this.host).id), null);
     }, 'set innerHTML'),
     enumerable: true,
     configurable: true,

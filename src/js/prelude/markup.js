@@ -17,6 +17,7 @@
   'use strict';
   var slots = g.__frot_slots;
   var proto = g.Element.prototype;
+  var XHTML = 'http://www.w3.org/1999/xhtml';
 
   // §13.3 "escaping a string": `&` and U+00A0 always, plus `<`/`>` (the 2023
   // mXSS amendment — Chrome 139 serializes an attribute value `<` as `&lt;`);
@@ -114,12 +115,13 @@
   });
 
   // Replace what `w` holds (a template: its contents) with `html` parsed in
-  // the context of an element named `context`; `roots` admits declarative
-  // shadow roots, as setHTMLUnsafe does (shadow.js, js.md §15.10).
+  // the context of the element `context` (js.md §22: its namespace decides
+  // foreign content); `roots` admits declarative shadow roots, as
+  // setHTMLUnsafe does (shadow.js, js.md §15.10).
   function setInner(w, html, context, roots) {
     var id = inner(slots(w).id);
     g.__frot_clear(g.__frot_wrap(id));
-    g.__frot_insert_child(id, g.__frot_fragment(String(html), context, roots), null);
+    g.__frot_insert_child(id, g.__frot_fragment(String(html), slots(context).id, roots), null);
   }
   Object.defineProperty(g, '__frot_set_inner', {
     value: g.__frot_brand(setInner, '__frot_set_inner'),
@@ -137,7 +139,7 @@
       if (!g.__frot_html_doc(slots(this).id)) return g.__frot_xml_set_inner(this, html);
       // The element itself is the fragment parser's context (bl-538f): a
       // <title>'s markup stays its text.
-      setInner(this, html, this.localName, false);
+      setInner(this, html, this, false);
     },
   });
 
@@ -168,19 +170,20 @@
         );
       }
       // The parent is the context; a fragment parent parses as a <body>.
-      var ctx = g.__frot_kind(parent) === 'element' ? g.__frot_wrap(parent).localName : 'body';
+      var ctx = g.__frot_kind(parent) === 'element' ? parent : null;
       g.__frot_insert_child(parent, g.__frot_fragment(String(html), ctx), slots(this).id);
       g.__frot_detach(slots(this).id);
     },
   });
 
   // The fragment parser's context for markup parsed into `id`'s children: the
-  // element itself, or a <body> for a fragment, a document or <html> (HTML
-  // "insertAdjacentHTML" step 3).
+  // element itself, or null — a <body> — for none, a fragment, a document or
+  // an HTML <html> (HTML "insertAdjacentHTML" step 3, "createContextualFragment").
   function contextOf(id) {
-    var tag = g.__frot_kind(id) === 'element' ? g.__frot_tag(id) : 'html';
-    return tag === 'html' ? 'body' : tag;
+    var el = id !== null && id !== undefined && g.__frot_kind(id) === 'element';
+    return el && !(g.__frot_tag(id) === 'html' && g.__frot_ns(id)[0] === XHTML) ? id : null;
   }
+  Object.defineProperty(g, '__frot_context', { value: contextOf, configurable: true });
   // insertAdjacentHTML (bl-538f), with Firefox 153.0esr's checks and messages:
   // the two outer positions parse in the parent's context and need one that
   // is not the document; the two inner ones parse in the element's own.

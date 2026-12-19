@@ -178,9 +178,11 @@ impl Document {
         self.generation += 1;
     }
 
-    /// Parse an `innerHTML` fragment into the arena in the context of an
-    /// element named `context`, returning the fragment that holds the parsed
-    /// nodes, for the caller to splice in with one
+    /// Parse an `innerHTML` fragment into the arena in the context of the
+    /// element `context` — its stored namespace and name (js.md §22), so an
+    /// SVG or MathML element parses foreign content; any other namespace is
+    /// taken as HTML, as Firefox does — or of a `<body>` for `None`,
+    /// returning the fragment that holds the parsed nodes, for the caller to splice in with one
     /// [`insert_child`]. `shadow_roots` admits declarative shadow roots, as
     /// `setHTMLUnsafe` does and `innerHTML` never does (js.md §15.10).
     ///
@@ -188,7 +190,7 @@ impl Document {
     pub fn parse_fragment(
         &mut self,
         html: &str,
-        context: &str,
+        context: Option<NodeId>,
         shadow_roots: bool,
         runnable: bool,
     ) -> NodeId {
@@ -196,7 +198,18 @@ impl Document {
         // `<title>`/`<textarea>` is RCDATA, `<style>`/`<script>`/… RAWTEXT, a
         // `<table>` starts in table mode (HTML §13.4, `bl-538f`). Scripting is
         // on — a script is what asked — so `<noscript>` is RAWTEXT too.
-        let ctx = QualName::new(None, ns!(html), LocalName::from(context));
+        let (ns, name) = match context.map(|id| &self.nodes[id as usize].kind) {
+            Some(NodeKind::Element(e)) => (
+                match e.ns {
+                    Ns::Svg => ns!(svg),
+                    Ns::MathMl => ns!(mathml),
+                    _ => ns!(html),
+                },
+                e.name.as_str(),
+            ),
+            _ => (ns!(html), "body"),
+        };
+        let ctx = QualName::new(None, ns, LocalName::from(name));
         let rc = html5ever::parse_fragment(RcDom::default(), Default::default(), ctx, vec![], true)
             .one(html);
         // Fragment parsing nests the result under a synthetic <html> wrapper

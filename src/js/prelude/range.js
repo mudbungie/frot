@@ -182,9 +182,8 @@
       argc('createContextualFragment', 1, arguments.length);
       var id = slots(this).startId;
       var kind = g.__frot_kind(id);
-      var el = kind === 'element' ? id : kind === 'text' || kind === 'comment' ? parent(id) : null;
-      var tag = el === null || g.__frot_kind(el) !== 'element' ? 'html' : g.__frot_tag(el);
-      return g.__frot_wrap(g.__frot_fragment(String(markup), tag === 'html' ? 'body' : tag, false, true));
+      var el = kind === 'text' || kind === 'comment' ? parent(id) : id;
+      return g.__frot_wrap(g.__frot_fragment(String(markup), g.__frot_context(el), false, true));
     },
     toString: function toString() {
       return text(slots(this));
