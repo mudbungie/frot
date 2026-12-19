@@ -83,6 +83,7 @@
  "snRemoved": "xlink:href,http://www.w3.org/1999/xlink,xlink,href,#a,",
  "snSame": "true,,1,true,true,2,<div x=\"2\"></div>",
  "snSer": "<use xlink:href=\"\"></use>",
+ "snSerNs": "<g xml:lang=\"en\" xmlns:p=\"urn:p\" xmlns=\"http://www.w3.org/2000/svg\" xlink:title=\"t\" o:x=\"1\" xlink:show=\"s\"></g> ; <div xlink:href=\"z\"></div>",
  "snSet": ",true,,true,#b,1,true,q:href,,#b,#a,xlink:href,http://www.w3.org/1999/xlink,true,1",
  "snXmlns": "\"urn:z\",\"z\",<div xmlns:z=\"urn:z\"><i></i></div>",
  "svgA": "http://www.w3.org/2000/svg,,a,a,a",

@@ -41,6 +41,21 @@
     return !!tag && set.indexOf(' ' + tag + ' ') >= 0;
   }
 
+  // §13.3 names an attribute of the XML, XMLNS or XLink namespace by that
+  // namespace, whatever prefix it was given (`q:href` is `xlink:href`); any
+  // other by its qualified name.
+  var BY_NS = new Map([
+    ['http://www.w3.org/XML/1998/namespace', 'xml:'],
+    ['http://www.w3.org/2000/xmlns/', 'xmlns:'],
+    ['http://www.w3.org/1999/xlink', 'xlink:'],
+  ]);
+  function attrName(a) {
+    var p = BY_NS.get(a[2]);
+    if (p === undefined) return a[0];
+    var local = g.__frot_attr_local(a);
+    return p === 'xmlns:' && local === 'xmlns' ? local : p + local;
+  }
+
   // Where an element's markup lives: a template's is its contents (js.md §15),
   // never its children — HTML §13.3 serializes the one and ignores the other,
   // and `innerHTML =` fills the contents.
@@ -81,7 +96,7 @@
     var is = g.__frot_is_value(id);
     for (var i = 0; i < attrs.length; i++) {
       if (attrs[i][0] === 'is') is = undefined;
-      out += ' ' + attrs[i][0] + '="' + esc(attrs[i][1], true) + '"';
+      out += ' ' + attrName(attrs[i]) + '="' + esc(attrs[i][1], true) + '"';
     }
     // A customized built-in made by `createElement(tag, {is})` or `new`
     // carries its `is` value in no attribute, and serializes it (js.md §15).

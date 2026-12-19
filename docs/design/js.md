@@ -3209,7 +3209,10 @@ anywhere, and one made by `createElement('clipPath')` stays
    HTML (measured: Firefox does not parse null-namespace content as
    foreign). None, a fragment, a document or an HTML `<html>` is a `<body>`.
 6. **Serialization reads the document kind.** An HTML document writes the
-   stored names with the HTML rules it has (no `xmlns`). An XML document —
+   stored names with the HTML rules it has (no `xmlns` is added), save that
+   an attribute of the XML, XMLNS or XLink namespace is named by its
+   namespace, as HTML's serializer says: `q:href` in XLink is written
+   `xlink:href` (`bl-0bce`). An XML document —
    and `XMLSerializer` on any node — writes XML: a namespace declaration
    wherever an element's namespace is not the one in scope, `<b/>` for an
    empty element outside the XHTML namespace, `<br />` for an HTML void

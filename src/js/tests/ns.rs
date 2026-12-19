@@ -27,11 +27,9 @@ const OPEN: &[&str] = &[
     "svgStyle",
     "xmlBadKid",
     // §22.3: a renamed attribute moves to the end; a removed Attr forgets its
-    // namespace and value (`bl-48a9`); HTML serialization writes the stored
-    // prefix (`bl-0bce`).
+    // namespace and value (`bl-48a9`).
     "snPos",
     "snRemoved",
-    "snSer",
 ];
 
 #[test]
