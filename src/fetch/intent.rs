@@ -28,9 +28,8 @@ pub enum Intent {
 }
 
 impl Intent {
-    /// Whether the response is an image: its body is bytes, never text, so it
-    /// is decoded byte-for-byte ([`super::decode::binary`]) and kept out of the
-    /// session's text cache.
+    /// Whether the request is an image: kept out of the session's cache, as the
+    /// image wave dedupes its own URLs (js.md §7 "Images").
     pub(crate) fn is_image(self) -> bool {
         matches!(self, Intent::Image { .. })
     }

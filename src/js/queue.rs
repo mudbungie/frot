@@ -108,11 +108,11 @@ fn run_external(
 ) {
     let event = match session.subfetch(src, script::external_intent(module)) {
         subfetch::Outcome::Got(f) if f.ok && module => {
-            run_module(session, win.map(|w| w.realm), &f.url, &f.body, report);
+            run_module(session, win.map(|w| w.realm), &f.url, &f.text(), report);
             "load"
         }
         subfetch::Outcome::Got(f) if f.ok => {
-            run_script(session, win, id, &f.body, report);
+            run_script(session, win, id, &f.text(), report);
             "load"
         }
         // Captured by its spec, so `--js-errors` names which bundle went dark.

@@ -144,6 +144,7 @@
     st.statusText = '';
     st.responseText = '';
     st.response = '';
+    st.bytes = new Uint8Array(0);
     st.method = 'GET';
     st.url = '';
     st.headers = [];
@@ -179,8 +180,9 @@
       delete st.doc;
       delete st.shaped;
       if (!r.error) {
-        st.responseText = r.body;
-        st.response = r.body;
+        st.responseText = r.text;
+        st.response = r.text;
+        st.bytes = r.body;
         st.headers = r.headers || [];
       }
       st.readyState = 4;
@@ -209,9 +211,9 @@
   // the body into a second document — XML by its Content-Type (none is
   // text/xml), or HTML for text/html — as `responseXML` does for '' and
   // 'document' (XML only for ''); markup that is not well-formed is `null`.
-  // 'json' parses the text, 'arraybuffer' is its UTF-8 bytes and 'blob' a Blob
-  // of them typed by the Content-Type — the body as fetch's Response holds it
-  // (response.js) — each made once per response, null until it is done.
+  // 'json' parses the text, 'arraybuffer' is the wire bytes and 'blob' a Blob of
+  // them typed by the Content-Type — the body as fetch's Response holds it
+  // (response.js, bl-2932) — each made once per response, null until it is done.
   // Members in the binary's order (persona-navigator.html).
   var KINDS = ['', 'arraybuffer', 'blob', 'document', 'json', 'text'];
   function documentOf(xhr) {
@@ -236,11 +238,11 @@
     enumerable: true,
     configurable: true,
   });
-  function shape(kind, text, type) {
-    if (kind === 'arraybuffer') return new g.TextEncoder().encode(text).buffer;
-    if (kind === 'blob') return new g.Blob([text], { type: type || '' });
+  function shape(kind, st, type) {
+    if (kind === 'arraybuffer') return st.bytes.slice().buffer;
+    if (kind === 'blob') return new g.Blob([st.bytes], { type: type || '' });
     try {
-      return JSON.parse(text);
+      return JSON.parse(st.responseText);
     } catch (e) {
       return null;
     }
@@ -251,7 +253,7 @@
       if (kind === 'document') return documentOf(this);
       if (kind === '' || kind === 'text') return st.response;
       if (st.readyState !== 4) return null;
-      if (!('shaped' in st)) st.shaped = shape(kind, st.responseText, this.getResponseHeader('content-type'));
+      if (!('shaped' in st)) st.shaped = shape(kind, st, this.getResponseHeader('content-type'));
       return st.shaped;
     },
   });

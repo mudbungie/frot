@@ -6,14 +6,18 @@
 //! method but GET and POST is rejected there and never reaches the wire.
 //!
 //! Each returns a plain object the prelude shapes into a
-//! `Response`/XHR: a success carries `ok`/`status`/`url`/`body`/`headers`; a
+//! `Response`/XHR: a success carries `ok`/`status`/`url`/`body`/`text`/`headers`
+//! — `body` the wire bytes (a `Uint8Array`, bl-2932), `text` them decoded as
+//! `XMLHttpRequest.responseText` reads them (the `Content-Type` charset, else
+//! UTF-8; `Response.text()` decodes `body` as UTF-8 in the prelude); a
 //! refusal or transport failure carries only `error` (a string), which the
 //! prelude turns into a rejected promise / XHR error — counted through the §10
 //! unified failure channel like any other unhandled error.
 
-use rquickjs::{Array, Ctx, Function, Object, String as JsString, Value};
+use rquickjs::{Array, Ctx, Function, Object, String as JsString, TypedArray, Value};
 
 use super::Host;
+use crate::fetch::{decode_declared, header_value};
 use crate::js::subfetch::{Outcome, Timing};
 
 /// Bind one named host function, keeping the `?` paths on the call line so line
@@ -93,6 +97,8 @@ fn outcome_obj<'js>(ctx: &Ctx<'js>, outcome: Outcome) -> rquickjs::Result<Object
     match outcome {
         Outcome::Failed(reason) => obj.set("error", reason)?,
         Outcome::Got(f) => {
+            let ctype = header_value(&f.headers, "content-type");
+            let text = decode_declared(&f.bytes, ctype.as_deref());
             let headers = Array::new(ctx.clone())?;
             for (i, (name, value)) in f.headers.into_iter().enumerate() {
                 let pair = Array::new(ctx.clone())?;
@@ -104,7 +110,8 @@ fn outcome_obj<'js>(ctx: &Ctx<'js>, outcome: Outcome) -> rquickjs::Result<Object
                 ("ok", Value::new_bool(ctx.clone(), f.ok)),
                 ("status", Value::new_int(ctx.clone(), f.status.into())),
                 ("url", js_string(ctx, &f.url)?),
-                ("body", js_string(ctx, &f.body)?),
+                ("body", TypedArray::new(ctx.clone(), f.bytes)?.into_value()),
+                ("text", js_string(ctx, &text)?),
                 ("headers", headers.into_value()),
             ];
             for (name, value) in fields {

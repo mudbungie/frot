@@ -85,7 +85,7 @@ impl Loader for SubfetchLoader {
         // recurses into this loader for the module's own imports (nested graphs).
         let outcome = self.0.borrow_mut().get(name, crate::fetch::Intent::Module);
         match outcome {
-            Outcome::Got(f) if f.ok => declare(ctx, name, &f.body),
+            Outcome::Got(f) if f.ok => declare(ctx, name, &f.text()),
             Outcome::Got(_) => Err(Error::new_loading_message(name, "module fetch was not ok")),
             Outcome::Failed(reason) => Err(Error::new_loading_message(name, reason)),
         }

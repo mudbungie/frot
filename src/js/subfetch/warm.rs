@@ -41,7 +41,7 @@ impl Subfetch {
             .charge(|| fetch_many(&self.session, &reqs, &self.base, deadline, budget));
         for (i, r) in wave {
             let frozen = freeze(r);
-            self.spent += frozen.body.len();
+            self.spent += frozen.bytes.len();
             self.cache.insert(reqs[i].0.clone(), frozen);
         }
     }

@@ -10,12 +10,12 @@
 //! Shape: `data:[<mediatype>][;base64],<data>`. The payload is percent-decoded
 //! (the URL parser percent-encodes whatever it must to make the reference a
 //! legal URL, so decoding is not optional), then forgiving-base64 decoded when
-//! the media type ends in `;base64`, then decoded to text through the *same*
-//! [`decode_body`] charset path an HTTP body takes — one decoder, so a
-//! `;charset=` parameter means here exactly what a `Content-Type` header means.
+//! the media type ends in `;base64`. The bytes are the response, the media type
+//! its `Content-Type`, so a reader decodes them through the *same* charset path
+//! an HTTP body takes ([`super::Frozen::text`]) — one decoder, and a `;charset=`
+//! parameter means here exactly what a `Content-Type` header means.
 
 use super::Frozen;
-use crate::fetch::decode_body;
 
 /// RFC 2397's default media type when the URL declares none.
 const DEFAULT_MIME: &str = "text/plain;charset=US-ASCII";
@@ -35,12 +35,11 @@ pub(crate) fn payload(url: &str) -> Option<&str> {
 /// transport error.
 pub(super) fn decode(url: &str, payload: &str) -> Result<Frozen, String> {
     let (mime, bytes) = bytes(payload).map_err(|why| format!("{why}: {}", brief(url)))?;
-    let (body, _charset) = decode_body(&bytes, Some(mime));
     Ok(Frozen {
         ok: true,
         status: 200,
         url: url.to_string(),
-        body,
+        bytes,
         headers: vec![("content-type".to_string(), mime.to_string())],
     })
 }

@@ -78,7 +78,7 @@ fn a_2xx_get_is_frozen_and_ok() {
     let f = got(get(&mut sf, "/r"));
     assert!(f.ok);
     assert_eq!(f.status, 200);
-    assert_eq!(f.body, "hi");
+    assert_eq!(f.text(), "hi");
     m.assert();
 }
 
@@ -106,8 +106,8 @@ fn a_url_is_fetched_at_most_once_then_frozen() {
         .expect(1)
         .create();
     let mut sf = open(&server.url(), Vec::new());
-    assert_eq!(got(get(&mut sf, "/r")).body, "once");
-    assert_eq!(got(get(&mut sf, "/r")).body, "once");
+    assert_eq!(got(get(&mut sf, "/r")).text(), "once");
+    assert_eq!(got(get(&mut sf, "/r")).text(), "once");
     m.assert();
     assert_eq!(sf.timings().len(), 1); // bl-e707: one dispatch, one measurement
 }
@@ -124,7 +124,7 @@ fn past_the_byte_pool_a_new_url_is_refused() {
         NetBudget::never(),
         1,
     );
-    assert_eq!(got(get(&mut sf, "/a")).body, "a");
+    assert_eq!(got(get(&mut sf, "/a")).text(), "a");
     assert!(failed(get(&mut sf, "/b")).contains("byte budget exhausted"));
 }
 
@@ -139,8 +139,8 @@ fn a_cache_hit_is_served_even_after_the_pool_is_spent() {
         NetBudget::never(),
         1,
     );
-    assert_eq!(got(get(&mut sf, "/a")).body, "aa");
-    assert_eq!(got(get(&mut sf, "/a")).body, "aa");
+    assert_eq!(got(get(&mut sf, "/a")).text(), "aa");
+    assert_eq!(got(get(&mut sf, "/a")).text(), "aa");
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn warm_prefetches_so_a_later_get_is_a_cache_hit() {
         .create();
     let mut sf = open(&server.url(), Vec::new());
     sf.warm(&[("/a.js".into(), Intent::ClassicScript)]);
-    assert_eq!(got(get(&mut sf, "/a.js")).body, "A");
+    assert_eq!(got(get(&mut sf, "/a.js")).text(), "A");
     m.assert();
 }
 
@@ -179,7 +179,7 @@ fn warm_skips_already_cached_and_duplicate_and_unresolvable_specs() {
         .expect(1)
         .create();
     let mut sf = open(&server.url(), Vec::new());
-    assert_eq!(got(get(&mut sf, "/a.js")).body, "A");
+    assert_eq!(got(get(&mut sf, "/a.js")).text(), "A");
     sf.warm(&[
         ("/a.js".into(), Intent::ClassicScript),
         ("/a.js".into(), Intent::ClassicScript),
@@ -261,7 +261,7 @@ fn a_file_read_is_statusless_and_ok() {
     let f = got(get(&mut sf, "mod.js"));
     assert!(f.ok);
     assert_eq!(f.status, 0);
-    assert_eq!(f.body, "export const x = 1;");
+    assert_eq!(f.text(), "export const x = 1;");
     fs::remove_dir_all(&dir).unwrap();
 }
 

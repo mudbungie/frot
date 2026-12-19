@@ -10,7 +10,7 @@
 
 use std::io::Read;
 
-use super::{header_value, FetchError, Intent, MAX_BODY_BYTES};
+use super::{header_value, FetchError, MAX_BODY_BYTES};
 use crate::envelope::kinds;
 
 /// The `Accept-Encoding` frot advertises — exactly the decoders [`inflate`]
@@ -59,38 +59,30 @@ pub(crate) fn extract_charset_from_content_type(ct: &str) -> Option<String> {
     }
 }
 
-/// An image body as text, byte for byte: WHATWG `x-user-defined` maps
-/// `0x00–0x7F` to ASCII and `0x80–0xFF` to `U+F780–U+F7FF`, so
-/// [`binary_bytes`] recovers every byte exactly. The one decoding a body that is
-/// not text takes ([`super::Intent::is_image`]); the charset reads as its label.
-fn binary(bytes: &[u8]) -> (String, String) {
-    let (text, _) = encoding_rs::X_USER_DEFINED.decode_without_bom_handling(bytes);
-    (text.into_owned(), "x-user-defined".to_string())
-}
-
-/// Decode a response body for `intent`: an image byte for byte ([`binary`]),
-/// anything else as text ([`decode_body`]). Both transports' one decoding seam.
-pub(crate) fn body(intent: Intent, bytes: &[u8], content_type: Option<&str>) -> (String, String) {
-    if intent.is_image() {
-        binary(bytes)
-    } else {
-        decode_body(bytes, content_type)
-    }
-}
-
-/// The bytes a [`binary`] body holds.
-pub(crate) fn binary_bytes(text: &str) -> Vec<u8> {
-    text.chars().map(|c| (c as u32 & 0xff) as u8).collect()
-}
-
-pub(crate) fn decode_body(bytes: &[u8], content_type: Option<&str>) -> (String, String) {
+/// Decode a text body: the declared `Content-Type` charset, else a `<meta>`
+/// charset sniffed out of the first 1 KiB, else UTF-8 — how a document, a
+/// stylesheet and a script read their bytes.
+pub(crate) fn decode_body(bytes: &[u8], content_type: Option<&str>) -> String {
     let declared = content_type.and_then(extract_charset_from_content_type);
-    let sniffed = sniff_meta_charset(bytes);
-    let chosen = declared.or(sniffed).unwrap_or_else(|| "utf-8".to_string());
-    let encoding =
-        encoding_rs::Encoding::for_label(chosen.as_bytes()).unwrap_or(encoding_rs::UTF_8);
-    let (decoded, used, _had_errors) = encoding.decode(bytes);
-    (decoded.into_owned(), used.name().to_ascii_lowercase())
+    decode_as(bytes, declared.or_else(|| sniff_meta_charset(bytes)))
+}
+
+/// Decode by the declared `Content-Type` charset alone, else UTF-8 — no sniff:
+/// how `XMLHttpRequest.responseText` reads the bytes (measured, bl-2932).
+pub(crate) fn decode_declared(bytes: &[u8], content_type: Option<&str>) -> String {
+    decode_as(
+        bytes,
+        content_type.and_then(extract_charset_from_content_type),
+    )
+}
+
+/// Decode `bytes` in the encoding `label` names (a byte-order mark wins), UTF-8
+/// when there is none or it names no encoding.
+fn decode_as(bytes: &[u8], label: Option<String>) -> String {
+    let encoding = label
+        .and_then(|l| encoding_rs::Encoding::for_label(l.as_bytes()))
+        .unwrap_or(encoding_rs::UTF_8);
+    encoding.decode(bytes).0.into_owned()
 }
 
 fn sniff_meta_charset(bytes: &[u8]) -> Option<String> {

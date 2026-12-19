@@ -111,12 +111,13 @@ pub(crate) fn gather_within(
         for (i, r) in got {
             let id = wave.start + i;
             let at = Url::parse(&r.final_url).ok();
-            for url in imported(&r.body, at.as_ref(), local) {
+            let text = r.text();
+            for url in imported(&text, at.as_ref(), local) {
                 if admissible(&sheets, id, &url) {
                     adopt(&mut sheets, Some(id), url);
                 }
             }
-            sheets[id].body = Some(r.body);
+            sheets[id].body = Some(text);
         }
         wave = next..sheets.len();
     }

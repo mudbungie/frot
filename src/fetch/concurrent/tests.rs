@@ -51,8 +51,7 @@ fn two_bytes(i: usize) -> Option<FetchResult> {
         final_url: format!("http://x/r{i}"),
         status: Some(200),
         headers: Vec::new(),
-        body: "ok".to_string(),
-        charset: "utf-8".to_string(),
+        bytes: b"ok".to_vec(),
         referrer: None,
     })
 }
@@ -93,7 +92,7 @@ fn a_full_wave_overlaps_proven_by_a_barrier_not_a_clock() {
         usize::MAX,
     );
     assert_eq!(got.len(), POOL_PER_HOST);
-    assert!(got.iter().all(|(_, r)| r.body == "ok"));
+    assert!(got.iter().all(|(_, r)| r.text() == "ok"));
 }
 
 #[test]

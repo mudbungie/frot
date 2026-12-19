@@ -942,6 +942,17 @@ reads its verdict on a `loadend` listener, so its script never acted.)*
   `TypeError` from `fetch`/`new Request`, `SyntaxError` from `xhr.open`*), `-H` headers ride only same-origin (scheme+host+port), redirects
   followed, 16 MiB cap, remote→local blocked (`file:` targets from an http(s)
   page are refused). `file://` pages may fetch remote resources, as with CSS.
+- **A body is its bytes (`bl-2932`).** A frozen response holds the wire bytes
+  (content-encoding undone), never decoded text, and the syscall hands them to
+  the page as they are: `arrayBuffer()`, `bytes()`, `blob()` and XHR's
+  `arraybuffer`/`blob` are byte-exact. Text is decoded from them where it is
+  read, as Firefox 153.0esr does (measured): `Response.text()`/`json()` as
+  UTF-8 whatever the charset; XHR `responseText` by the `Content-Type` charset,
+  else UTF-8, no `<meta>` sniff (the syscall's `text`, `decode_declared`); a
+  script, module, stylesheet or document by the declared charset, a `<meta>`
+  sniff, else UTF-8 (`FetchResult::text`). Residual: XHR's `responseXML`
+  parses `responseText`, so an HTML body naming its charset only in a `<meta>`
+  (or XML only in its declaration) is decoded as UTF-8, where Firefox sniffs.
 - **Bounds — one per resource, none per request count (bl-c7e9; unit corrected
   `bl-8dc0`, scope corrected `bl-79dc`).** Network is bounded by *elapsed* time,
   and by elapsed time **on the wire only**: each dispatch — a serial `get`, and
@@ -1032,9 +1043,10 @@ reads its verdict on a `loadend` listener, so its script never acted.)*
 - **`data:` URLs are decoded, not fetched (landed, `bl-91bf`).** A `data:` URL
   *is* its own response, so it never reaches the transport: `src/js/subfetch/
   data.rs` decodes it (percent-decode, then forgiving-base64 when the media type
-  ends `;base64`, then the shared `decode_body` charset path — a `;charset=`
-  parameter means exactly what a `Content-Type` header means) and returns a
-  frozen 200 whose `Content-Type` is the declared media type. Every §6 consumer
+  ends `;base64`) and returns a frozen 200 whose `Content-Type` is the
+  declared media type, so a reader decodes its bytes on the shared
+  `decode_body` charset path — a `;charset=` parameter means exactly what a
+  `Content-Type` header means. Every §6 consumer
   gets it from the one seam: an external `<script src="data:…">` runs in its
   queue position, and `fetch`/XHR/`import` read the same bytes. **The network
   deadline does not apply** — there is no dispatch to bound, and a decode is not
@@ -2824,11 +2836,7 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
   its parent window (`adopt.js` finds a node's window by its document's
   `defaultView`, which is `null`).
 - A `Range`'s `createContextualFragment` parses into the page's arena
-  whichever document the range is in (§19); `responseType`
-  `arraybuffer`/`blob` answer the body's bytes as frot holds them — the
-  decoded text re-encoded as UTF-8, as fetch's `arrayBuffer()` does — so a
-  non-UTF-8 or binary body is not byte-exact (`bl-681a`, `bl-2932`);
-  `document.lastModified` is absent on every document.
+  whichever document the range is in (§19); `document.lastModified` is absent on every document.
 - Firefox upgrades a `setHTMLUnsafe`-made element a task later (§15.10);
   frot's second documents never upgrade, so that difference is unchanged.
 

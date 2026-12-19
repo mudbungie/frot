@@ -96,7 +96,7 @@ fn main() {
             images: false,
             referrer: fetched.referrer.clone().unwrap_or_default(),
         };
-        let m = measure(Document::parse(&fetched.body), StyleSource::Bare, env);
+        let m = measure(Document::parse(&fetched.text()), StyleSource::Bare, env);
         println!(
             "  js: scripts={} errors={} settled={}",
             m.report.scripts,

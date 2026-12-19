@@ -2,8 +2,9 @@
 //! browser-ish defaults, plus `file://` reads for documents the caller has.
 //!
 //! Returns the final URL (post-redirect), status (`None` for `file://` — no
-//! HTTP response happened), headers, decoded body, and the charset that was
-//! used to decode it. Errors map to the canonical [`crate::envelope::kinds`]
+//! HTTP response happened), headers, and the body's bytes as they arrived
+//! (content-encoding undone); a reader that wants text decodes them
+//! ([`FetchResult::text`]). Errors map to the canonical [`crate::envelope::kinds`]
 //! taxonomy that the envelope serializer expects.
 //!
 //! Every request rides one per-invocation [`FetchSession`] (`session.rs`): the
@@ -36,7 +37,7 @@ mod webgl;
 pub(crate) use audio::facts as audio_facts;
 pub(crate) use concurrent::fetch_many;
 pub(crate) use cookie::{CookieJar, SharedJar};
-pub(crate) use decode::{binary_bytes, decode_body};
+pub(crate) use decode::{decode_body, decode_declared};
 #[cfg(test)]
 use dispatch::redirect_target;
 pub(crate) use dispatch::{dispatch, Request};
@@ -95,11 +96,25 @@ pub struct FetchResult {
     /// HTTP status; `None` when no response happened (`file://`).
     pub status: Option<u16>,
     pub headers: Vec<(String, String)>,
-    pub body: String,
-    pub charset: String,
+    /// The body as it arrived, content-encoding undone — the one
+    /// representation (bl-2932): text is decoded from it, never stored.
+    pub bytes: Vec<u8>,
     /// The `Referer` the final request sent — `document.referrer` (bl-dc63);
     /// `None` when it sent none.
     pub referrer: Option<String>,
+}
+
+impl FetchResult {
+    /// The body as text ([`body_text`]).
+    pub fn text(&self) -> String {
+        body_text(&self.bytes, &self.headers)
+    }
+}
+
+/// A body's bytes as text, decoded as a document, stylesheet or script reads
+/// them ([`decode_body`]: the `Content-Type` charset, a `<meta>` sniff, UTF-8).
+pub(crate) fn body_text(bytes: &[u8], headers: &[(String, String)]) -> String {
+    decode_body(bytes, header_value(headers, "content-type").as_deref())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,10 +139,10 @@ pub(crate) fn build_transport() -> Transport {
     Transport::new(firefox_tls::webpki_roots())
 }
 
-/// Read a `file://` resource for `intent`. No response, so no status and no
-/// headers; a text body's charset comes from the `<meta>` sniff (or UTF-8), same
-/// as a header-less HTTP response, and an image's bytes are kept whole.
-pub(crate) fn fetch_file(url: &url::Url, intent: Intent) -> Result<FetchResult, FetchError> {
+/// Read a `file://` resource. No response, so no status and no headers; its
+/// text decodes by the `<meta>` sniff (or UTF-8), same as a header-less HTTP
+/// response.
+pub(crate) fn fetch_file(url: &url::Url) -> Result<FetchResult, FetchError> {
     let path = url.to_file_path().map_err(|()| {
         FetchError::new(kinds::FETCH_URL, format!("not a local file path: {}", url))
     })?;
@@ -137,13 +152,11 @@ pub(crate) fn fetch_file(url: &url::Url, intent: Intent) -> Result<FetchResult, 
     check_body_len(len)?;
     let bytes = std::fs::read(&path)
         .map_err(|e| FetchError::new(kinds::FETCH_FILE, format!("{}: {}", path.display(), e)))?;
-    let (body, charset) = decode::body(intent, &bytes, None);
     Ok(FetchResult {
         final_url: url.to_string(),
         status: None,
         headers: Vec::new(),
-        body,
-        charset,
+        bytes,
         referrer: None,
     })
 }

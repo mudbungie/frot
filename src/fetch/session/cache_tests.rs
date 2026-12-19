@@ -13,7 +13,7 @@ const GENEROUS: Duration = Duration::from_secs(15);
 fn body(s: &FetchSession, base: &str, path: &str, intent: Intent) -> String {
     s.subresource(&format!("{base}{path}"), base, intent, GENEROUS)
         .unwrap()
-        .body
+        .text()
 }
 
 #[test]
@@ -88,21 +88,27 @@ fn a_vary_only_on_accept_encoding_is_still_cached_once() {
 }
 
 #[test]
-fn an_image_is_bytes_and_never_shares_the_text_cache() {
-    // An image body is decoded byte for byte, so it can never re-serve — or be
-    // served — a text body cached for the same URL: both intents hit the origin,
-    // and the image keeps every byte the text decoding would have replaced.
+fn an_image_never_shares_the_cache_and_every_body_keeps_its_bytes() {
+    // An image is fetched by the image wave, which dedupes its own URLs (js.md
+    // §7 "Images"), so it neither re-serves nor is served from this cache: every
+    // image request hits the origin. Every body is its bytes (bl-2932).
     let mut server = mockito::Server::new();
     let bytes = [b'G', 0x80, 0xff, 0x00, 0xc3];
     let m = server.mock("GET", "/i").with_body(bytes).expect(3).create();
     let s = FetchSession::new(Vec::new());
     let img = Intent::Image { background: false };
-    assert_eq!(
-        body(&s, &server.url(), "/i", Intent::FetchXhr),
-        "G\u{fffd}\u{fffd}\0\u{fffd}"
-    );
-    let got = body(&s, &server.url(), "/i", img);
-    assert_eq!(crate::fetch::binary_bytes(&got), bytes);
-    assert_eq!(body(&s, &server.url(), "/i", img), got);
+    let get = |intent| {
+        s.subresource(
+            &format!("{}/i", server.url()),
+            &server.url(),
+            intent,
+            GENEROUS,
+        )
+        .unwrap()
+        .bytes
+    };
+    assert_eq!(get(Intent::FetchXhr), bytes);
+    assert_eq!(get(img), bytes);
+    assert_eq!(get(img), bytes);
     m.assert();
 }

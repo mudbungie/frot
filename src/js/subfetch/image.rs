@@ -1,7 +1,7 @@
 //! The `--images` wave (`bl-49f1`, js.md §7 "Images"): fetch the queued
 //! `<img>` URLs in one concurrent wave and remember what each one is.
 
-use crate::fetch::{binary_bytes, fetch_many, header_value, Intent};
+use crate::fetch::{fetch_many, header_value, Intent};
 use crate::js::syscall::image_size;
 
 use super::{data, Subfetch};
@@ -38,11 +38,10 @@ impl Subfetch {
             .charge(|| fetch_many(&self.session, &wave, &self.base, deadline, pool));
         self.refused |= got.len() < wave.len() && self.net.spent_out();
         for (i, r) in &got {
-            let bytes = binary_bytes(&r.body);
-            self.spent += bytes.len();
+            self.spent += r.bytes.len();
             let mime = header_value(&r.headers, "content-type").unwrap_or_default();
             self.images
-                .insert(wave[*i].0.clone(), image_size(&mime, &bytes));
+                .insert(wave[*i].0.clone(), image_size(&mime, &r.bytes));
         }
         for (url, _) in wave {
             self.images.entry(url).or_insert(None);

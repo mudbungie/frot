@@ -107,8 +107,7 @@ fn a_file_read_is_statusless_and_sniffs_charset() {
     let r = read_file(&file_url(&p)).unwrap();
     assert_eq!(r.status, None);
     assert!(r.headers.is_empty());
-    assert_eq!(r.charset, "windows-1252");
-    assert!(r.body.contains("café"));
+    assert!(r.text().contains("café"));
     assert!(r.final_url.starts_with("file://"));
     std::fs::remove_file(&p).unwrap();
 }

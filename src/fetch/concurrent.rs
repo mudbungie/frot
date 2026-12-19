@@ -90,7 +90,7 @@ fn drain(
             break;
         }
         if let Some(r) = fetch(i) {
-            spent.fetch_add(r.body.len(), Ordering::Relaxed);
+            spent.fetch_add(r.bytes.len(), Ordering::Relaxed);
             got.push((i, r));
         }
     }

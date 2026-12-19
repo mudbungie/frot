@@ -30,16 +30,20 @@ use std::time::Duration;
 
 use url::Url;
 
-use crate::fetch::{FetchError, FetchResult, FetchSession, Intent, TIMEOUT_SECS};
+use crate::fetch::TIMEOUT_SECS;
+use crate::fetch::{body_text, header_value, FetchError, FetchResult, FetchSession, Intent};
 
 use super::engine::NetBudget;
 
 pub(crate) mod data;
 mod image;
 mod post;
+mod timing;
 mod warm;
 
 pub(crate) use post::ScriptBody;
+use timing::ResourceTiming;
+pub use timing::Timing;
 
 /// §6 pooled response-byte budget per call. The frozen cache is the network-side
 /// analogue of the engine heap and takes the same allowance as
@@ -56,8 +60,16 @@ pub struct Frozen {
     pub ok: bool,
     pub status: u16,
     pub url: String,
-    pub body: String,
+    /// The body's bytes (bl-2932): a page's `arrayBuffer()` reads them as sent.
+    pub bytes: Vec<u8>,
     pub headers: Vec<(String, String)>,
+}
+
+impl Frozen {
+    /// The body as a script reads it ([`body_text`]).
+    pub fn text(&self) -> String {
+        body_text(&self.bytes, &self.headers)
+    }
 }
 
 /// A subfetch result: a frozen response, or the reason it was refused (policy) or
@@ -91,32 +103,6 @@ pub struct Subfetch {
     images: HashMap<String, Option<(u32, u32)>>,
 }
 
-/// A real measured subfetch (`bl-e707`), exposed to JS as a
-/// `PerformanceResourceTiming` (js.md §8). Only a request that actually hit the
-/// network is recorded — a cache hit re-serves a frozen response and a refusal
-/// never dispatches, so neither is a new measurement (nor a network charge). frot
-/// measures `start`/`duration` off the one §5 clock; every phase it does not
-/// (DNS, TCP, TLS) is spec-legal `0` in the prelude, never a fabricated number.
-struct ResourceTiming {
-    name: String,
-    start_ns: u64,
-    dur_ns: u64,
-    initiator: &'static str,
-    status: u16,
-    content_type: String,
-}
-
-/// One resource entry's measured facts (`bl-c378`): times in ms on the run's
-/// one clock, who asked, the status and `content-type` (empty if none sent).
-pub struct Timing {
-    pub name: String,
-    pub start_ms: f64,
-    pub dur_ms: f64,
-    pub initiator: &'static str,
-    pub status: u16,
-    pub content_type: String,
-}
-
 impl Subfetch {
     /// A cache anchored at `base` (the final page URL) over the shared
     /// `session`, dispatching only while the run's `net` budget and the shipping
@@ -148,24 +134,6 @@ impl Subfetch {
     /// it is recorded when it happens rather than inferred from a clock later.
     pub fn refused(&self) -> bool {
         self.refused
-    }
-
-    /// The real resource-timing measurements recorded so far (`bl-e707`), what
-    /// `performance.getEntriesByType` builds each entry from. Times are ms on the
-    /// run's one clock (the `__frot_now` origin), so they cohere with
-    /// `performance.now()`.
-    pub fn timings(&self) -> Vec<Timing> {
-        self.timings
-            .iter()
-            .map(|t| Timing {
-                name: t.name.clone(),
-                start_ms: t.start_ns as f64 / 1e6,
-                dur_ms: t.dur_ns as f64 / 1e6,
-                initiator: t.initiator,
-                status: t.status,
-                content_type: t.content_type.clone(),
-            })
-            .collect()
     }
 
     /// Fetch `spec` (resolved against the page URL) once, frozen (§6). A cache
@@ -226,12 +194,9 @@ impl Subfetch {
         match result {
             Ok(r) => {
                 let frozen = freeze(r);
-                self.spent += frozen.body.len();
-                let content_type = frozen
-                    .headers
-                    .iter()
-                    .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
-                    .map_or(String::new(), |(_, value)| value.clone());
+                self.spent += frozen.bytes.len();
+                let content_type =
+                    header_value(&frozen.headers, "content-type").unwrap_or_default();
                 self.timings.push(ResourceTiming {
                     name: url.to_string(),
                     start_ns,
@@ -259,7 +224,7 @@ impl Subfetch {
         }
         match data::decode(url, payload) {
             Ok(frozen) => {
-                self.spent += frozen.body.len();
+                self.spent += frozen.bytes.len();
                 Outcome::Got(frozen)
             }
             Err(reason) => Outcome::Failed(reason),
@@ -291,7 +256,7 @@ fn freeze(r: FetchResult) -> Frozen {
         ok: r.status.is_none_or(|s| (200..300).contains(&s)),
         status: r.status.unwrap_or(0),
         url: r.final_url,
-        body: r.body,
+        bytes: r.bytes,
         headers: r.headers,
     }
 }

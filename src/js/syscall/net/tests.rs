@@ -19,7 +19,7 @@ fn got() -> Outcome {
         ok: true,
         status: 200,
         url: "https://example.com/x".into(),
-        body: "hello".into(),
+        bytes: b"hello".to_vec(),
         headers: vec![
             ("content-type".into(), "text/plain".into()),
             ("x-trailer".into(), "1".into()),
@@ -119,7 +119,9 @@ fn a_roomy_heap_shapes_the_full_response_object() {
         let obj = outcome_obj(&ctx, got()).unwrap();
         assert!(obj.get::<_, bool>("ok").unwrap());
         assert_eq!(obj.get::<_, u16>("status").unwrap(), 200);
-        assert_eq!(obj.get::<_, String>("body").unwrap(), "hello");
+        let body: rquickjs::TypedArray<u8> = obj.get("body").unwrap();
+        assert_eq!(body.as_bytes().unwrap(), b"hello");
+        assert_eq!(obj.get::<_, String>("text").unwrap(), "hello");
         let headers: Vec<Vec<String>> = obj.get("headers").unwrap();
         assert_eq!(headers[0], vec!["content-type", "text/plain"]);
         assert_eq!(headers[1], vec!["x-trailer", "1"]);

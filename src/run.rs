@@ -115,7 +115,7 @@ fn navigate(args: &cli::Args, bounds: Bounds, challenge: &mut Option<ChallengeIn
             }
             false
         };
-        let doc = Document::parse(&fetched.body);
+        let doc = Document::parse(&fetched.text());
         // A zero-delay refresh declared by the response *as fetched* — its
         // `Refresh` header or a `<meta http-equiv=refresh>` — is the
         // declarative spelling of a redirect (`src/refresh.rs`): the

@@ -6,7 +6,7 @@
 use super::*;
 
 fn body(url: &str) -> String {
-    decode(url, payload(url).unwrap()).unwrap().body
+    decode(url, payload(url).unwrap()).unwrap().text()
 }
 
 #[test]
@@ -62,12 +62,12 @@ fn a_charset_parameter_decodes_the_bytes_like_a_content_type_header() {
 fn an_absent_media_type_falls_back_to_the_rfc_default() {
     let url = "data:,hello";
     let f = decode(url, payload(url).unwrap()).unwrap();
-    assert_eq!(f.body, "hello");
+    assert_eq!(f.text(), "hello");
     assert_eq!(f.headers[0].1, DEFAULT_MIME);
     // ";base64" alone is a flag with no type, and still gets the default.
     let url = "data:;base64,aGk=";
     let f = decode(url, payload(url).unwrap()).unwrap();
-    assert_eq!(f.body, "hi");
+    assert_eq!(f.text(), "hi");
     assert_eq!(f.headers[0].1, DEFAULT_MIME);
 }
 
@@ -135,7 +135,7 @@ mod through_the_cache {
         // account of an inline script.
         let mut sf = spent_budget(64);
         match get(&mut sf, HI) {
-            Outcome::Got(f) => assert_eq!(f.body, "globalThis.x = 1"),
+            Outcome::Got(f) => assert_eq!(f.text(), "globalThis.x = 1"),
             Outcome::Failed(m) => panic!("data URL refused: {m}"),
         }
         assert!(!sf.refused());

@@ -61,7 +61,7 @@ pub(crate) fn dispatch(
     let parsed = validate_url(req.url)?;
     spend(hops)?;
     if parsed.scheme() == "file" {
-        return fetch_file(&parsed, intent);
+        return fetch_file(&parsed);
     }
     // The *parsed* URL's serialization, not the caller's spelling: `final`,
     // every hop's request target, the cookie/referrer decisions, and anything
@@ -96,15 +96,11 @@ pub(crate) fn dispatch(
         // redirect-set cookie rides the landing request (acceptance #1).
         jar.lock().unwrap().store(&resp.headers, &current, intent);
         let Some(next) = redirect_target(resp.status, &resp.headers, &current)? else {
-            let content_type = header_value(&resp.headers, "content-type");
-            let bytes = decode::inflate(&resp.headers, resp.body)?;
-            let (body, charset) = decode::body(intent, &bytes, content_type.as_deref());
             return Ok(FetchResult {
                 final_url: current,
                 status: Some(resp.status),
+                bytes: decode::inflate(&resp.headers, resp.body)?,
                 headers: resp.headers,
-                body,
-                charset,
                 referrer: header_value(&headers, "referer"),
             });
         };

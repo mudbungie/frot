@@ -58,9 +58,9 @@ fn a_post_carries_the_scripts_body_and_is_never_frozen() {
             "solution=42",
             "application/x-www-form-urlencoded",
         ));
-        assert_eq!((f.status, f.body.as_str()), (201, "minted"));
+        assert_eq!((f.status, f.text().as_str()), (201, "minted"));
     }
-    assert_eq!(got(sf.get("/verify", Intent::FetchXhr)).body, "got");
+    assert_eq!(got(sf.get("/verify", Intent::FetchXhr)).text(), "got");
     post.assert();
     get.assert();
     // Each real dispatch is a resource timing, a POST like a GET.
@@ -128,8 +128,8 @@ fn a_redirected_post_keeps_its_body_only_across_307_and_308() {
         .expect(1)
         .create();
     let mut sf = open(&server.url());
-    assert_eq!(got(sf.post("/keep", "b", TEXT)).body, "kept");
-    assert_eq!(got(sf.post("/see", "b", TEXT)).body, "seen");
+    assert_eq!(got(sf.post("/keep", "b", TEXT)).text(), "kept");
+    assert_eq!(got(sf.post("/see", "b", TEXT)).text(), "seen");
     kept.assert();
     seen.assert();
 }

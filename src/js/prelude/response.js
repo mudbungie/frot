@@ -72,7 +72,7 @@
   function make(r) {
     var res = Object.create(Response.prototype);
     Object.assign(slots(res), { ok: r.ok, status: r.status, statusText: '', url: r.url,
-      headers: new Headers(r.headers), bytes: utf8(r.body) });
+      headers: new Headers(r.headers), bytes: r.body });
     return res;
   }
   function bodyOf(res) {

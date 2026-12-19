@@ -76,7 +76,7 @@ fn same_origin_requests_reuse_a_pooled_connection() {
     let s = FetchSession::new(Vec::new());
     let reused = (0..32).any(|i| {
         let before = conns.load(Ordering::SeqCst);
-        assert_eq!(get(&s, &base, &format!("/p{i}")).body, "ok");
+        assert_eq!(get(&s, &base, &format!("/p{i}")).text(), "ok");
         conns.load(Ordering::SeqCst) == before
     });
     assert!(reused, "32 requests never reused a pooled connection");
@@ -104,8 +104,8 @@ fn a_subresource_is_fetched_once_then_served_from_cache() {
         .expect(1)
         .create();
     let s = FetchSession::new(Vec::new());
-    assert_eq!(get(&s, &server.url(), "/s.css").body, "a{}");
-    assert_eq!(get(&s, &server.url(), "/s.css").body, "a{}");
+    assert_eq!(get(&s, &server.url(), "/s.css").text(), "a{}");
+    assert_eq!(get(&s, &server.url(), "/s.css").text(), "a{}");
     m.assert();
 }
 
@@ -116,13 +116,13 @@ fn a_navigation_is_never_cached() {
     // impression, not a reusable resource.
     let m = server.mock("GET", "/").with_body("doc").expect(2).create();
     let s = FetchSession::new(Vec::new());
-    assert_eq!(s.navigation(&server.url()).load().unwrap().body, "doc");
-    assert_eq!(s.navigation(&server.url()).load().unwrap().body, "doc");
+    assert_eq!(s.navigation(&server.url()).load().unwrap().text(), "doc");
+    assert_eq!(s.navigation(&server.url()).load().unwrap().text(), "doc");
     m.assert();
 }
 
 #[test]
-fn fetch_ok_reports_status_body_and_charset() {
+fn fetch_ok_reports_status_and_decoded_body() {
     let mut server = mockito::Server::new();
     let _m = server
         .mock("GET", "/")
@@ -132,8 +132,7 @@ fn fetch_ok_reports_status_body_and_charset() {
         .create();
     let r = load(&server.url()).unwrap();
     assert_eq!(r.status, Some(200));
-    assert_eq!(r.body, "hello");
-    assert_eq!(r.charset, "utf-8");
+    assert_eq!(r.text(), "hello");
     assert!(r
         .headers
         .iter()
@@ -150,7 +149,7 @@ fn a_404_is_read_not_errored() {
         .create();
     let r = load(&server.url()).unwrap();
     assert_eq!(r.status, Some(404));
-    assert_eq!(r.body, "not found");
+    assert_eq!(r.text(), "not found");
 }
 
 #[test]
@@ -171,7 +170,7 @@ fn redirects_are_followed_through_the_session() {
         .load()
         .unwrap();
     assert_eq!(r.status, Some(200));
-    assert_eq!(r.body, "final");
+    assert_eq!(r.text(), "final");
     assert!(r.final_url.ends_with("/landed"));
 }
 
