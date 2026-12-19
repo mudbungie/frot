@@ -48,7 +48,7 @@ mod tests {
             "<div id=h><template shadowrootmode=open><slot id=s></slot><p id=p>x</p>\
              </template><b id=b>b</b></div><i id=i>i</i>",
         );
-        let by = |d: &Document, s: &str| d.element_by_id(s);
+        let by = |d: &Document, s: &str| d.element_by_id(Document::ROOT, s);
         let (h, b, i) = (
             by(&doc, "h").unwrap(),
             by(&doc, "b").unwrap(),

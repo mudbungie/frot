@@ -122,8 +122,9 @@
   });
 
   // getElementsBy* return an HTMLCollection (the spec-named interface, built
-  // by dom.js's one collection maker over the same selector hits qSA finds).
-  // On Element and on Document, each with its own copies.
+  // by dom.js's one collection maker) over one arena walk each — none is a
+  // selector (dom/lookup.rs). On Element and on Document, each with its own
+  // copies.
   [proto, g.Document.prototype].forEach(function (P) {
     g.__frot_ifaceops(P, {
       getElementsByTagName: function getElementsByTagName(tag) {
@@ -133,8 +134,8 @@
         ns = ns === null || ns === undefined || ns === '' ? null : String(ns);
         return g.__frot_elems(g.__frot_by_tag_ns(slots(this).id, ns, String(local)));
       },
-      getElementsByClassName: function getElementsByClassName(cls) {
-        return g.__frot_elems(query(this, '.' + String(cls).trim().split(/\s+/).join('.'), 'getElementsByClassName'));
+      getElementsByClassName: function getElementsByClassName(names) {
+        return g.__frot_elems(g.__frot_by_class(slots(this).id, String(names)));
       },
     });
   });
@@ -145,7 +146,7 @@
   function parentNode(P, byId) {
     g.__frot_ifaceops(P, byId ? {
       getElementById: function getElementById(id) {
-        return this.querySelector('#' + id);
+        return wrap(g.__frot_by_id(slots(this).id, String(id)));
       },
     } : {});
     g.__frot_ifaceops(P, {

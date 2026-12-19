@@ -4,14 +4,7 @@
 //! interface's shape, and the error each DOM member throws — name, `code`,
 //! message, `instanceof DOMException`, tag.
 
-use serde_json::Value;
-
-use super::drive;
-use crate::dom::NodeKind;
-
-const PAGE: &str = include_str!("domex/page.html");
-const PROBE: &str = include_str!("domex/probe.js");
-const CAPTURE: &str = include_str!("domex/firefox153.json");
+use super::firefox_misses;
 
 /// Keys frot answers differently, declared residuals, with what frot answers.
 const DECLARED: [(&str, &str); 4] = [
@@ -51,32 +44,11 @@ const DECLARED: [(&str, &str); 4] = [
 
 #[test]
 fn dom_errors_are_domexceptions_as_in_firefox_153() {
-    let page = PAGE.replace(
-        "</body>",
-        &format!(
-            "<script>var resolve=function(o){{document.documentElement\
-             .setAttribute('data-out',JSON.stringify(o))}};\n(function(){{{PROBE}\n}})()</script></body>"
-        ),
+    let wrong = firefox_misses(
+        include_str!("domex/page.html"),
+        include_str!("domex/probe.js"),
+        include_str!("domex/firefox153.json"),
+        &DECLARED,
     );
-    let (doc, _) = drive(&page);
-    let html = doc.find_by_tag("html")[0];
-    let NodeKind::Element(el) = &doc.node(html).kind else {
-        unreachable!("html is an element")
-    };
-    let got: Value = serde_json::from_str(el.attr("data-out").unwrap()).unwrap();
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let wrong: Vec<String> = want
-        .as_object()
-        .unwrap()
-        .iter()
-        .filter(|(k, v)| {
-            let frot = DECLARED
-                .iter()
-                .find(|d| d.0 == k.as_str())
-                .map(|d| Value::from(d.1));
-            got[k.as_str()] != frot.unwrap_or_else(|| (*v).clone())
-        })
-        .map(|(k, v)| format!("{k}:\n  got  {}\n  want {v}", got[k.as_str()]))
-        .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

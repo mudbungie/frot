@@ -3211,8 +3211,15 @@ anywhere, and one made by `createElement('clipPath')` stays
      the cascade's rule index files it under the lower-cased one.
      `getElementsByTagName` compares the qualified name (`a:k`) and
      `getElementsByTagNameNS` the namespace and local name, each one walk in
-     `dom/ns.rs` — neither is a selector, so a name no selector could spell
-     (`a:k`, `x.y`) is found.
+     `dom/lookup.rs` — neither is a selector, so a name no selector could spell
+     (`a:k`, `x.y`) is found. `getElementById` and `getElementsByClassName`
+     are walks there too (`bl-6daa`; they were `querySelector('#' + id)` and
+     `'.' + classes`, so `getElementById('x.y')` missed and
+     `getElementsByClassName('a:b')` threw): an exact `id` (an empty one is no
+     ID), and every token in the element's classes (`Element::classes`, what a
+     class selector matches too). The Rust side's one `element_by_id` (form
+     owners, `:target`, `aria-labelledby`) is the same walk from the
+     document. Probe `js/tests/lookup/`.
 4. **Attributes follow the same rule.** `Attr` is `{ ns, name, value }` with
    `name` the qualified name as made; `localName` and `prefix` are the two
    sides of its colon when it has a namespace, and the whole name when it has
@@ -3449,6 +3456,5 @@ it opens one.
   that name, code 0.
 - **Found while measuring, filed:** the engine's `atob` carries the engine's message (`bl-0f94`); an unclosed
   `[` or string in a selector is refused where Firefox recovers (`bl-7f00`,
-  keys `qsaEl`, `qsEl`); `getElementById`/`getElementsByClassName` go
-  through selector syntax (`bl-6daa`); any other thrown object still reports
+  keys `qsaEl`, `qsEl`); any other thrown object still reports
   as an address (`bl-8802`).

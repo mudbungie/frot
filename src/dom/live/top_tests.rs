@@ -10,7 +10,7 @@ const PAGE: &str =
 
 fn open(doc: &Document) -> String {
     let ids = ["a1", "a2", "a3", "a4", "h1", "h2", "m1", "b1"];
-    let on = |i: &str| doc.popover_open(doc.element_by_id(i).unwrap());
+    let on = |i: &str| doc.popover_open(doc.element_by_id(Document::ROOT, i).unwrap());
     ids.into_iter()
         .filter(|i| on(i))
         .collect::<Vec<_>>()
@@ -20,7 +20,7 @@ fn open(doc: &Document) -> String {
 #[test]
 fn showing_a_popover_dismisses_the_ones_it_light_dismisses() {
     let mut doc = Document::parse(PAGE);
-    let id = |doc: &Document, i| doc.element_by_id(i).unwrap();
+    let id = |doc: &Document, i| doc.element_by_id(Document::ROOT, i).unwrap();
     for i in ["m1", "b1", "a1", "a2", "a3"] {
         let n = id(&doc, i);
         doc.show_popover(n);
@@ -42,7 +42,7 @@ fn showing_a_popover_dismisses_the_ones_it_light_dismisses() {
 #[test]
 fn a_modal_dialog_makes_the_rest_of_the_page_inert() {
     let mut doc = Document::parse(PAGE);
-    let id = |doc: &Document, i| doc.element_by_id(i).unwrap();
+    let id = |doc: &Document, i| doc.element_by_id(Document::ROOT, i).unwrap();
     let (d, db, p, main) = (
         id(&doc, "d"),
         id(&doc, "db"),

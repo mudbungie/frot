@@ -17,7 +17,7 @@ fn the_parser_attaches_a_declarative_root_instead_of_a_child() {
          <p id=p><template shadowrootmode=open>one</template><template shadowrootmode=open>two</template></p>\
          <p id=q><template shadowrootmode=bogus>b</template><template>t</template></p>",
     );
-    let by = |id| doc.element_by_id(id).unwrap();
+    let by = |id| doc.element_by_id(Document::ROOT, id).unwrap();
     let h = by("h");
     let root = doc.shadow_root(h).unwrap();
     assert_eq!(doc.node(root).parent, None);
@@ -52,7 +52,7 @@ fn the_parser_attaches_a_declarative_root_instead_of_a_child() {
 fn attach_refuses_as_firefox_does_and_reuses_a_declarative_root() {
     let mut doc =
         Document::parse("<div id=d><template shadowrootmode=open><i>x</i></template></div>");
-    let d = doc.element_by_id("d").unwrap();
+    let d = doc.element_by_id(Document::ROOT, "d").unwrap();
     let init = |host, closed| Shadow {
         host,
         closed,
@@ -109,10 +109,10 @@ fn slots_take_children_by_name_and_fall_back() {
          <slot name=a id=late></slot><i><slot name=n id=sn>fb</slot></i></template>\
          <b slot=a id=b>1</b>t<!--c--><u slot=zz id=u>2</u></div><slot id=lone>l</slot>",
     );
-    let h = doc.element_by_id("h").unwrap();
+    let h = doc.element_by_id(Document::ROOT, "h").unwrap();
     let root = doc.shadow_root(h).unwrap();
     let by = |id| match id {
-        "lone" | "u" => doc.element_by_id(id).unwrap(),
+        "lone" | "u" => doc.element_by_id(Document::ROOT, id).unwrap(),
         _ => find(&doc, root, id),
     };
     let kids = doc.node(h).children.clone();

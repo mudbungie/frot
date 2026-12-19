@@ -49,6 +49,12 @@ impl Element {
             .map(|a| a.value.as_str())
     }
 
+    /// The `class` attribute's tokens: what a class selector and
+    /// `getElementsByClassName` match.
+    pub fn classes(&self) -> std::str::SplitWhitespace<'_> {
+        self.attr("class").unwrap_or_default().split_whitespace()
+    }
+
     /// The HTML `hidden` attribute — the single home of the UA rule
     /// `[hidden] { display: none }` (HTML §15.3.1). `hidden` is a boolean
     /// attribute, so *presence* is the fact and the value is noise
@@ -257,6 +263,7 @@ mod flat;
 mod form;
 mod hierarchy;
 pub mod live;
+mod lookup;
 mod mutate;
 mod ns;
 mod owner;

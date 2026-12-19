@@ -159,12 +159,6 @@ impl Selector {
     }
 }
 
-fn class_list(el: &Element) -> Vec<&str> {
-    el.attr("class")
-        .map(|c| c.split_whitespace().collect())
-        .unwrap_or_default()
-}
-
 /// Where a selector is matched: the document; `:scope`'s element (`None`: the
 /// root, Chrome 158); its sheet's shadow host and `::slotted()`'s element.
 #[derive(Clone, Copy)]
@@ -195,7 +189,7 @@ fn compound_matches(c: &Compound, cx: Context, id: NodeId, el: &Element) -> bool
             Simple::Universal => true,
             Simple::Unsupported | Simple::Never => false,
             Simple::Type(lower, exact) => el.name == *if el.ns == Ns::Html { lower } else { exact },
-            Simple::Class(cl) => class_list(el).contains(&cl.as_str()),
+            Simple::Class(cl) => el.classes().any(|c| c == cl),
             Simple::Id(id) => el.attr("id") == Some(id.as_str()),
             Simple::Attr { name, exact, test } => el
                 .attr(if el.ns == Ns::Html { name } else { exact })

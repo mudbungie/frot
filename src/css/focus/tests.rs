@@ -164,7 +164,7 @@ fn the_flush_skips_a_candidate_the_styles_hide() {
 #[test]
 fn only_an_element_is_a_focus_target() {
     let doc = Document::parse("<p id=p>text</p>");
-    let p = doc.element_by_id("p").unwrap();
+    let p = doc.element_by_id(Document::ROOT, "p").unwrap();
     let text = doc.node(p).children[0];
     assert_eq!(crate::css::focus_target(&doc, text), None);
     assert_eq!(crate::css::focus_target(&doc, p), None);

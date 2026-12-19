@@ -57,6 +57,7 @@ mod imagesource;
 mod inserted;
 mod internals;
 mod iterator;
+mod lookup;
 mod message;
 mod net;
 mod netbudget;
@@ -174,4 +175,38 @@ fn drive_bounded(html: &str, budget_ms: u64) -> (Document, Report) {
             net: NetBudget::network(),
         },
     )
+}
+
+/// A probe measured on Firefox 153.0esr (identity.md §3.19 rig): `probe` run
+/// as a page script over `page` in frot, its answers read back from
+/// `<html data-out>` and compared with `capture`, Firefox's. Answers the keys
+/// frot answers otherwise, each with both answers — save where `declared`
+/// names the key with what frot answers instead, a declared residual.
+fn firefox_misses(
+    page: &str,
+    probe: &str,
+    capture: &str,
+    declared: &[(&str, &str)],
+) -> Vec<String> {
+    let page = page.replace(
+        "</body>",
+        &format!(
+            "<script>var resolve=function(o){{document.documentElement\
+             .setAttribute('data-out',JSON.stringify(o))}};\n(function(){{{probe}\n}})()</script></body>"
+        ),
+    );
+    let (doc, _) = drive(&page);
+    let html = doc.find_by_tag("html")[0];
+    let out = doc.element(html).and_then(|el| el.attr("data-out"));
+    let got: serde_json::Value = serde_json::from_str(out.unwrap()).unwrap();
+    let want: serde_json::Value = serde_json::from_str(capture).unwrap();
+    want.as_object()
+        .unwrap()
+        .iter()
+        .filter(|(k, v)| {
+            let frot = declared.iter().find(|d| d.0 == k.as_str());
+            got[k.as_str()] != frot.map_or((*v).clone(), |d| d.1.into())
+        })
+        .map(|(k, v)| format!("{k}:\n  got  {}\n  want {v}", got[k.as_str()]))
+        .collect()
 }

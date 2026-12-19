@@ -13,11 +13,6 @@
 use super::{Document, Element, NodeId, NodeKind, WalkEvent};
 
 impl Document {
-    /// The first element in tree order whose `id` is `target`.
-    pub fn element_by_id(&self, target: &str) -> Option<NodeId> {
-        self.first(|el| el.attr("id") == Some(target))
-    }
-
     /// The form that owns the element `id` (module docs), if any.
     pub fn form_owner(&self, id: NodeId) -> Option<NodeId> {
         let is_form = |&n: &NodeId| self.element(n).is_some_and(|e| e.name == "form");
@@ -26,8 +21,7 @@ impl Document {
             .attr("form")
             .filter(|_| self.connected(id))
         {
-            Some("") => None,
-            Some(target) => self.element_by_id(target).filter(is_form),
+            Some(target) => self.element_by_id(Document::ROOT, target).filter(is_form),
             None => {
                 std::iter::successors(self.node(id).parent, |&p| self.node(p).parent).find(is_form)
             }
@@ -100,7 +94,9 @@ mod tests {
     /// document's forms.
     fn owner(html: &str, control: &str) -> Option<usize> {
         let doc = Document::parse(html);
-        let id = doc.element_by_id(control).expect("the control");
+        let id = doc
+            .element_by_id(Document::ROOT, control)
+            .expect("the control");
         let forms = doc.find_by_tag("form");
         doc.form_owner(id)
             .map(|form| forms.iter().position(|&f| f == form).expect("a form"))
@@ -133,18 +129,18 @@ mod tests {
     #[test]
     fn only_an_element_has_an_owner_or_an_id() {
         let doc = Document::parse("<form><p id=p>text</p></form>");
-        let p = doc.element_by_id("p").unwrap();
+        let p = doc.element_by_id(Document::ROOT, "p").unwrap();
         let text = doc.node(p).children[0];
         assert_eq!(doc.form_owner(text), None);
-        assert_eq!(doc.element_by_id("nope"), None);
+        assert_eq!(doc.element_by_id(Document::ROOT, "nope"), None);
     }
 
     #[test]
     fn a_detached_control_ignores_its_form_attribute() {
         let mut doc = Document::parse("<form id=f></form><form id=g><input id=i form=f></form>");
-        let i = doc.element_by_id("i").unwrap();
-        let g = doc.element_by_id("g").unwrap();
-        assert_eq!(doc.form_owner(i), doc.element_by_id("f"));
+        let i = doc.element_by_id(Document::ROOT, "i").unwrap();
+        let g = doc.element_by_id(Document::ROOT, "g").unwrap();
+        assert_eq!(doc.form_owner(i), doc.element_by_id(Document::ROOT, "f"));
         doc.detach(g);
         assert_eq!(doc.form_owner(i), Some(g));
     }
@@ -156,7 +152,7 @@ mod tests {
              <label for=h id=c></label><input type=hidden id=h><label id=d><span>none</span></label>\
              <label id=e><x-f id=x></x-f></label><label id=m><meter id=me></meter></label>",
         );
-        let by = |doc: &Document, s: &str| doc.element_by_id(s).unwrap();
+        let by = |doc: &Document, s: &str| doc.element_by_id(Document::ROOT, s).unwrap();
         let (i, h, x, me) = (by(&doc, "i"), by(&doc, "h"), by(&doc, "x"), by(&doc, "me"));
         assert_eq!(doc.labels(i), [by(&doc, "a"), by(&doc, "b")]);
         assert!(doc.labels(h).is_empty() && doc.labels(x).is_empty());

@@ -6,7 +6,7 @@ use super::*;
 
 fn name_of(html: &str, id: &str) -> Option<String> {
     let d = Document::parse(html);
-    accessible_name(&d, d.element_by_id(id).unwrap(), None)
+    accessible_name(&d, d.element_by_id(Document::ROOT, id).unwrap(), None)
 }
 
 #[test]

@@ -156,7 +156,7 @@ fn labelledby_text(
     let raw = el.attr("aria-labelledby")?;
     let parts: Vec<String> = raw
         .split_whitespace()
-        .filter_map(|target| doc.element_by_id(target))
+        .filter_map(|target| doc.element_by_id(Document::ROOT, target))
         .map(|id| collapse_whitespace(&contents::referenced_name(doc, id, styles)))
         .filter(|s| !s.is_empty())
         .collect();

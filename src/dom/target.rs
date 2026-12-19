@@ -31,7 +31,7 @@ impl Document {
         let indicated = [raw, &decoded].into_iter().filter(|f| !f.is_empty());
         let found = indicated.into_iter().find_map(|f| {
             let anchor = || self.first(|el| el.name == "a" && el.attr("name") == Some(f));
-            self.element_by_id(f).or_else(anchor)
+            self.element_by_id(Document::ROOT, f).or_else(anchor)
         });
         found
     }

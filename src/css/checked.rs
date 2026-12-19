@@ -152,7 +152,7 @@ mod tests {
     fn after(html: &str, writes: &[(&str, bool)], selector: &str) -> String {
         let mut doc = Document::parse(html);
         for &(id, on) in writes {
-            let n = doc.element_by_id(id).unwrap();
+            let n = doc.element_by_id(Document::ROOT, id).unwrap();
             pick(&mut doc, n, on);
         }
         let hits = query_all(&doc, Document::ROOT, selector).unwrap();
@@ -185,8 +185,8 @@ mod tests {
     fn the_property_reads_checkedness_and_indeterminate_hides_checked() {
         let mut doc = Document::parse("<input type=checkbox id=c checked><input id=t checked>");
         let (c, t) = (
-            doc.element_by_id("c").unwrap(),
-            doc.element_by_id("t").unwrap(),
+            doc.element_by_id(Document::ROOT, "c").unwrap(),
+            doc.element_by_id(Document::ROOT, "t").unwrap(),
         );
         doc.set_indeterminate(c, true);
         let el = |n| doc.element(n).unwrap();
