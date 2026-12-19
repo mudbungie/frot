@@ -59,14 +59,14 @@ pub const SOURCE: &str = concat!(
     "\n",
     include_str!("prelude/geometry.js"),
     "\n",
-    // events.js before every module that is an EventTarget: it owns the ONE
-    // listener registry and the EventTarget interface whose prototype
-    // permissions.js, worker.js, idb.js and loop.js all reach (bl-6438). Needs
-    // only brand.js and dom.js; event.js (the Event interfaces) just before it.
+    // event.js (the Event interfaces), eventpath.js (the path across shadow
+    // trees), events.js (the ONE listener registry and EventTarget, before every
+    // module that is one, bl-6438), then the UI events over Event (bl-ff46).
     include_str!("prelude/event.js"),
-    "\n",
+    include_str!("prelude/eventpath.js"),
     include_str!("prelude/events.js"),
-    "\n",
+    include_str!("prelude/uievent.js"),
+    include_str!("prelude/uievent2.js"),
     // handlers.js (bl-93c8): the on* handlers over that registry, before every
     // module that gives an interface one through `__frot_onevent`.
     include_str!("prelude/handlers.js"),

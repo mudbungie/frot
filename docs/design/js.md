@@ -2500,7 +2500,7 @@ not exist in frot, so the probe does not ask it.
 
 Measured on Firefox 153.0esr (identity.md §3.19 rig, `js/tests/composed/`,
 16 answers, every listener's phase, target and `composedPath()`), and built
-in `prelude/event.js` (its second half), under the one dispatch path (events.js, `bl-810b`):
+in `prelude/eventpath.js`, under the one dispatch path (events.js, `bl-810b`):
 
 - **Get the parent.** A slotted node's parent is its slot (so an event in
   the light tree passes through the slot and the shadow root on its way to
@@ -2800,3 +2800,37 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
   `document.images` are absent on every document.
 - Firefox upgrades a `setHTMLUnsafe`-made element a task later (§15.10);
   frot's second documents never upgrade, so that difference is unchanged.
+
+## 18. UI events (`bl-ff46`, 2026-12-18)
+
+`UIEvent`, `MouseEvent`, `PointerEvent`, `KeyboardEvent`, `FocusEvent` and
+`InputEvent` are built in `prelude/uievent.js` and `uievent2.js`, each a
+constructable interface over `event.js`'s `Event`. They exist for pages that
+build and dispatch their own (`el.dispatchEvent(new MouseEvent('click'))`) and
+for feature tests; §11 is unchanged — the host still fires none of them.
+
+**Measured** on Firefox 153.0esr (identity.md §3.19 rig,
+`js/tests/uievent/`, 122 answers, all matched): member lists and order, the
+constants (UIEvent's two `SCROLL_PAGE_*`, `MOZ_SOURCE_*`,
+`DOM_KEY_LOCATION_*` and Gecko's 186 `DOM_VK_*`, on prototype and
+constructor), each init dictionary's WebIDL conversions and messages (the
+message names the dictionary that declares the member: `'view' member of
+UIEventInit` even for a `MouseEvent`), the `init*Event` legacy methods (no-ops
+while dispatched), `getModifierState` (Accel is Control; OS is always false),
+and `document.createEvent` for `UIEvent(s)`, `MouseEvent(s)`, `KeyboardEvent`
+and `FocusEvent` (whose events' `view` is the window). Gecko facts a spec
+reading would miss: a `MouseEvent`'s screen/client coordinates are floored to
+whole pixels and its movement truncated, while a `PointerEvent` keeps the
+fraction; a constructed `KeyboardEvent` is never `composed`; `which` is a
+mouse event's `button + 1` and a key event's init `which`; a pointer event's
+tilt pair and angle pair are each derived from the other when only one is
+given, after the azimuth is brought into [0, 2π), the altitude into
+[0, π/2] and each tilt into [-90, 90].
+
+**Residuals.** `offsetX`/`offsetY` are measured from the target's box as
+frot lays it out (layout.md §6 — no borders, margins or positioning), so they
+agree with Firefox only where the layouts agree; `layerX`/`layerY` are 0, as
+Firefox answers for a page-made event. frot has no `DataTransfer` or
+`StaticRange`, so an `InputEvent` init naming one is refused as Firefox
+refuses a wrong object. `WheelEvent`, `CompositionEvent` and `DragEvent` are
+not built (`bl-b47e`'s sweep lists them).

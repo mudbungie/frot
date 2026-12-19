@@ -71,6 +71,7 @@ mod template;
 mod title;
 mod traverse;
 mod treewalker;
+mod uievent;
 mod usertiming;
 mod window;
 mod winmembers;
