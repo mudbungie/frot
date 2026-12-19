@@ -26,13 +26,16 @@
   }
   // DOM's "validate and extract" as Firefox 153.0esr does it (js/tests/ns/):
   // [namespace, prefix, local name] of a qualified name, or its DOMException.
+  // An attribute's local name may be anything without a space, `/`, `=` or `>`.
   var XHTML = 'http://www.w3.org/1999/xhtml';
   var XML = 'http://www.w3.org/XML/1998/namespace', XMLNS = 'http://www.w3.org/2000/xmlns/';
-  function qualify(ns, qname) {
+  function qualify(ns, qname, attr) {
     ns = ns === null || ns === undefined || ns === '' ? null : String(ns);
     qname = String(qname);
     var at = qname.indexOf(':'), prefix = at < 0 ? null : qname.slice(0, at), local = qname.slice(at + 1);
-    if (!/^[A-Za-z][^\t\n\f\r \0\/>]*$|^[:_\u0080-\uffff][\w.:\u0080-\uffff-]*$/.test(local) ||
+    var name = attr ? /^[^\t\n\f\r \0\/=>]+$/
+      : /^[A-Za-z][^\t\n\f\r \0\/>]*$|^[:_\u0080-\uffff][\w.:\u0080-\uffff-]*$/;
+    if (!name.test(local) ||
       !/^[^\t\n\f\r \0\/>]+$/.test(prefix === null ? 'a' : prefix)) {
       throw g.__frot_domerror('InvalidCharacterError', 'String contains an invalid character');
     }

@@ -45,6 +45,7 @@
   }
   Object.defineProperty(g, '__frot_attr_fold', { value: fold, configurable: true });
   Object.defineProperty(g, '__frot_attr_local', { value: local, configurable: true });
+  Object.defineProperty(g, '__frot_attr_ns', { value: inNs, configurable: true });
 
   g.__frot_ifaceops(proto, {
     // An attribute is found by its qualified name, stored as made (js.md
@@ -63,7 +64,7 @@
     // The attribute of this namespace and local name keeps its name; a new
     // one is named as given (React sets xlink:href and xml:lang this way).
     setAttributeNS: function setAttributeNS(ns, name, value) {
-      var q = g.__frot_qualify(ns, name), a = inNs(this, q[0], q[2]);
+      var q = g.__frot_qualify(ns, name, true), a = inNs(this, q[0], q[2]);
       g.__frot_set_attr(slots(this).id, a ? a[0] : String(name), String(value), q[0]);
     },
     removeAttribute: function removeAttribute(name) {

@@ -3122,7 +3122,7 @@ anywhere, and one made by `createElement('clipPath')` stays
 `clippath`/`CLIPPATH`/`HTMLUnknownElement` inside an `<svg>`.
 
 **Measured** on Firefox 153.0esr (identity.md §3.19 rig): `js/tests/ns/`,
-69 answers kept verbatim in `firefox153.json`. What the design rests on:
+99 answers kept verbatim in `firefox153.json`. What the design rests on:
 
 | fact | Firefox 153.0esr |
 |---|---|
@@ -3216,6 +3216,25 @@ under which `<a href=x xlink:href=y>` held two attributes named `href`).
 The `links` view and the accessibility tree read the same targets as
 before.
 
+**The namespace lookups** (`bl-67f4`). `lookupNamespaceURI`,
+`lookupPrefix` and `isDefaultNamespace` read declarations, as Gecko does,
+not the element's own namespace — measured: a parsed `<clipPath>` in an
+`<svg>` with no `xmlns` attribute answers `lookupNamespaceURI(null)` null,
+and `lookupPrefix(svgNS)` null. They start from the node's element (itself,
+a document's root, an Attr's owner, a text or comment node's parent; a
+doctype or fragment has none, and answers null even for `xml`) and take the
+first attribute in the xmlns namespace on it or up its ancestors whose local
+name is the prefix (`xmlns` for the default) — or, for `lookupPrefix`,
+whose value is the namespace, answering null when that is the default
+declaration. `xml` and `xmlns` answer their fixed namespaces when there is
+an element. A declaration of `""` answers `""`. So the facts are the
+attributes, and nothing is stored for the lookups. `createAttributeNS`
+validates as `setAttributeNS` does — an attribute's local name may be
+anything without a space, `/`, `=` or `>` (`-a`, `a:1`, `1a` pass; an
+element's may not) — and makes an Attr no element carries;
+`setAttributeNodeNS` is DOM's "set an attribute" (`InUseAttributeError` for
+another element's Attr; the one it replaces is returned, loose).
+
 ### 22.2 The build, in four steps
 
 Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
@@ -3270,8 +3289,14 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
 - **A regenerated declaration sits on the first element that needs it**,
   since the parser kept none: `<r xmlns:a="urn:a"><a:k/></r>` reads back
   as `<r><a:k xmlns:a="urn:a"/></r>` (`bl-47e4`).
-- **`lookupNamespaceURI`, `lookupPrefix`, `isDefaultNamespace`,
-  `createAttributeNS`, `getAttributeNodeNS`, `setAttributeNodeNS`** are not
-  built.
+- **`setAttributeNodeNS` with another prefix moves the attribute to the
+  end.** An Attr that takes the place of one of the same namespace and local
+  name but another qualified name (`q:href` for `xlink:href`) is a removal and
+  an append here; Firefox keeps the position. The four mutation seams that
+  wrap `__frot_set_attr` would each need a fifth argument for a corner no
+  page was seen to reach.
+- **A removed Attr forgets its namespace and value** (`bl-48a9`); only the
+  one `setAttributeNodeNS` puts out keeps them. `createAttribute` and the
+  non-NS `…AttributeNode` methods are not built (`bl-f843`).
 - **A page served as XML is still parsed as HTML.** Only a second document
   (js.md §17) is ever an XML document.

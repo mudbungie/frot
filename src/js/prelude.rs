@@ -37,9 +37,9 @@ pub const SOURCE: &str = concat!(
     include_str!("prelude/dom.js"),
     "\n",
     // node.js right after dom.js: the members of Node and CharacterData, on
-    // the interfaces dom.js builds (bl-78cb).
+    // the interfaces dom.js builds (bl-78cb); nodedata.js the ones listed last.
     include_str!("prelude/node.js"),
-    "\n",
+    include_str!("prelude/nodedata.js"),
     // markup.js after dom.js: it owns the HTML-string <-> arena direction pair
     // (`innerHTML`/`outerHTML`) over the Element prototype dom.js defines (bl-273b).
     include_str!("prelude/markup.js"),

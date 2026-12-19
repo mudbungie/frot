@@ -3,9 +3,11 @@
 // `hasAttributes`/`getAttributeNames`, binds boolean attributes with
 // `toggleAttribute`, and component code walks `attributes`). The arena is the
 // one home of the list (js.md §2): `attributes` is a live view over it, and an
-// `Attr` is a handle naming one attribute of one element, made once per pair.
-// Residual (js.md §15.3): an `Attr` answers its own members and `nodeType`,
-// `nodeName`, `nodeValue` and `textContent`; the tree members of Node do not
+// `Attr` is a handle naming one attribute of one element, made once per pair;
+// one no element carries holds its own facts. createAttributeNS and the
+// *AttributeNodeNS methods are here (js.md §22). Residual (js.md §15.3): an
+// `Attr` answers its own members, `nodeType`, `nodeName`, `nodeValue`,
+// `textContent` and the namespace lookups; the tree members of Node do not
 // apply to it in frot.
 (function (g) {
   'use strict';
@@ -21,18 +23,29 @@
 
   // --- Attr: one per (element, name), remembered on the element --------------
   var Attr = g.__frot_extends(g.__frot_iface('Attr'), g.Node);
-  function attrOf(el, name) {
+  function made(el) {
     var st = slots(el);
-    var made = st.attrNodes || (st.attrNodes = Object.create(null));
-    if (!made[name]) {
-      made[name] = Object.create(Attr.prototype);
-      slots(made[name]).attr = { el: el, name: name, last: '' };
+    return st.attrNodes || (st.attrNodes = Object.create(null));
+  }
+  function attrOf(el, name) {
+    var attrs = made(el);
+    if (!attrs[name]) {
+      attrs[name] = Object.create(Attr.prototype);
+      slots(attrs[name]).attr = { el: el, name: name, last: '' };
     }
-    return made[name];
+    return attrs[name];
+  }
+  // An Attr no element carries — createAttributeNS's, or one that gave way
+  // to another — holds its own name, namespace and value.
+  function loose(name, ns, value) {
+    var attr = Object.create(Attr.prototype);
+    slots(attr).attr = { el: null, name: name, ns: ns, last: value };
+    return attr;
   }
   // The element still carrying this attribute, else null; reading it keeps
   // the value a removed attribute goes on answering (measured).
   function owner(a) {
+    if (!a.el) return null;
     var v = g.__frot_attr(slots(a.el).id, a.name);
     if (v === null || v === undefined) return null;
     a.last = v;
@@ -41,13 +54,12 @@
   function state(attr) {
     return slots(attr).attr;
   }
-  // Its [name, value, namespace] on the element; of a removed attribute,
-  // the name alone.
+  // Its [name, value, namespace] on the element, else its own.
   function entry(attr) {
     var a = state(attr);
-    return g.__frot_attrs(slots(a.el).id).filter(function (e) {
+    return (owner(a) ? g.__frot_attrs(slots(a.el).id) : []).filter(function (e) {
       return e[0] === a.name;
-    })[0] || [a.name];
+    })[0] || [a.name, a.last, a.ns];
   }
   function value() {
     var a = state(this);
@@ -156,9 +168,48 @@
     return st.attrMap;
   }
 
+  function argc(at, want, got) {
+    if (got < want) {
+      throw new TypeError(at + ': At least ' + want + ' argument' + (want > 1 ? 's' : '') +
+        ' required, but only ' + got + ' passed');
+    }
+  }
+  g.__frot_ifaceops(g.Document.prototype, {
+    createAttributeNS: function createAttributeNS(ns, qname) {
+      argc('Document.createAttributeNS', 2, arguments.length);
+      return loose(String(qname), g.__frot_qualify(ns, qname, true)[0], '');
+    },
+  });
   g.__frot_ifaceops(proto, {
     getAttributeNames: function getAttributeNames() {
       return names(this);
+    },
+    getAttributeNodeNS: function getAttributeNodeNS(ns, local) {
+      argc('Element.getAttributeNodeNS', 2, arguments.length);
+      var a = g.__frot_attr_ns(this, ns, local);
+      return a ? attrOf(this, a[0]) : null;
+    },
+    // DOM's "set an attribute": the attribute of the same namespace and local
+    // name gives way and is returned, loose, keeping its last value.
+    setAttributeNodeNS: function setAttributeNodeNS(attr) {
+      var at = 'Element.setAttributeNodeNS';
+      argc(at, 1, arguments.length);
+      if (Object(attr) !== attr) throw new TypeError(at + ': Argument 1 is not an object.');
+      if (!slots(attr).attr) throw new TypeError(at + ': Argument 1 does not implement interface Attr.');
+      var a = state(attr), was = owner(a), e = entry(attr);
+      if (was === this) return attr;
+      if (was) throw g.__frot_domerror('InUseAttributeError', 'Attribute already in use');
+      var old = g.__frot_attr_ns(this, e[2], g.__frot_attr_local(e)), prior = old ? attrOf(this, old[0]) : null;
+      if (prior) {
+        Object.assign(state(prior), { el: null, last: old[1], ns: old[2] });
+        delete made(this)[old[0]];
+        // Residual (js.md §22.3): a renamed attribute moves to the end.
+        if (old[0] !== a.name) g.__frot_remove_attr(slots(this).id, old[0]);
+      }
+      a.el = this;
+      made(this)[a.name] = attr;
+      g.__frot_set_attr(slots(this).id, a.name, a.last, e[2] || null);
+      return prior;
     },
     toggleAttribute: function toggleAttribute(name) {
       if (!arguments.length) {

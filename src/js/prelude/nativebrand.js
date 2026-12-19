@@ -48,7 +48,7 @@
   var ORDER = {
     Element: 'getAttributeNames getAttribute getAttributeNS toggleAttribute setAttribute setAttributeNS ' +
       'removeAttribute removeAttributeNS hasAttribute hasAttributeNS hasAttributes closest matches getElementsByTagName getElementsByTagNameNS ' +
-      'getElementsByClassName getBoundingClientRect insertAdjacentHTML attachShadow setHTMLUnsafe getHTML ' +
+      'getElementsByClassName getAttributeNodeNS setAttributeNodeNS getBoundingClientRect insertAdjacentHTML attachShadow setHTMLUnsafe getHTML ' +
       'remove prepend append querySelector ' +
       'querySelectorAll namespaceURI prefix localName tagName id className classList attributes clientWidth clientHeight ' +
       'innerHTML outerHTML shadowRoot assignedSlot slot previousElementSibling nextElementSibling ' +
@@ -60,7 +60,7 @@
       'firstElementChild lastElementChild childElementCount',
     Document: 'getElementsByTagName getElementsByTagNameNS getElementsByClassName createElement createElementNS ' +
       'createDocumentFragment createTextNode createComment importNode adoptNode createEvent createRange createNodeIterator ' +
-      'createTreeWalker getElementsByName ' +
+      'createTreeWalker createAttributeNS getElementsByName ' +
       'hasFocus getSelection getElementById prepend append querySelector querySelectorAll implementation URL ' +
       'documentURI compatMode characterSet contentType doctype documentElement referrer cookie ' +
       'readyState title body head images links forms scripts defaultView onreadystatechange currentScript hidden ' +

@@ -1,7 +1,7 @@
 // The members of Node and CharacterData (bl-78cb), each on the interface
 // Firefox 153.0esr puts it on and in the order its prototype lists them
-// (identity.md §3.21): operations, attributes, the node-type and
-// document-position constants, `constructor`. Node.prototype holds the tree
+// (identity.md §3.21): operations, attributes — then, from nodedata.js, the
+// data members and the constants — and `constructor`. Node.prototype holds the tree
 // operations and tree attributes and NO element member, so a text node, a
 // comment and (bl-9f79) the document inherit exactly these. Every read and
 // write is a fresh syscall against the one arena (js.md §2). Loads after
@@ -46,6 +46,44 @@
     child = g.__frot_own(child);
     refuse(op, g.__frot_insert_child(slots(parent).id, slots(child).id, ref ? slots(ref).id : null));
     return child;
+  }
+
+  // The namespace lookups read xmlns declarations, as Gecko's do, not the
+  // element's own namespace (measured, js/tests/ns/). They start from the
+  // node's element — itself, a document's root, an Attr's owner, a text or
+  // comment node's parent; a doctype or a fragment has none.
+  var XMLNS = 'http://www.w3.org/2000/xmlns/', XML = 'http://www.w3.org/XML/1998/namespace';
+  function isElement(id) {
+    return id !== null && id !== undefined && g.__frot_kind(id) === 'element';
+  }
+  function scope(n) {
+    var id = slots(n).attr ? slots(n.ownerElement || {}).id : slots(n).id;
+    var kind = id === undefined ? '' : g.__frot_kind(id);
+    if (kind === 'document') return kids(n).filter(isElement)[0];
+    return kind === 'text' || kind === 'comment' ? g.__frot_parent(id) : id;
+  }
+  // The declarations in scope, nearest first: [the prefix declared, or
+  // `xmlns` for the default, the namespace]; null with no element.
+  function declared(n) {
+    var id = scope(n), out = isElement(id) ? [] : null;
+    for (; isElement(id); id = g.__frot_parent(id)) {
+      g.__frot_attrs(id).forEach(function (a) {
+        if (a[2] === XMLNS) out.push([g.__frot_attr_local(a), a[1]]);
+      });
+    }
+    return out;
+  }
+  function uriOf(n, prefix) {
+    var all = declared(n);
+    var d = all && all.filter(function (d) {
+      return d[0] === (prefix || 'xmlns');
+    })[0];
+    return !all ? null : prefix === 'xml' ? XML : prefix === 'xmlns' ? XMLNS : d ? d[1] : null;
+  }
+  // A nullable string argument; null and undefined are the empty string.
+  function oneArg(op, args) {
+    if (!args.length) throw new TypeError('Node.' + op + ': At least 1 argument required, but only 0 passed');
+    return args[0] === null || args[0] === undefined ? '' : String(args[0]);
   }
 
   g.__frot_ifaceops(Node.prototype, {
@@ -149,6 +187,21 @@
       for (var n = other; n; n = n.parentNode) if (n === this) return true;
       return false;
     },
+    // The first declaration of the namespace, nearest first; a default one
+    // answers null.
+    lookupPrefix: function lookupPrefix(ns) {
+      ns = oneArg('lookupPrefix', arguments);
+      var d = (declared(this) || []).filter(function (d) {
+        return d[1] === ns;
+      })[0];
+      return d && d[0] !== 'xmlns' ? d[0] : null;
+    },
+    lookupNamespaceURI: function lookupNamespaceURI(prefix) {
+      return uriOf(this, oneArg('lookupNamespaceURI', arguments));
+    },
+    isDefaultNamespace: function isDefaultNamespace(ns) {
+      return oneArg('isDefaultNamespace', arguments) === (uriOf(this, '') || '');
+    },
   });
 
   g.__frot_ifaceattrs(Node.prototype, {
@@ -218,80 +271,4 @@
     for (var i = 0; i < ak.length; i++) if (!equals(ak[i], bk[i])) return false;
     return true;
   }
-
-  // Character data IS its arena text, an attribute's its value; an element or
-  // doctype has no node value.
-  function data(n) {
-    return slots(n).attr ? n.value : g.__frot_text(slots(n).id);
-  }
-  // `null` is the empty string ([LegacyNullToEmptyString] on `data`; `nodeValue`
-  // is nullable), measured on 153.0esr for both.
-  function setData(v) {
-    var text = v === null ? '' : String(v);
-    if (slots(this).attr) this.value = text;
-    else g.__frot_set_text(slots(this).id, text);
-  }
-  function rw(proto, key, get, set) {
-    Object.defineProperty(proto, key, {
-      get: g.__frot_brand(get, 'get ' + key),
-      set: g.__frot_brand(set, 'set ' + key),
-      enumerable: true,
-      configurable: true,
-    });
-  }
-  rw(
-    Node.prototype,
-    'nodeValue',
-    function () {
-      return this instanceof g.CharacterData || slots(this).attr ? data(this) : null;
-    },
-    function (v) {
-      if (this instanceof g.CharacterData || slots(this).attr) setData.call(this, v);
-    }
-  );
-  // Setting an element's textContent replaces its children with one text node,
-  // or with none for the empty string; `null` is the empty string
-  // ([LegacyNullToEmptyString]). A document and a doctype have none: the read
-  // is `null` and the write does nothing (measured).
-  var TEXTLESS = { document: true, doctype: true };
-  rw(
-    Node.prototype,
-    'textContent',
-    function () {
-      return TEXTLESS[kindOf(this)] ? null : data(this);
-    },
-    function (v) {
-      var text = v === null || v === undefined ? '' : String(v);
-      if (TEXTLESS[kindOf(this)]) return;
-      if (this instanceof g.CharacterData || slots(this).attr) return setData.call(this, text);
-      g.__frot_clear(this);
-      if (text) g.__frot_insert_child(slots(this).id, g.__frot_create_text(text), null);
-    }
-  );
-
-  // The constants sit on the interface object AND its prototype, read-only and
-  // non-configurable, as measured.
-  ('ELEMENT_NODE ATTRIBUTE_NODE TEXT_NODE CDATA_SECTION_NODE ENTITY_REFERENCE_NODE ENTITY_NODE ' +
-    'PROCESSING_INSTRUCTION_NODE COMMENT_NODE DOCUMENT_NODE DOCUMENT_TYPE_NODE DOCUMENT_FRAGMENT_NODE ' +
-    'NOTATION_NODE DOCUMENT_POSITION_DISCONNECTED DOCUMENT_POSITION_PRECEDING ' +
-    'DOCUMENT_POSITION_FOLLOWING DOCUMENT_POSITION_CONTAINS DOCUMENT_POSITION_CONTAINED_BY ' +
-    'DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC')
-    .split(' ')
-    .forEach(function (name, i) {
-      var value = i < 12 ? i + 1 : 1 << (i - 12);
-      [Node, Node.prototype].forEach(function (o) {
-        Object.defineProperty(o, name, { value: value, enumerable: true });
-      });
-    });
-
-  // CharacterData: `remove` (ChildNode, shared with Element and DocumentType in
-  // elem2.js), then `data` and `length`.
-  rw(g.CharacterData.prototype, 'data', function () {
-    return data(this);
-  }, setData);
-  g.__frot_ifaceattrs(g.CharacterData.prototype, {
-    length: function () {
-      return data(this).length;
-    },
-  });
 })(globalThis);
