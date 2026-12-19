@@ -224,27 +224,29 @@ async fn read_body(body: Incoming, max_body: u64) -> Result<Vec<u8>, FetchError>
     Ok(collected.to_bytes().to_vec())
 }
 
-/// Classify a hyper client error into the fetch taxonomy, message preserved.
-/// hyper and the connector flatten transport failures into io errors (the rustls
-/// cause is not preserved as a source), so classification reads the *deepest* io
-/// error kind plus whether the failure happened at connect time.
+/// Classify a hyper client error into the fetch taxonomy. The message is the
+/// whole cause chain joined by `": "` (anyhow's `{:#}`): hyper's own text is only
+/// its kind (`client error (Connect)`), so the cause — the io error, the h2
+/// GOAWAY/RST, the rustls alert — lives in the sources. hyper and the connector
+/// flatten transport failures into io errors (the rustls cause is not preserved
+/// as a source), so classification reads the *deepest* io error kind — the most
+/// specific cause — plus whether the failure happened at connect time.
 fn map_legacy_error(e: LegacyError) -> FetchError {
-    let msg = e.to_string();
-    FetchError::new(classify(deepest_io_kind(&e), e.is_connect(), &msg), msg)
-}
-
-/// The kind of the deepest io error in `e`'s source chain — the most specific
-/// cause once hyper has wrapped it.
-fn deepest_io_kind(e: &(dyn std::error::Error + 'static)) -> Option<std::io::ErrorKind> {
-    let mut kind = None;
-    let mut source = Some(e);
-    while let Some(s) = source {
-        if let Some(io) = s.downcast_ref::<std::io::Error>() {
-            kind = Some(io.kind());
-        }
-        source = s.source();
-    }
-    kind
+    let top: &(dyn std::error::Error + 'static) = &e;
+    let chain: Vec<_> = std::iter::successors(Some(top), |s| s.source()).collect();
+    let msg = chain
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(": ");
+    let io = chain
+        .iter()
+        .rev()
+        .find_map(|s| s.downcast_ref::<std::io::Error>());
+    FetchError::new(
+        classify(io.map(std::io::Error::kind), e.is_connect(), &msg),
+        msg,
+    )
 }
 
 /// Map (deepest io cause, connect-phase?, message) to a taxonomy kind. Pure, so

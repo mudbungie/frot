@@ -179,6 +179,13 @@ fn a_zero_deadline_is_a_timeout() {
 fn a_refused_connection_is_a_connect_error() {
     let e = get(&Transport::new(test_roots()), "https://127.0.0.1:1/").unwrap_err();
     assert_eq!(e.kind, kinds::FETCH_CONNECT);
+    // The message is the whole cause chain, not hyper's kind alone.
+    assert!(
+        e.message.starts_with("client error (Connect): "),
+        "{}",
+        e.message
+    );
+    assert!(e.message.contains("refused"), "{}", e.message);
 }
 
 #[test]
