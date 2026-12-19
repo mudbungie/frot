@@ -24,7 +24,7 @@ pub fn parse_query(list: &str) -> Option<Vec<Selector>> {
     // `split_top` always yields at least one part; an unparseable one returns
     // via `?`, so a normal exit means every part parsed and `out` is non-empty.
     let mut out = Vec::new();
-    for part in split_top(list, ',') {
+    for part in split_top(&closed(list), ',') {
         let sel = parse_selector(part.trim())?;
         if sel.pseudo_element() || !sel.evaluable() {
             return None;
@@ -32,6 +32,28 @@ pub fn parse_query(list: &str) -> Option<Vec<Selector>> {
         out.push(sel);
     }
     Some(out)
+}
+
+/// CSS's end-of-input recovery (Syntax §5.4.7, §4.3.5): a string, `[` or `(`
+/// still open where the text ends is closed there, innermost first — `a[b` is
+/// `a[b]`, `[x="` is `[x=""]`, `:is([x` is `:is([x])` (measured, Firefox
+/// 153.0esr, `bl-7f00`). A closer that does not close the innermost block is
+/// left to the parser to refuse.
+fn closed(s: &str) -> String {
+    let mut open = Vec::new();
+    let mut quoting = Quoting::default();
+    for ch in s.chars().filter(|&ch| !quoting.feed(ch)) {
+        match ch {
+            '[' => open.push(']'),
+            '(' => open.push(')'),
+            c if open.last() == Some(&c) => drop(open.pop()),
+            _ => {}
+        }
+    }
+    let mut out = s.to_string();
+    quoting.close(&mut out);
+    out.extend(open.iter().rev());
+    out
 }
 
 /// Split on `sep` at bracket/paren depth 0 and outside quotes — string

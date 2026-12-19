@@ -7,7 +7,7 @@
 use super::firefox_misses;
 
 /// Keys frot answers differently, declared residuals, with what frot answers.
-const DECLARED: [(&str, &str); 4] = [
+const DECLARED: [(&str, &str); 2] = [
     // The engine's DOMException: none of Gecko's extras (`result`,
     // `filename`, `lineNumber`, `columnNumber`, `data`, `stack`), and
     // `constructor` before the constants.
@@ -26,19 +26,6 @@ const DECLARED: [(&str, &str); 4] = [
         "THROW InvalidCharacterError|5|The string to be decoded is not correctly encoded|true|\
          true|[object DOMException]|InvalidCharacterError: The string to be decoded is not \
          correctly encoded|true|[]",
-    ),
-    // No CSS error recovery: an unclosed `[` or string is refused (bl-7f00).
-    (
-        "qsaEl",
-        "THROW SyntaxError|12|Element.querySelectorAll: 'a[b' is not a valid selector|true|true|\
-         [object DOMException]|SyntaxError: Element.querySelectorAll: 'a[b' is not a valid \
-         selector|true|[]",
-    ),
-    (
-        "qsEl",
-        "THROW SyntaxError|12|Element.querySelector: '[x=\"' is not a valid selector|true|true|\
-         [object DOMException]|SyntaxError: Element.querySelector: '[x=\"' is not a valid \
-         selector|true|[]",
     ),
 ];
 

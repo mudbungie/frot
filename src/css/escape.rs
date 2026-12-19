@@ -52,6 +52,17 @@ impl Quoting {
     }
 }
 
+impl Quoting {
+    /// End of input (CSS Syntax §4.3.5): a string still open is closed, and a
+    /// `\` that ends it contributes nothing. Closes the one `s` was fed from.
+    pub fn close(self, s: &mut String) {
+        if self.escaped {
+            s.pop();
+        }
+        s.extend(self.quote);
+    }
+}
+
 /// Decode a string token — `tok` starts with its `"`/`'` delimiter — into the
 /// text it denotes. Reads to the matching unescaped delimiter, or to the end of
 /// the token when the literal is unterminated.

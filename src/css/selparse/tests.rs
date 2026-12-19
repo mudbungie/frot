@@ -178,3 +178,21 @@ fn split_top_is_quote_aware_directly() {
     assert_eq!(split_top(r#""a;b""#, ';'), vec![r#""a;b""#]);
     assert_eq!(split_top("x)", ';'), vec!["x)"]);
 }
+
+/// CSS end-of-input recovery for a query (`bl-7f00`): what is open where the
+/// text ends is closed there, innermost first; a stylesheet's selectors are
+/// never closed (a sheet's prelude ends at its `{`).
+#[test]
+fn a_query_closes_what_is_open_at_its_end() {
+    assert_eq!(closed("a[b"), "a[b]");
+    assert_eq!(closed(r#"[x=""#), r#"[x=""]"#);
+    assert_eq!(closed(r#":is([x="a]"#), r#":is([x="a]"])"#);
+    // A `\` that ends an open string contributes nothing.
+    assert_eq!(closed(r#"[x="y\"#), r#"[x="y"]"#);
+    // A closer of the wrong kind closes nothing.
+    assert_eq!(closed("[a)"), "[a)]");
+    assert_eq!(closed("p:not(a)"), "p:not(a)");
+    assert!(parse_query("a[b").is_some());
+    assert!(parse_query("[").is_none());
+    assert!(parse_selector_list("a[b").is_empty());
+}
