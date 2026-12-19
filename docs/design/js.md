@@ -3271,6 +3271,12 @@ Attr as given, lower-cased in an HTML document, under the attribute-name rule
 `createAttributeNS` applies to a local name; `getAttributeNode` folds as
 `getAttribute` does; `removeAttributeNode` takes only an Attr the element
 carries (`NotFoundError`) and returns it, loose.
+An Attr handle is made once per attribute and lives until the attribute is
+removed, by any path: `attr.js` wraps `__frot_remove_attr` (the innermost of
+its seams) to turn the handle loose first, keeping the name, namespace and
+value it had, and to forget it, so the same name added again is a new Attr —
+as in Firefox (`bl-48a9`, probe key `rmPaths`). A removal the arena makes on
+its own, with no script asking, is not seen; none is known.
 
 ### 22.2 The build, in four steps
 
@@ -3330,7 +3336,5 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
   an append here; Firefox keeps the position. The four mutation seams that
   wrap `__frot_set_attr` would each need a fifth argument for a corner no
   page was seen to reach.
-- **A removed Attr forgets its namespace and value** (`bl-48a9`); only the
-  ones `setAttributeNode(NS)` and `removeAttributeNode` put out keep them.
 - **A page served as XML is still parsed as HTML.** Only a second document
   (js.md §17) is ever an XML document.

@@ -70,6 +70,7 @@
  "nsUndef": ",,a,a,a ; http://www.w3.org/1999/xhtml,,my-el,MY-EL,MY-EL ; http://www.w3.org/1999/xhtml,,a:b,A:B,A:B",
  "nullTypes": "true,true,true,svg",
  "outerSvg": "<svg id=\"s\" viewBox=\"0 0 2 2\"><clipPath id=\"c\"><foreignObject id=\"fo\"><div id=\"d\"></div></foreignObject></clipPath><a id=\"sa\"></a><use id=\"u\" xlink:href=\"#c\"></use><title>t</title></svg>",
+ "rmPaths": "xlink:href,http://www.w3.org/1999/xlink,xlink,href,#a,,1,,false,false,,\"v\"",
  "saNames": "I,I,I,I,null|_a,null|-a,I,null|\u00e9,I,a|:b,1|a,a|1,null|a.b-c,_|a,null|a\u00a0b,I,I,I,I,null|1a,null|a\"b,null|a'b,I,I,I,I,null|0",
  "selAttr": "1,0,1,1,0",
  "selType": "0,1,0,1,0,2,1,0,1,0",

@@ -26,10 +26,8 @@ const OPEN: &[&str] = &[
     "ifaces",
     "svgStyle",
     "xmlBadKid",
-    // §22.3: a renamed attribute moves to the end; a removed Attr forgets its
-    // namespace and value (`bl-48a9`).
+    // §22.3: a renamed attribute moves to the end.
     "snPos",
-    "snRemoved",
 ];
 
 #[test]

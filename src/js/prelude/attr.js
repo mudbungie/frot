@@ -2,8 +2,9 @@
 // get/set/remove (js.md §15: lit-html prepares every template through
 // `hasAttributes`/`getAttributeNames`, binds boolean attributes with
 // `toggleAttribute`, and component code walks `attributes`). The arena is the
-// one home of the list (js.md §2): `attributes` is a live view over it, and an
-// `Attr` is a handle naming one attribute of one element, made once per pair;
+// one home of the list (js.md §2): `attributes` is a live view over it
+// (attrmap.js), and an `Attr` is a handle naming one attribute of one element,
+// made once per pair until the attribute is removed;
 // one no element carries holds its own facts. createAttribute(NS) and the
 // …AttributeNode(NS) methods are here (js.md §22). Residual (js.md §15.3): an
 // `Attr` answers its own members, `nodeType`, `nodeName`, `nodeValue`,
@@ -61,6 +62,20 @@
     if (attr) Object.assign(state(attr), { el: null, last: e[1], ns: e[2] });
     delete made(el)[e[0]];
   }
+  // Every removal, whoever asks for it, lets go of the attribute's handle
+  // first; the same name added again is a new Attr (measured).
+  var remove = g.__frot_remove_attr;
+  Object.defineProperty(g, '__frot_remove_attr', {
+    value: brand(function (id, name) {
+      var e = g.__frot_attrs(id).filter(function (a) {
+        return a[0] === name;
+      })[0];
+      if (e) detach(g.__frot_wrap(id), e);
+      remove(id, name);
+    }, '__frot_remove_attr'),
+    configurable: true,
+    writable: true,
+  });
   // `name` folded as getAttribute folds it, as `el`'s Attr, else null.
   function named(el, name) {
     var n = g.__frot_attr_fold(el, name);
@@ -113,71 +128,8 @@
     },
   });
 
-  // --- NamedNodeMap: a live view, the same object at every read --------------
-  var NamedNodeMap = g.__frot_iface('NamedNodeMap');
-  function el(map) {
-    return slots(map).el;
-  }
-  g.__frot_ifaceops(NamedNodeMap.prototype, {
-    getNamedItem: function getNamedItem(name) {
-      return named(el(this), name);
-    },
-    item: function item(i) {
-      var n = names(el(this))[i >>> 0];
-      return n === undefined ? null : attrOf(el(this), n);
-    },
-  });
-  g.__frot_ifaceattrs(NamedNodeMap.prototype, {
-    length: function () {
-      return names(el(this)).length;
-    },
-  });
-  Object.defineProperty(NamedNodeMap.prototype, Symbol.iterator, {
-    value: Array.prototype.values,
-    writable: true,
-    configurable: true,
-  });
-  function index(key) {
-    return typeof key === 'string' && /^(0|[1-9][0-9]*)$/.test(key) ? +key : -1;
-  }
-  function mapOf(element) {
-    var st = slots(element);
-    if (st.attrMap) return st.attrMap;
-    var target = Object.create(NamedNodeMap.prototype);
-    slots(target).el = element;
-    // Indices are enumerable own properties, names non-enumerable ones, read
-    // off the arena at each access (measured: `Object.keys` lists the indices,
-    // `getOwnPropertyNames` both).
-    st.attrMap = new Proxy(target, {
-      get: function (t, key, recv) {
-        var all = names(element);
-        var i = index(key);
-        if (i >= 0) return i < all.length ? attrOf(element, all[i]) : undefined;
-        if (typeof key === 'string' && !(key in t) && all.indexOf(key) >= 0) return attrOf(element, key);
-        return Reflect.get(t, key, recv);
-      },
-      has: function (t, key) {
-        var all = names(element);
-        var i = index(key);
-        return i >= 0 ? i < all.length : all.indexOf(key) >= 0 || key in t;
-      },
-      ownKeys: function () {
-        var all = names(element);
-        return all.map(function (_n, i) {
-          return String(i);
-        }).concat(all);
-      },
-      getOwnPropertyDescriptor: function (t, key) {
-        var all = names(element);
-        var i = index(key);
-        var n = i >= 0 ? all[i] : all.indexOf(key) >= 0 ? key : undefined;
-        if (n === undefined) return Reflect.getOwnPropertyDescriptor(t, key);
-        return { value: attrOf(element, n), writable: false, enumerable: i >= 0, configurable: true };
-      },
-    });
-    slots(st.attrMap).el = element;
-    return st.attrMap;
-  }
+  // attrmap.js's NamedNodeMap reads the list through these.
+  Object.defineProperty(g, '__frot_attr_nodes', { value: { names: names, of: attrOf, named: named }, configurable: true });
 
   function argc(at, want, got) {
     if (got < want) {
@@ -240,9 +192,7 @@
       if (owner(state(attrArg('Element.removeAttributeNode', arguments))) !== this) {
         throw g.__frot_domerror('NotFoundError', 'Node was not found');
       }
-      var e = entry(attr);
-      detach(this, e);
-      g.__frot_remove_attr(slots(this).id, e[0]);
+      g.__frot_remove_attr(slots(this).id, state(attr).name);
       return attr;
     },
     getAttributeNodeNS: function getAttributeNodeNS(ns, local) {
@@ -281,9 +231,6 @@
     },
     localName: function () {
       return g.__frot_tag(slots(this).id);
-    },
-    attributes: function () {
-      return mapOf(this);
     },
   });
 })(globalThis);
