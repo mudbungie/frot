@@ -15,28 +15,8 @@ const CAPTURE: &str = include_str!("ns/firefox153.json");
 /// the residuals of §22.3. Each must differ, so a key that starts matching
 /// leaves this list.
 const OPEN: &[&str] = &[
-    // Step 4, XML serialization.
-    "xmlAttr",
     // §22.3: the XML parser keeps no `xmlns` declaration as an attribute.
     "xmlPrefix",
-    "serArgs",
-    "serBad",
-    "serCall",
-    "serDoc",
-    "serHtml",
-    "serMk",
-    "serNull",
-    "serSvg",
-    "serText",
-    "serType",
-    "serVoid",
-    "serXlink",
-    "svgDoc",
-    "xhtml",
-    "xmlDefault",
-    "xmlHtmlEl",
-    "xmlInner",
-    "xmlInnerBad",
     // §22.3: one SVG interface, no SVGAnimatedString; the namespace lookups
     // and node-NS methods; a fragment's context is always an HTML element;
     // the error document has no `sourcetext`.

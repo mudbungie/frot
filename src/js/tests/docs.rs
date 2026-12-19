@@ -15,16 +15,13 @@ const PROBE: &str = include_str!("docs/probe.js");
 const PAGE: &str = include_str!("docs/page.html");
 const CAPTURE: &str = include_str!("docs/firefox153.json");
 
-/// Declared (js.md §22.2 steps 3 and 4, §22.3): an XML document's markup
-/// still serializes as HTML, and SVG has one interface.
-const DECLARED: [(&str, &str); 2] = [
-    ("xmlNames", "Kid | Kid |  | <root><Kid>t</Kid><b></b></root>"),
-    (
-        "svgNames",
-        "http://www.w3.org/2000/svg | [object SVGElement] | linearGradient | <svg \
-         viewBox=\"0 0 2 2\"><linearGradient id=\"g\"></linearGradient><path d=\"M0\"></path></svg>",
-    ),
-];
+/// Declared (js.md §22.3): SVG has one interface.
+const DECLARED: [(&str, &str); 1] = [(
+    "svgNames",
+    "http://www.w3.org/2000/svg | [object SVGElement] | linearGradient | <svg \
+     xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 2\"><linearGradient id=\"g\"/><path \
+     d=\"M0\"/></svg>",
+)];
 
 #[test]
 fn every_second_document_answer_is_firefox_153s() {

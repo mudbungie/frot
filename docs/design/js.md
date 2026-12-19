@@ -3184,6 +3184,8 @@ anywhere, and one made by `createElement('clipPath')` stays
    wherever an element's namespace is not the one in scope, `<b/>` for an
    empty element outside the XHTML namespace, `<br />` for an HTML void
    element. `innerHTML` assigned in an XML document is parsed as XML.
+   All of it is `xmlser.js`: `markup.js`'s getters and its `innerHTML`
+   setter ask the document kind first (`__frot_html_doc`).
 
 Rust code that matches an element by name (`el.name == "div"`, about 350
 sites) is untouched and stays right for HTML elements, whose names are still
@@ -3208,7 +3210,7 @@ before.
 
 ### 22.2 The build, in four steps
 
-Steps 1 and 2 landed as `bl-5f05`; 3 and 4 are their own balls, in this order:
+Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
 
 1. **The stored facts** (`bl-a37c`): `ns`/`prefix` on `Element`, both
    parsers keeping names, `foreign` as a query, `foreign_name.rs` deleted;
@@ -3252,6 +3254,14 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 are their own balls, in this order:
   `<r xmlns:a="urn:a">` has no attributes; in Firefox it has `xmlns:a`, in
   the xmlns namespace. The elements and attributes it scopes do get their
   namespaces.
+- **`innerHTML` in an XML document parses with one namespace in scope**,
+  the element's own as the default. A prefix declared on an ancestor is
+  not in scope, so markup that uses one is not well-formed here
+  (`SyntaxError`) and parses in Firefox. `outerHTML =` and
+  `insertAdjacentHTML` there still parse as HTML.
+- **A regenerated declaration sits on the first element that needs it**,
+  since the parser kept none: `<r xmlns:a="urn:a"><a:k/></r>` reads back
+  as `<r><a:k xmlns:a="urn:a"/></r>` (`bl-47e4`).
 - **`lookupNamespaceURI`, `lookupPrefix`, `isDefaultNamespace`,
   `createAttributeNS`, `getAttributeNodeNS`, `setAttributeNodeNS`** are not
   built.

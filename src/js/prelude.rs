@@ -84,9 +84,10 @@ pub const SOURCE: &str = concat!(
     include_str!("prelude/doc.js"),
     "\n",
     // form.js (bl-09c8): document.URL/forms, form owners, form.elements;
-    // docs.js (js.md §17): second documents — DOMParser, DOMImplementation.
+    // docs.js (§17): second documents; xmlser.js (§22): XML serialization.
     include_str!("prelude/form.js"),
     include_str!("prelude/docs.js"),
+    include_str!("prelude/xmlser.js"),
     "\n",
     // TreeWalker/NodeFilter (bl-b8c0): adds createTreeWalker to the Document
     // prototype doc.js completes.

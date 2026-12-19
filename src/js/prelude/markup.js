@@ -127,10 +127,14 @@
   });
   Object.defineProperty(proto, 'innerHTML', {
     configurable: true,
+    // An element of a document that is not an HTML document reads and takes
+    // XML (xmlser.js, js.md §22).
     get: function () {
-      return markup(slots(this).id);
+      var id = slots(this).id;
+      return g.__frot_html_doc(id) ? markup(id) : g.__frot_xml(id, true);
     },
     set: function (html) {
+      if (!g.__frot_html_doc(slots(this).id)) return g.__frot_xml_set_inner(this, html);
       // The element itself is the fragment parser's context (bl-538f): a
       // <title>'s markup stays its text.
       setInner(this, html, this.localName, false);
@@ -148,7 +152,8 @@
   Object.defineProperty(proto, 'outerHTML', {
     configurable: true,
     get: function () {
-      return node(slots(this).id, false);
+      var id = slots(this).id;
+      return g.__frot_html_doc(id) ? node(id, false) : g.__frot_xml(id, false);
     },
     set: function (html) {
       var parent = g.__frot_parent(slots(this).id);
