@@ -310,8 +310,10 @@ Consequences of the repo's hard rules:
   unwind); and
   `rel`/`href` reflection (`bl-07ab`: MutationObserver's flagship consumer —
   the Vite modulepreload polyfill — reads `link.rel`/`link.href` off observed
-  records; `href` reflects resolved against the document URL, as Firefox's
-  getter does). The
+  records; `href` reflects resolved against the document base URL — the
+  first `<base href>`, else the document URL — as Firefox's getter does;
+  `src`, `currentSrc` and the image request resolve the same way, `bl-b1f8`).
+  The
   env-contract fixture pins all of it.
 - **Comments are real arena nodes** (bl-79db, found live: the Vue 3.5 TodoMVC
   deployment mounted, settled with `errors: 0`, and rendered nothing). The

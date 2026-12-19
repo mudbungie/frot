@@ -187,8 +187,9 @@
 
   // classList lives in tokenlist.js: every token list the DOM exposes is a
   // spec-named DOMTokenList built by that one maker (bl-3a36).
-  // `href` and `src` reflect RESOLVED against the document URL (both getters are
-  // absolute in Firefox), falling back to the raw value when it will not parse.
+  // `href` and `src` reflect RESOLVED against the document base URL — the first
+  // `<base href>`, else the document URL (bl-b1f8) — as both getters are
+  // absolute in Firefox, falling back to the raw value when it will not parse.
   // One descriptor maker, because they are one rule: `src` earned its place when
   // Turbopack/Next chunks read `document.currentScript.src` to derive their own
   // chunk path (bl-a19d) — `new URL(that)` needs the absolute form.
@@ -199,7 +200,7 @@
         var v = this.getAttribute(name);
         if (v == null) return '';
         try {
-          return new g.URL(v, g.location.href).href;
+          return new g.URL(v, g.__frot_base_url(g.location.href)).href;
         } catch (e) {
           return v;
         }

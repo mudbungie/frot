@@ -67,7 +67,7 @@
     var src = sel ? sel[0] : g.__frot_attr(id, 'src');
     if (!src) return [src, 1];
     try {
-      return [new g.URL(src, g.location.href).href, sel ? sel[1] : 1];
+      return [new g.URL(src, g.__frot_base_url(g.location.href)).href, sel ? sel[1] : 1];
     } catch (e) {
       return [src, 1];
     }

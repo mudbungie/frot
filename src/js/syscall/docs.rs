@@ -47,6 +47,12 @@ pub(super) fn install<'js>(
         let d = doc.clone();
         move |id: u32, into: u32| d.borrow_mut().adopt(id, into)
     });
+    // The document base URL (`base::base_url`: the first `<base href>`, else
+    // the document URL) of a page now at `url`; `url` itself when it is no URL.
+    bind!(ctx, g, "__frot_base_url", {
+        let d = doc.clone();
+        move |url: String| crate::base::base_url(&d.borrow(), &url).map_or(url, String::from)
+    });
     // An element's name as the DOM spells it in SVG/MathML content (camelCase
     // `foreignObject`, never upper-cased), `null` for an HTML element.
     bind!(ctx, g, "__frot_foreign_name", {

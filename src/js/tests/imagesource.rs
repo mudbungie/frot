@@ -98,3 +98,25 @@ fn current_src_follows_the_set_at_the_next_microtask() {
         Some("/p.png \"\" false \"\" /a.png /b.png /a.png")
     );
 }
+
+/// URL reflections and the image request resolve against the document base
+/// URL, as on Firefox 153.0esr (`bl-b1f8`): `<base href>` resolved against
+/// the document URL, not the document URL itself.
+#[test]
+fn reflections_and_the_image_request_resolve_against_base_href() {
+    let (doc, _) = drive(
+        "<head><base href=/c/base/sub/></head><body><img id=i src=b.png srcset='a.png 1x'>\
+         <a id=a href=x></a><script>var i=document.getElementById('i'),o=location.origin;\
+         Promise.resolve().then(function(){document.body.setAttribute('data-out',[i.src,\
+         i.currentSrc,document.getElementById('a').href].join(' ').split(o).join(''))})\
+         </script></body>",
+    );
+    let body = doc.find_by_tag("body")[0];
+    let NodeKind::Element(el) = &doc.node(body).kind else {
+        unreachable!("body is an element")
+    };
+    assert_eq!(
+        el.attr("data-out"),
+        Some("/c/base/sub/b.png /c/base/sub/a.png /c/base/sub/x")
+    );
+}
