@@ -42,6 +42,7 @@ fn the_parser_attaches_a_declarative_root_instead_of_a_child() {
         "<div><template shadowrootmode=open>z</template></div>",
         "body",
         false,
+        false,
     );
     let div = doc.node(f).children[0];
     assert_eq!(doc.shadow_root(div), None);

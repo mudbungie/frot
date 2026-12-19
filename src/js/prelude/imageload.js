@@ -202,8 +202,8 @@
     touched(from, id);
     return r;
   });
-  seam('__frot_fragment', function (html, context, roots) {
-    var f = raw.fragment(html, context, !!roots);
+  seam('__frot_fragment', function (html, context, roots, runnable) {
+    var f = raw.fragment(html, context, !!roots, !!runnable);
     scan(f);
     return f;
   });

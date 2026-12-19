@@ -183,7 +183,13 @@ impl Document {
     /// `setHTMLUnsafe` does and `innerHTML` never does (js.md §15.10).
     ///
     /// [`insert_child`]: Document::insert_child
-    pub fn parse_fragment(&mut self, html: &str, context: &str, shadow_roots: bool) -> NodeId {
+    pub fn parse_fragment(
+        &mut self,
+        html: &str,
+        context: &str,
+        shadow_roots: bool,
+        runnable: bool,
+    ) -> NodeId {
         // The context element decides the tokenizer's start state: a
         // `<title>`/`<textarea>` is RCDATA, `<style>`/`<script>`/… RAWTEXT, a
         // `<table>` starts in table mode (HTML §13.4, `bl-538f`). Scripting is
@@ -199,8 +205,12 @@ impl Document {
         self.adopt(fragment, Self::ROOT);
         // The fragment parser starts every script it makes: an `innerHTML`
         // script never runs (HTML §13.4, `bl-a86b`; measured in Firefox).
-        for id in self.scripts_in(fragment) {
-            self.start(id);
+        // `createContextualFragment` leaves them `runnable`: they run once the
+        // fragment is inserted (`bl-7b6b`).
+        if !runnable {
+            for id in self.scripts_in(fragment) {
+                self.start(id);
+            }
         }
         fragment
     }

@@ -62,7 +62,7 @@
     DocumentFragment: 'getElementById prepend append querySelector querySelectorAll children ' +
       'firstElementChild lastElementChild childElementCount',
     Document: 'getElementsByTagName getElementsByClassName createElement createElementNS ' +
-      'createDocumentFragment createTextNode createComment importNode adoptNode createEvent createNodeIterator ' +
+      'createDocumentFragment createTextNode createComment importNode adoptNode createEvent createRange createNodeIterator ' +
       'createTreeWalker getElementsByName ' +
       'hasFocus getSelection getElementById prepend append querySelector querySelectorAll implementation URL ' +
       'documentURI compatMode characterSet contentType doctype documentElement referrer cookie ' +

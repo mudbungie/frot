@@ -226,8 +226,8 @@
   // fallback children is signalled when it reaches a shadow tree.
   var parsed = new Set();
   var parse = { f: g.__frot_fragment };
-  g.__frot_fragment = brand(function (html, context, roots) {
-    var f = parse.f(html, context, roots);
+  g.__frot_fragment = brand(function () {
+    var f = parse.f.apply(null, arguments);
     parsed.add(f);
     return f;
   }, '__frot_fragment');

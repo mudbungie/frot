@@ -59,6 +59,7 @@ mod newrequired;
 mod nodeiter;
 mod perf;
 mod persona_gold;
+mod range;
 mod receiver;
 mod reflect;
 mod scriptmode;

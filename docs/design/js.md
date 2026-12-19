@@ -452,7 +452,7 @@ Consequences of the repo's hard rules:
   `close`/`focus`/`blur`/`stop`/`print`/`scroll`/`scrollTo`/`scrollBy`
   nothing. `getSelection()` (and `document.getSelection()`) is one
   `Selection` that is always empty: only the members an empty selection
-  answers are built (Range is not).
+  answers are built (its ranges are not; `Range` itself is, §19).
 
 ## 4. What runs, and when
 
@@ -2826,7 +2826,8 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
 - A node of a second document made in a frame realm cannot be adopted into
   its parent window (`adopt.js` finds a node's window by its document's
   `defaultView`, which is `null`).
-- `Range` is absent, so `createContextualFragment` is too; `responseType`
+- A `Range`'s `createContextualFragment` parses into the page's arena
+  whichever document the range is in (§19); `responseType`
   `arraybuffer`/`blob` answer the body's bytes as frot holds them — the
   decoded text re-encoded as UTF-8, as fetch's `arrayBuffer()` does — so a
   non-UTF-8 or binary body is not byte-exact (`bl-681a`, `bl-2932`);
@@ -2867,3 +2868,31 @@ Firefox answers for a page-made event. frot has no `DataTransfer` or
 `StaticRange`, so an `InputEvent` init naming one is refused as Firefox
 refuses a wrong object. `WheelEvent`, `CompositionEvent` and `DragEvent` are
 not built (`bl-b47e`'s sweep lists them).
+
+## 19. Range (`bl-7b6b`, 2026-12-18)
+
+`document.createRange()` and `new Range()` answer a `Range` (under
+`AbstractRange`) built in `prelude/range.js`, for what pages use one for:
+`selectNodeContents(el)` then `createContextualFragment(markup)` — Turbo and
+template libraries parse markup that way because, unlike `innerHTML`, the
+fragment's scripts run once it is inserted (the arena's fragment parser
+leaves them not yet started, `Document::parse_fragment`'s `runnable`).
+
+**Measured** on Firefox 153.0esr (identity.md §3.19 rig, `js/tests/range/`,
+32 answers): the boundary attributes on `AbstractRange`, `collapsed` and
+`commonAncestorContainer`; `setStart`/`setEnd` and the four `set*Before/After`
+(a point in another tree, or past the other end, collapses the range to it;
+a doctype is `InvalidNodeTypeError`, an offset past the node's length
+`IndexSizeError`); `collapse`, `selectNode`, `selectNodeContents`,
+`cloneRange`, `detach` (a no-op), `toString`; the four comparison constants;
+and `createContextualFragment`'s context (the start node's element, its
+parent's for character data, a `<body>` for a document, a fragment or an
+`<html>`). A boundary point is compared by its node's child indices from the
+root, then its offset (DOM "position of a boundary point").
+
+**Residuals.** A range is not live: a mutation does not move its boundary
+points (declared in the probe, two keys). The content methods
+(`cloneContents`, `extractContents`, `deleteContents`, `insertNode`,
+`surroundContents`), the comparisons (`compareBoundaryPoints`, `comparePoint`,
+`isPointInRange`, `intersectsNode`) and `getClientRects`/
+`getBoundingClientRect` are not built; `StaticRange` is not built either.
