@@ -30,11 +30,28 @@
   var initiator = g.__frot_initiator;
   delete g.__frot_initiator;
 
+  var named = g.__frot_domerror;
+
+  // A request URL resolves against the document base URL (bl-640d): the first
+  // `<base href>` against the document URL, which `history.pushState` moves —
+  // the fetch spec's API base URL. An unparsable one is the error `fail(text)`
+  // makes, Firefox's message (measured, identity.md §3.19 rig).
+  function resolve(u, fail) {
+    try {
+      return new g.URL(u, g.__frot_base_url(g.location.href)).href;
+    } catch (e) {
+      throw fail(String(u));
+    }
+  }
+  function invalid(at) {
+    return function (u) {
+      return new TypeError(at + ': ' + u + ' is not a valid URL.');
+    };
+  }
   // A Request-like input exposes `.url`; anything else is stringified.
-  function absolute(input) {
-    return input && typeof input === 'object' && 'url' in input
-      ? String(input.url)
-      : String(input);
+  function absolute(input, at) {
+    var u = input && typeof input === 'object' && 'url' in input ? input.url : input;
+    return resolve(u, invalid(at));
   }
   function method(init) {
     return init && init.method ? String(init.method).toUpperCase() : 'GET';
@@ -78,7 +95,7 @@
   var Request = iface('Request', null, function (inst, args) {
     var st = slots(inst);
     st.method = method(args[1]);
-    st.url = absolute(args[0]);
+    st.url = absolute(args[0], 'Request constructor');
   });
   attrs(Request.prototype, ['method', 'url']);
 
@@ -86,7 +103,12 @@
     var m = method(init);
     if (!supported(m))
       return Promise.reject(new TypeError('frot: only GET and POST requests are supported'));
-    var r = dispatch(m, absolute(input), init && init.body, contentType(init && init.headers));
+    try {
+      var url = absolute(input, 'Window.fetch');
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    var r = dispatch(m, url, init && init.body, contentType(init && init.headers));
     if (r.error) return Promise.reject(new TypeError(r.error));
     return Promise.resolve(make(r));
   };
@@ -133,7 +155,9 @@
     open: function open(m, url) {
       var st = slots(this);
       st.method = String(m).toUpperCase();
-      st.url = String(url);
+      st.url = resolve(url, function (u) {
+        return named('SyntaxError', "XMLHttpRequest.open: '" + u + "' is not a valid URL.");
+      });
       st.ctype = null;
       st.readyState = 1;
     },
@@ -197,11 +221,7 @@
       var t = String(xhr.getResponseHeader('content-type') || 'text/xml').split(';')[0].trim().toLowerCase();
       var xml = t === 'text/xml' || t === 'application/xml' || /\+xml$/.test(t);
       var html = t === 'text/html' && st.responseType === 'document';
-      var url = st.url;
-      try {
-        url = new g.URL(url, g.location.href).href;
-      } catch (e) {}
-      st.doc = xml || html ? g.__frot_make_doc(st.responseText, t, url) : null;
+      st.doc = xml || html ? g.__frot_make_doc(st.responseText, t, st.url) : null;
     }
     return st.doc;
   }

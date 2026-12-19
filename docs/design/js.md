@@ -943,7 +943,10 @@ reads its verdict on a `loadend` listener, so its script never acted.)*
   its response cached for the call's lifetime. Deterministic within the call,
   nothing persists past it.
 - **Same rules as stylesheet subfetches:** resolved against the final page
-  URL, `-H` headers ride only same-origin (scheme+host+port), redirects
+  URL (*`fetch`/XHR/`Request` since `bl-640d`: against the document base URL —
+  the first `<base href>`, else the document URL — as Firefox's API base URL;
+  `net.js` resolves before the syscall, and an unparsable URL is Firefox's
+  `TypeError` from `fetch`/`new Request`, `SyntaxError` from `xhr.open`*), `-H` headers ride only same-origin (scheme+host+port), redirects
   followed, 16 MiB cap, remote→local blocked (`file:` targets from an http(s)
   page are refused). `file://` pages may fetch remote resources, as with CSS.
 - **Bounds — one per resource, none per request count (bl-c7e9; unit corrected

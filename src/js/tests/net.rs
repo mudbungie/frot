@@ -243,6 +243,7 @@ fn xhr_posts_its_body_under_the_content_type_the_script_set() {
     m.assert();
 }
 
+mod base;
 mod formdata;
 mod perfobserver;
 mod xhrdoc;
