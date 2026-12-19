@@ -75,9 +75,7 @@
         if (v === null) el.removeAttribute('crossorigin');
         else el.setAttribute('crossorigin', String(v));
       }),
-    referrerPolicy: attr('referrerpolicy', keyword(['no-referrer', 'no-referrer-when-downgrade',
-      'same-origin', 'origin', 'strict-origin', 'origin-when-cross-origin',
-      'strict-origin-when-cross-origin', 'unsafe-url'], '', '')),
+    referrerPolicy: g.__frot_referrer_policy,
     fetchPriority: attr('fetchpriority', keyword(['high', 'low', 'auto'], 'auto', 'auto')),
     event: attr('event', text),
     htmlFor: attr('for', text),

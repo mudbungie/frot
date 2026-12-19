@@ -109,9 +109,7 @@
         else el.setAttribute('crossorigin', String(v));
       }),
     useMap: reflect('usemap', text),
-    referrerPolicy: reflect('referrerpolicy', keyword(['no-referrer', 'no-referrer-when-downgrade',
-      'same-origin', 'origin', 'strict-origin', 'origin-when-cross-origin',
-      'strict-origin-when-cross-origin', 'unsafe-url'], '', '')),
+    referrerPolicy: g.__frot_referrer_policy,
     isMap: reflect('ismap', function (v) {
       return v !== null;
     }, function (el, v) {

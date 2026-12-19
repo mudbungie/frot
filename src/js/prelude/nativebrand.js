@@ -67,6 +67,9 @@
       'visibilityState activeElement adoptedStyleSheets ' + ON + ' onerror children firstElementChild ' +
       'lastElementChild childElementCount',
     HTMLLinkElement: 'disabled href rel relList type',
+    HTMLAnchorElement: 'download ping rel referrerPolicy relList text coords charset name rev shape href ' +
+      'target hreflang type',
+    HTMLAreaElement: 'alt coords shape download ping rel referrerPolicy relList noHref href target hreflang type',
     // The Web Audio surface (bl-bd3d), in the binary's relative order.
     BaseAudioContext: 'resume createBuffer createBufferSource createAnalyser createGain createBiquadFilter ' +
       'createDynamicsCompressor createOscillator destination sampleRate currentTime state onstatechange',

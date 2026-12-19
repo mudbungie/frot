@@ -218,6 +218,50 @@
   tagdef('Area Base Anchor Link', 'href', reflectUrl('href'));
   tagdef('Image Media Track Script IFrame Embed Frame Input Source', 'src', reflectUrl('src'));
 
+  // The rest of an anchor's and an area's members (bl-3720), as Firefox
+  // 153.0esr has them (identity.md §3.21, measured): string reflections — the
+  // legacy `charset`/`coords`/`name`/`rev`/`shape` among them — area's `noHref`
+  // flag, anchor's `text` (its text content), and `referrerPolicy`, which reads
+  // a known policy lowercased and anything else as ''. That one descriptor is
+  // every element's (`__frot_referrer_policy`: img, script).
+  'download ping coords shape target hreflang'.split(' ').forEach(function (k) {
+    tagdef('Area Anchor', k, reflectString(k));
+  });
+  'charset name rev'.split(' ').forEach(function (k) {
+    tagdef('Anchor', k, reflectString(k));
+  });
+  tagdef('Area', 'alt', reflectString('alt'));
+  tagdef('Area', 'noHref', {
+    get: function () {
+      return this.hasAttribute('nohref');
+    },
+    set: function (v) {
+      if (v) this.setAttribute('nohref', '');
+      else this.removeAttribute('nohref');
+    },
+  });
+  tagdef('Anchor', 'text', {
+    get: function () {
+      return this.textContent;
+    },
+    set: function (v) {
+      this.textContent = String(v);
+    },
+  });
+  var POLICIES = ['no-referrer', 'no-referrer-when-downgrade', 'same-origin', 'origin', 'strict-origin',
+    'origin-when-cross-origin', 'strict-origin-when-cross-origin', 'unsafe-url'];
+  var referrerPolicy = {
+    get: function () {
+      var v = String(this.getAttribute('referrerpolicy')).toLowerCase();
+      return POLICIES.indexOf(v) >= 0 ? v : '';
+    },
+    set: function (v) {
+      this.setAttribute('referrerpolicy', String(v));
+    },
+  };
+  tagdef('Area Anchor', 'referrerPolicy', referrerPolicy);
+  Object.defineProperty(g, '__frot_referrer_policy', { value: referrerPolicy, configurable: true, writable: true });
+
   // --- dataset: data-* reflection ------------------------------------------
   var dataset = {
     configurable: true,
