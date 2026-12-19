@@ -60,7 +60,14 @@ url = "2"
 # the public fetch API stays blocking and no runtime outlives the invocation.
 hyper = { version = "1", features = ["client", "http1", "http2"] }
 hyper-util = { version = "0.1", features = ["client", "client-legacy", "http1", "http2", "tokio"] }
-hyper-rustls = { version = "0.27", default-features = false, features = ["aws-lc-rs", "http1", "http2"] }
+# frot's own HTTPS connector (`src/fetch/transport/connector.rs`, bl-51a6)
+# replaced hyper-rustls and tokio-rustls, which depend on the crate *named*
+# `rustls` and so could not follow frot onto a renamed fork (identity.md §16.4).
+# Being a hyper-util connector means implementing `tower_service::Service<Uri>`,
+# the trait hyper-util's `Client` dials through and does not re-export. Already
+# in the tree under hyper-util, so a direct dependency adds no binary and no new
+# transitive — the standing of `libc` below.
+tower-service = "0.3"
 http-body-util = "0.1"
 bytes = "1"
 tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "net", "io-util", "time"] }
@@ -104,12 +111,12 @@ aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"]
 [dev-dependencies]
 mockito = "1"
 # Local h1/h2 TLS servers for the transport oracle: hyper's auto server behind
-# tokio-rustls with the throwaway CA proves ALPN-selected h2 and h1 fallback
-# complete with certificate verification on.
+# frot's own TLS stream run as the server (stock rustls), with the throwaway CA,
+# proves ALPN-selected h2 and h1 fallback complete with certificate
+# verification on.
 hyper = { version = "1", features = ["server", "http1", "http2"] }
 hyper-util = { version = "0.1", features = ["server", "server-auto", "tokio"] }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "io-util", "time", "sync"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs"] }
 http-body-util = "0.1"
 rustls-pki-types = "1"
 

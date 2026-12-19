@@ -21,7 +21,6 @@ use hyper_util::server::conn::auto;
 use rustls::{RootCertStore, ServerConfig};
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::net::TcpListener;
-use tokio_rustls::TlsAcceptor;
 
 use super::{RawResponse, Transport};
 use crate::fetch::{FetchError, MAX_BODY_BYTES};
@@ -72,14 +71,14 @@ fn spawn_h2_barrier(parties: usize) -> (u16, Arc<AtomicUsize>) {
         rt.block_on(async move {
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
             port_tx.send(listener.local_addr().unwrap().port()).unwrap();
-            let acceptor = TlsAcceptor::from(server_config(vec![b"h2".to_vec()]));
+            let config = server_config(vec![b"h2".to_vec()]);
             let barrier = Arc::new(tokio::sync::Barrier::new(parties));
             loop {
                 let (tcp, _) = listener.accept().await.unwrap();
                 counter.fetch_add(1, Ordering::SeqCst);
-                let (acceptor, barrier) = (acceptor.clone(), barrier.clone());
+                let (config, barrier) = (config.clone(), barrier.clone());
                 tokio::spawn(async move {
-                    let Ok(tls) = acceptor.accept(tcp).await else {
+                    let Ok(tls) = super::accept(tcp, config).await else {
                         return;
                     };
                     let svc = service_fn(move |req: Request<Incoming>| {

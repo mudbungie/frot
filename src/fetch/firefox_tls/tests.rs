@@ -27,9 +27,12 @@ fn cipher_suites_are_the_nine_aead_suites_tls13_first() {
 }
 
 #[test]
-fn client_config_leaves_alpn_to_hyper_rustls() {
-    // hyper-rustls owns the ALPN offer and rejects a pre-defined one, so the
-    // config must ship with none set.
+fn client_config_offers_the_persona_alpn() {
+    // frot's connector sends the config's ALPN offer as is, so the config
+    // carries the persona's, in order.
     let config = firefox_client_config(webpki_roots());
-    assert!(config.alpn_protocols.is_empty());
+    assert_eq!(
+        config.alpn_protocols,
+        [b"h2".to_vec(), b"http/1.1".to_vec()]
+    );
 }

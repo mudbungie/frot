@@ -14,9 +14,9 @@
 //! three key shares — is a **declared residual** in the §12 oracle, never a
 //! silent miss.
 //!
-//! The config is consumed by [`super::transport`], which wraps it in a
-//! hyper-rustls connector so one client speaks both h2 and http/1.1 by ALPN. No
-//! rustls handshake type leaks past that seam.
+//! The config is consumed by [`super::transport`], whose own connector runs the
+//! handshake so one client speaks both h2 and http/1.1 by ALPN. No rustls
+//! handshake type leaks past that seam.
 
 use std::sync::Arc;
 
@@ -76,21 +76,26 @@ fn firefox_cipher_suites() -> Vec<SupportedCipherSuite> {
 
 /// The persona client config over `roots`: a custom aws-lc-rs provider carrying
 /// the persona's cipher and group order, TLS 1.2+1.3, real certificate
-/// verification. ALPN is deliberately left unset here — `super::transport` hands
-/// this config to hyper-rustls, which owns the ALPN offer (`h2, http/1.1`) and
-/// rejects a pre-defined one; the persona's ALPN order (profile `alpn`) is the
-/// same `h2, http/1.1`, and the handshake tests assert it end to end.
+/// verification, and the persona's ALPN offer (profile `alpn`: `h2, http/1.1`).
+/// Until `bl-51a6` hyper-rustls owned the ALPN offer and wrote the same two
+/// protocols itself; frot's own connector sends whatever this config carries.
 pub(crate) fn firefox_client_config(roots: RootCertStore) -> ClientConfig {
     let provider = CryptoProvider {
         cipher_suites: firefox_cipher_suites(),
         kx_groups: firefox_kx_groups(),
         ..aws_lc_rs::default_provider()
     };
-    ClientConfig::builder_with_provider(Arc::new(provider))
+    let mut config = ClientConfig::builder_with_provider(Arc::new(provider))
         .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])
         .expect("aws-lc-rs provider supports TLS 1.2 and 1.3")
         .with_root_certificates(roots)
-        .with_no_client_auth()
+        .with_no_client_auth();
+    config.alpn_protocols = FIREFOX_153_ESR
+        .alpn
+        .iter()
+        .map(|p| p.as_bytes().to_vec())
+        .collect();
+    config
 }
 
 #[cfg(test)]

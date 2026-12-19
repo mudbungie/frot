@@ -25,7 +25,6 @@ use hyper_util::server::conn::auto;
 use rustls::ServerConfig;
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::net::TcpListener as TokioListener;
-use tokio_rustls::TlsAcceptor;
 
 use super::{derive_headers, Lineage};
 use crate::fetch::firefox_tls::webpki_roots;
@@ -185,9 +184,9 @@ fn h2_origin() -> (u16, Receiver<H2Capture>) {
         rt.block_on(async move {
             let listener = TokioListener::bind("127.0.0.1:0").await.unwrap();
             port_tx.send(listener.local_addr().unwrap().port()).unwrap();
-            let acceptor = TlsAcceptor::from(server_config());
+            let config = server_config();
             let (tcp, _) = listener.accept().await.unwrap();
-            let tls = acceptor.accept(tcp).await.unwrap();
+            let tls = crate::fetch::transport::accept(tcp, config).await.unwrap();
             let svc = service_fn(move |req: Request<Incoming>| {
                 let tx = tx.clone();
                 async move {

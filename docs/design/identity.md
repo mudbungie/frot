@@ -3718,15 +3718,65 @@ depend on the crate *named* `rustls`. So:
 2. **frot stops using `hyper-rustls` and `tokio-rustls`** and connects
    hyper to rustls itself (`bl-51a6`). That is the connector (dial, TLS,
    report ALPN to hyper) and the byte stream between an async socket and
-   rustls's synchronous `ClientConnection`. Sketch, to be confirmed by the
-   ball: one task per connection that moves bytes between the socket and
-   one end of `tokio::io::duplex`, hyper holding the other end —
-   straight-line code, which matters under the 100% region gate, and it dies
-   with the per-invocation runtime. This ball lands first, on stock rustls,
-   with no change on the wire.
+   rustls's synchronous `ClientConnection`. Landed on stock rustls, with no
+   change on the wire (below).
 3. Stock rustls stays as a **dev-dependency** for the loopback test servers,
    so every transport test is also the fork's client against upstream's
    server.
+
+**As built (`bl-51a6`, 2026-12-01).** `src/fetch/transport/connector.rs`
+and `connector/stream.rs`. The connector dials with hyper-util's
+`HttpConnector`, as `hyper-rustls` did, and keeps its rules: `http://` is a
+plain socket, `https://` gets TLS with the SNI taken from the URI host (an
+IPv6 literal unbracketed), any other scheme is refused before the dial, and
+`h2` from ALPN is reported through hyper-util's `Connected`. The ALPN offer
+now lives on the persona `ClientConfig` (`firefox_tls.rs`, from the
+profile), where `hyper-rustls` used to write the same `h2, http/1.1`
+itself.
+
+The sketch above — a pump task per connection over `tokio::io::duplex` —
+was not built. A duplex carries bytes but not errors: a reset socket or a
+rejected record mid-response would have reached hyper as a plain EOF, which
+moves it from `fetch.connect` to `fetch.body` in the error taxonomy. What
+was built is a poll-based stream, about 160 lines of code: the socket is driven
+through tokio's readiness calls (`poll_*_ready` + `try_*`), so rustls's
+`read_tls`/`write_tls` run against it directly. A write first sends
+whatever an earlier write queued, then hands its bytes to rustls. A
+`flush` sends them. The stream is generic over rustls's client and server
+connections, so the loopback test servers run it as the server, which is
+how `tokio-rustls` also left the dev-dependencies. Nothing is spawned: the
+stream lives inside hyper's connection task, which dies with the
+per-invocation runtime as before.
+
+Being a hyper-util connector means implementing
+`tower_service::Service<Uri>`, which hyper-util does not re-export, so
+`tower-service` became a direct dependency. It was already in the tree under
+hyper-util, so the lockfile gains nothing; it loses `hyper-rustls` and
+`tokio-rustls`. Mark accepted the direct dependency on 2026-12-18
+(`bl-e0b2`: *"yes"*), which is when this landed.
+
+*No wire change, measured.* Before and after, over loopback, twenty
+captures each: the ClientHello record (1478 bytes), and the decrypted HTTP/2 client
+stream up to the first HEADERS frame, read by a throwaway-CA origin through a
+recording proxy that also kept the ciphertext record framing. After masking
+what changes on every connection anyway — the client random, the legacy
+session id, the key-share bytes, rustls's per-connection shuffle of the
+extension order, the origin's port inside `:authority`, and where the
+SETTINGS ACK falls — every capture was identical: the same ClientHello
+fields and extensions, the same preface, SETTINGS, WINDOW_UPDATE and
+HEADERS, and the same first client records (ClientHello 1473, CCS 1,
+Finished 53, preface 41). The stream accepts vectored writes as
+`tokio-rustls` did, so h2's frame batches still go out as one record.
+Past those four records, how SETTINGS, WINDOW_UPDATE, HEADERS and the
+SETTINGS ACK group into records depends on task scheduling in both builds:
+the same groupings occur before and after, in different proportions (the
+ACK rode with the first frames in 10 of 20 captures before, 0 of 20 after —
+`tokio-rustls` kept reading after its handshake finished, so it more often
+had the origin's SETTINGS in hand before hyper's first flush).
+
+Release binary (static musl, stripped): 9,266,584 bytes before,
+9,250,200 after (−16,384 bytes, 0.18%). Re-measured at delivery, 2026-12-18,
+on `main` and on this tree with `main` merged in: the same two numbers.
 
 Release dependency count: minus `hyper-rustls`, `tokio-rustls` and stock
 `rustls`, plus the fork and a zstd decoder.
@@ -3930,4 +3980,5 @@ bl-97c8 decide ──┬─► bl-4784 publish fork ───┼─► bl-b225 s
   re-checked here, the rest was not.
 - Whether a 153.x dot release has moved any of this is unknown (§2); the
   capture is 153.0.
-- The byte stream sketch in §16.4 is unbuilt.
+- ~~The byte stream sketch in §16.4 is unbuilt.~~ Built as a poll-based
+  stream instead (`bl-51a6`, 2026-12-01; §16.4 "As built").

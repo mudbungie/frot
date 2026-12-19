@@ -21,12 +21,11 @@ use hyper_util::server::conn::auto;
 use rustls::{RootCertStore, ServerConfig};
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::net::TcpListener;
-use tokio_rustls::TlsAcceptor;
 
 use super::*;
 use crate::fetch::MAX_BODY_BYTES;
 
-fn test_roots() -> RootCertStore {
+pub(super) fn test_roots() -> RootCertStore {
     let mut roots = RootCertStore::empty();
     roots
         .add(CertificateDer::from(
@@ -36,7 +35,7 @@ fn test_roots() -> RootCertStore {
     roots
 }
 
-fn server_config(alpn: Vec<Vec<u8>>) -> Arc<ServerConfig> {
+pub(super) fn server_config(alpn: Vec<Vec<u8>>) -> Arc<ServerConfig> {
     let leaf = CertificateDer::from(include_bytes!("../firefox_tls/testdata/leaf.der").to_vec());
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
         include_bytes!("../firefox_tls/testdata/leaf.key.der").to_vec(),
@@ -67,16 +66,14 @@ fn spawn_https(alpn: Vec<Vec<u8>>) -> (u16, Receiver<Option<Vec<u8>>>) {
         rt.block_on(async move {
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
             port_tx.send(listener.local_addr().unwrap().port()).unwrap();
-            let acceptor = TlsAcceptor::from(server_config(alpn));
+            let config = server_config(alpn);
             let (tcp, _) = listener.accept().await.unwrap();
             // A client that rejects our (untrusted) cert aborts the handshake;
             // that is a valid case, not a server panic.
-            let Ok(tls) = acceptor.accept(tcp).await else {
+            let Ok(tls) = accept(tcp, config).await else {
                 return;
             };
-            alpn_tx
-                .send(tls.get_ref().1.alpn_protocol().map(<[u8]>::to_vec))
-                .unwrap();
+            alpn_tx.send(tls.alpn()).unwrap();
             let svc = service_fn(|_: Request<Incoming>| async {
                 Ok::<_, std::convert::Infallible>(Response::new(Full::new(Bytes::from_static(
                     b"hi",
@@ -188,7 +185,7 @@ fn a_refused_connection_is_a_connect_error() {
 fn an_untrusted_certificate_is_a_tls_error() {
     // The client trusts only the real webpki roots; the local server presents a
     // throwaway-CA leaf, so certificate verification fails — a TLS error, with
-    // the rustls cause nested inside tokio-rustls's io error.
+    // the rustls cause nested inside the connector's io error.
     let (port, _alpn) = spawn_https(vec![b"h2".to_vec(), b"http/1.1".to_vec()]);
     let e = get(
         &Transport::new(crate::fetch::firefox_tls::webpki_roots()),

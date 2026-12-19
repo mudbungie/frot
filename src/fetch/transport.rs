@@ -24,12 +24,12 @@ use bytes::Bytes;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
 use hyper::Request;
-use hyper_rustls::HttpsConnector;
-use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::client::legacy::{Client, Error as LegacyError};
 use hyper_util::rt::TokioExecutor;
 use rustls::RootCertStore;
 use tokio::runtime::Runtime;
+
+use connector::Connector;
 
 use super::firefox_tls::firefox_client_config;
 use super::profile::FIREFOX_153_ESR;
@@ -37,7 +37,11 @@ use super::{FetchError, POOL_PER_HOST};
 use crate::envelope::kinds;
 use crate::js::ScriptBody;
 
-type HttpsClient = Client<HttpsConnector<HttpConnector>, Full<Bytes>>;
+mod connector;
+#[cfg(test)]
+pub(crate) use connector::accept;
+
+type HttpsClient = Client<Connector, Full<Bytes>>;
 
 /// One raw HTTP response: status, headers (hyper's `HeaderMap` order — wire
 /// order within a repeated name, arbitrary across names), and the body
@@ -90,7 +94,7 @@ impl Transport {
     /// HEADERS PRIORITY, and `m,s,a,p` — so the fingerprint hash differs either
     /// way, and the pool's correctness surface is not bought with that.
     pub(crate) fn new(roots: RootCertStore) -> Self {
-        let https = HttpsConnectorBuilder(roots).build();
+        let https = Connector::new(firefox_client_config(roots));
         let client = Client::builder(TokioExecutor::new())
             .pool_max_idle_per_host(POOL_PER_HOST)
             .http2_initial_stream_window_size(FIREFOX_153_ESR.h2.initial_window_size)
@@ -220,23 +224,8 @@ async fn read_body(body: Incoming, max_body: u64) -> Result<Vec<u8>, FetchError>
     Ok(collected.to_bytes().to_vec())
 }
 
-/// Build the hyper-rustls connector over the persona TLS config. HTTP is allowed
-/// (mock/plain-HTTP tests, `http://` inputs); both TLS versions are enabled so
-/// ALPN can select h2 or http/1.1.
-struct HttpsConnectorBuilder(RootCertStore);
-
-impl HttpsConnectorBuilder {
-    fn build(self) -> HttpsConnector<HttpConnector> {
-        hyper_rustls::HttpsConnectorBuilder::new()
-            .with_tls_config(firefox_client_config(self.0))
-            .https_or_http()
-            .enable_all_versions()
-            .build()
-    }
-}
-
 /// Classify a hyper client error into the fetch taxonomy, message preserved.
-/// hyper and tokio-rustls flatten transport failures into io errors (the rustls
+/// hyper and the connector flatten transport failures into io errors (the rustls
 /// cause is not preserved as a source), so classification reads the *deepest* io
 /// error kind plus whether the failure happened at connect time.
 fn map_legacy_error(e: LegacyError) -> FetchError {
