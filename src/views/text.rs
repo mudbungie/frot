@@ -21,7 +21,8 @@
 //!   dropped — which is how the author-overridable `[hidden]` rule reaches this
 //!   view, and why *that* one does need the recipe — an element's own text is
 //!   suppressed when its computed `visibility` is hidden (a
-//!   `visibility:visible` descendant reappears), and `::before`/`::after`
+//!   `visibility:visible` descendant reappears, on the hidden box's line —
+//!   the hidden box breaks none), and `::before`/`::after`
 //!   generated content is emitted as inline text, and text is in the case
 //!   `text-transform` paints it (`bl-e48d`). None of it reaches below a
 //!   `<select>`, whose options are listed whatever their own style says.
@@ -107,7 +108,12 @@ fn emit(
                 return;
             }
             let vis = visible(styles, id);
-            let block = breaks_line(styles, id, &el.name);
+            // A box whose `visibility` hides it breaks no line, `<p>` or not:
+            // `innerText` returns its children's items before it adds its own
+            // required line breaks. Measured in Firefox 153.0esr (`bl-4a10`):
+            // `A<div style="visibility:hidden">B<span
+            // style="visibility:visible">C</span></div>E` is `ACE`.
+            let block = vis && breaks_line(styles, id, &el.name);
             let display = Display::of(styles, id, &el.name);
             // A `<select>` lists every option, whatever the cascade says of
             // the options themselves; only hiding the select hides them.

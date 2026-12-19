@@ -185,6 +185,10 @@ fn css_visibility_hidden_drops_own_text_but_visible_child_returns() {
     );
     assert!(!got.contains("hide"), "got {got:?}");
     assert!(got.contains("show"), "got {got:?}");
+    // …on the hidden block's line: it breaks none (Firefox 153.0esr, bl-4a10).
+    let got = t_css("A<div style='visibility:hidden'>B<i style='visibility:visible'>C</i></div>E");
+    assert_eq!(got, "ACE");
+    assert_eq!(t_css("X<p style='visibility:hidden'>Y</p>Z"), "XZ");
 }
 
 #[test]
