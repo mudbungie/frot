@@ -465,8 +465,9 @@ during parse. So:
    crate's `loader` feature — the sole reason the `relative-path` dep rides in,
    approved 2026-07-10; §1 decision log) resolves specifiers and loads source
    through the *same* §6 subfetch cache. A `type="module"` script — inline (its
-   body is the module source, imports resolving against the page URL) or external
-   (imports resolving against its own fetched URL) — is evaluated as a module:
+   body is the module source, imports resolving against the document base URL,
+   `bl-409e`) or external (imports resolving against its own fetched URL) — is
+   evaluated as a module, its `import.meta.url` that same URL (`bl-0eaf`):
    relative/absolute-URL specifiers resolve and load through subfetch; a **bare**
    specifier has no import map, so it is unresolvable exactly as in a browser
    without one and fails as a counted §10 error, sibling scripts continuing. A

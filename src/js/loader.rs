@@ -18,7 +18,7 @@ use rquickjs::module::Declared;
 use rquickjs::{Ctx, Error, Module, Result};
 use url::Url;
 
-use super::engine::Engine;
+use super::engine::{declare, Engine};
 use super::subfetch::{Outcome, SharedSubfetch};
 
 /// Wire the module loader onto `engine`, resolving and loading through the shared
@@ -81,11 +81,11 @@ impl Loader for SubfetchLoader {
         name: &str,
         _attributes: Option<ImportAttributes<'js>>,
     ) -> Result<Module<'js, Declared>> {
-        // Bind the outcome so the cache borrow is released before `Module::declare`
+        // Bind the outcome so the cache borrow is released before `declare`
         // recurses into this loader for the module's own imports (nested graphs).
         let outcome = self.0.borrow_mut().get(name, crate::fetch::Intent::Module);
         match outcome {
-            Outcome::Got(f) if f.ok => Module::declare(ctx.clone(), name, f.body),
+            Outcome::Got(f) if f.ok => declare(ctx, name, &f.body),
             Outcome::Got(_) => Err(Error::new_loading_message(name, "module fetch was not ok")),
             Outcome::Failed(reason) => Err(Error::new_loading_message(name, reason)),
         }

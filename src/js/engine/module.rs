@@ -9,10 +9,27 @@
 use std::sync::atomic::Ordering;
 
 use rquickjs::function::This;
+use rquickjs::module::Declared;
 use rquickjs::promise::{Promise, PromiseState};
 use rquickjs::{CatchResultExt, Ctx, Function, Module, Value};
 
 use super::{Engine, EvalError};
+
+/// Compile `src` as the module named `name` (its URL) with `import.meta.url`
+/// set to that URL, as a browser's module script has it — an external
+/// module's own URL, an inline one's document base URL (HTML's "create a
+/// JavaScript module script"). The top-level module and every module the
+/// loader fetches come through here.
+pub(crate) fn declare<'js>(
+    ctx: &Ctx<'js>,
+    name: &str,
+    src: &str,
+) -> rquickjs::Result<Module<'js, Declared>> {
+    Module::declare(ctx.clone(), name, src).and_then(|module| {
+        let meta = module.meta().and_then(|m| m.set("url", name));
+        meta.map(|()| module)
+    })
+}
 
 impl Engine {
     /// Evaluate `src` as an ES module named `name` (its URL, the base every
@@ -34,7 +51,8 @@ impl Engine {
     ) -> Result<String, EvalError> {
         let before = self.rejections.get();
         let res = self.realm(realm).with(|ctx| -> Result<(), String> {
-            let promise = Module::evaluate(ctx.clone(), name.to_string(), src.to_string())
+            let (_, promise) = declare(&ctx, name, src)
+                .and_then(Module::eval)
                 // A synchronous hard failure — syntax error, an unresolvable
                 // specifier, or a failed module fetch (the loader threw) — reaches
                 // here before a promise exists; counted once (js.md §4.1/§10).
