@@ -89,9 +89,9 @@ fn same_parent_dom_moves_survive_the_process_boundary() {
     assert_eq!(v["status"], "ok");
     assert_eq!(v["js"]["errors"], 0);
     // Child order after each move, and the mutation records the same seam
-    // delivered — both verbatim from Chrome on this fixture, except the final
-    // `stale-ref` step (Chrome throws NotFoundError there; the fixture's comment
-    // records why frot appends) and the two records that step then adds.
+    // delivered — both verbatim from Chrome on this fixture; the final
+    // `stale-ref` step throws NotFoundError and moves nothing, as Chrome's does
+    // (frot appended there until `bl-140d`).
     //
     // The fixture's `<head><title>DOM move</title>` used to open this string.
     // It never belonged: Chrome gives a `<title>` zero client rects and keeps it
@@ -101,8 +101,8 @@ fn same_parent_dom_moves_survive_the_process_boundary() {
     assert_eq!(
         v["out"],
         "append-last=abc/d move-back=bca/d move-fwd=abc/d self-mid=abc/d \
-         self-last=abc/d cross=ac/db stale-ref=ca/d\n\
-         p-c p+c p-a p+a p-a p+a p-b p+b p-c p+c p-b q+b q-b p-a p+a"
+         self-last=abc/d cross=ac/db stale-ref=ac/d!NotFoundError\n\
+         p-c p+c p-a p+a p-a p+a p-b p+b p-c p+c p-b q+b q-b"
     );
 }
 

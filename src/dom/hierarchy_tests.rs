@@ -2,6 +2,17 @@
 //! and the insertions next to it that are allowed.
 
 use super::super::{Document, NodeId, NodeKind};
+use super::Refusal;
+
+/// A `HierarchyRequestError` with Firefox's words.
+fn no(why: &str) -> Result<(), Refusal> {
+    Err(("HierarchyRequestError", why.into()))
+}
+
+/// [`no`], as `refusal` answers it.
+fn refused(why: &str) -> Option<Refusal> {
+    no(why).err()
+}
 
 /// `<!DOCTYPE html><html>…`: the doctype, the root element, the body.
 fn page() -> (Document, NodeId, NodeId, NodeId) {
@@ -27,7 +38,7 @@ fn only_a_document_or_an_element_takes_children() {
     ] {
         assert_eq!(
             doc.insert_child(parent, el, None),
-            Err(format!("Cannot add children to a {name}"))
+            no(&format!("Cannot add children to a {name}"))
         );
     }
     assert_eq!(doc.insert_child(body, el, None), Ok(()));
@@ -38,7 +49,7 @@ fn only_a_document_or_an_element_takes_children() {
 #[test]
 fn a_node_never_goes_under_itself_or_its_descendant() {
     let (mut doc, _, html, body) = page();
-    let ancestor = Err("The new child is an ancestor of the parent".to_string());
+    let ancestor = no("The new child is an ancestor of the parent");
     assert_eq!(doc.insert_child(body, body, None), ancestor);
     assert_eq!(doc.insert_child(body, html, None), ancestor);
     // The document is every connected node's ancestor, so that is the reason
@@ -48,7 +59,7 @@ fn a_node_never_goes_under_itself_or_its_descendant() {
     let loose = doc.create_element(crate::dom::Ns::Html, None, "div");
     assert_eq!(
         doc.insert_child(loose, DOC, None),
-        Err("May not add a Document as a child".into())
+        no("May not add a Document as a child")
     );
     // Refused before anything moved: the tree is as it was.
     assert_eq!(doc.node(html).parent, Some(DOC));
@@ -61,12 +72,12 @@ fn a_doctype_and_text_have_their_places() {
     let (mut doc, doctype, _, body) = page();
     assert_eq!(
         doc.insert_child(body, doctype, None),
-        Err("Cannot insert a DocumentType as a child of an Element".into())
+        no("Cannot insert a DocumentType as a child of an Element")
     );
     let text = doc.create_text("t");
     assert_eq!(
         doc.insert_child(DOC, text, None),
-        Err("Cannot insert a Text as a child of a Document".into())
+        no("Cannot insert a Text as a child of a Document")
     );
     // A comment may sit anywhere among a document's children.
     let comment = doc.create_comment("c");
@@ -77,8 +88,8 @@ fn a_doctype_and_text_have_their_places() {
 #[test]
 fn a_document_holds_one_element_and_one_doctype_doctype_first() {
     let (mut doc, doctype, html, _) = page();
-    let one_el = Err("Cannot have more than one Element child of a Document".to_string());
-    let one_dt = Err("Cannot have more than one DocumentType child of a Document".to_string());
+    let one_el = no("Cannot have more than one Element child of a Document");
+    let one_dt = no("Cannot have more than one DocumentType child of a Document");
     let div = doc.create_element(crate::dom::Ns::Html, None, "div");
     assert_eq!(doc.insert_child(DOC, div, None), one_el);
     // A node already there counts against itself, as in the binary.
@@ -89,13 +100,13 @@ fn a_document_holds_one_element_and_one_doctype_doctype_first() {
     doc.detach(html);
     assert_eq!(
         doc.insert_child(DOC, html, Some(doctype)),
-        Err("Cannot insert a root element before the doctype".into())
+        no("Cannot insert a root element before the doctype")
     );
     assert_eq!(doc.insert_child(DOC, html, None), Ok(()));
     doc.detach(doctype);
     assert_eq!(
         doc.insert_child(DOC, doctype, None),
-        Err("Cannot have a DocumentType node after the root element".into())
+        no("Cannot have a DocumentType node after the root element")
     );
     // A comment between them is neither.
     let comment = doc.create_comment("c");
@@ -112,18 +123,17 @@ fn a_replacement_is_judged_without_the_node_it_replaces() {
     let other = doc.create_element(crate::dom::Ns::Html, None, "html");
     assert_eq!(doc.refusal(DOC, other, None, Some(html)), None);
     assert_eq!(
-        doc.refusal(DOC, other, None, Some(doctype)).as_deref(),
-        Some("Cannot have more than one Element child of a Document")
+        doc.refusal(DOC, other, None, Some(doctype)),
+        refused("Cannot have more than one Element child of a Document")
     );
     let text = doc.create_text("t");
     assert_eq!(
-        doc.refusal(DOC, text, None, Some(html)).as_deref(),
-        Some("Cannot insert a Text as a child of a Document")
+        doc.refusal(DOC, text, None, Some(html)),
+        refused("Cannot insert a Text as a child of a Document")
     );
     assert_eq!(
-        doc.refusal(body, html, None, Some(doc.node(body).children[0]))
-            .as_deref(),
-        Some("The new child is an ancestor of the parent")
+        doc.refusal(body, html, None, Some(doc.node(body).children[0])),
+        refused("The new child is an ancestor of the parent")
     );
     // An element replacing the root's only content: nothing to count.
     assert_eq!(
@@ -146,23 +156,23 @@ fn a_fragment_is_judged_by_its_children() {
     assert_eq!(doc.insert_child(frag, a, None), Ok(()));
     assert_eq!(
         doc.insert_child(frag, doctype, None),
-        Err("Cannot insert a DocumentType as a child of a DocumentFragment".into())
+        no("Cannot insert a DocumentType as a child of a DocumentFragment")
     );
     assert_eq!(
         doc.insert_child(frag, DOC, None),
-        Err("May not add a Document as a child".into())
+        no("May not add a Document as a child")
     );
-    let ancestor = Err("The new child is an ancestor of the parent".to_string());
+    let ancestor = no("The new child is an ancestor of the parent");
     assert_eq!(doc.insert_child(frag, frag, None), ancestor);
     assert_eq!(doc.insert_child(a, frag, None), ancestor);
     // Into a document: one element at most, counted with what is there.
-    let one_el = Err("Cannot have more than one Element child of a Document".to_string());
+    let one_el = no("Cannot have more than one Element child of a Document");
     assert_eq!(doc.insert_child(DOC, frag, None), one_el);
     assert_eq!(doc.refusal(DOC, frag, None, Some(html)), None);
     doc.detach(html);
     assert_eq!(
         doc.insert_child(DOC, frag, Some(doctype)),
-        Err("Cannot insert a root element before the doctype".into())
+        no("Cannot insert a root element before the doctype")
     );
     doc.insert_child(frag, b, None).unwrap();
     assert_eq!(doc.insert_child(DOC, frag, None), one_el);
@@ -171,7 +181,7 @@ fn a_fragment_is_judged_by_its_children() {
     doc.insert_child(frag, text, None).unwrap();
     assert_eq!(
         doc.insert_child(DOC, frag, None),
-        Err("Cannot insert a Text as a child of a Document".into())
+        no("Cannot insert a Text as a child of a Document")
     );
     // Under an element a fragment of anything goes, and so does an empty one
     // or one of comments under the document.
@@ -181,4 +191,43 @@ fn a_fragment_is_judged_by_its_children() {
     assert_eq!(doc.insert_child(DOC, frag, None), Ok(()));
     assert_eq!(doc.insert_child(DOC, frag, None), Ok(()));
     assert_eq!(doc.roots(), [doctype, comment]);
+}
+
+/// The node a mutation names in the parent — the sibling to insert before,
+/// the child to replace — is a child of it (`bl-140d`): asked after the first
+/// two rules and before the rest, as Firefox 153.0esr asks it.
+#[test]
+fn the_reference_is_a_child_of_the_parent() {
+    let (mut doc, _, html, body) = page();
+    let p = doc.node(body).children[0];
+    let el = doc.create_element(crate::dom::Ns::Html, None, "b");
+    let text = doc.create_text("t");
+    let not_found = |what: &str| {
+        (
+            "NotFoundError",
+            format!("{what} is not a child of this node"),
+        )
+    };
+    let before = Err(not_found("Child to insert before"));
+    assert_eq!(doc.insert_child(html, el, Some(p)), before);
+    assert_eq!(doc.insert_child(DOC, text, Some(p)), before);
+    assert_eq!(
+        doc.refusal(html, el, None, Some(p)),
+        Some(not_found("Child to be replaced"))
+    );
+    assert_eq!(
+        doc.insert_child(text, el, Some(p)),
+        no("Cannot add children to a Text")
+    );
+    assert_eq!(
+        doc.insert_child(p, body, Some(html)),
+        no("The new child is an ancestor of the parent")
+    );
+    assert_eq!(doc.not_child(body, p, "The node"), None);
+    assert_eq!(
+        doc.not_child(html, p, "The node"),
+        Some(not_found("The node"))
+    );
+    assert_eq!(doc.node(p).parent, Some(body));
+    assert_eq!(doc.node(el).parent, None);
 }

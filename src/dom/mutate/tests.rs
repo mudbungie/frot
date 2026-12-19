@@ -164,22 +164,25 @@ fn insert_child_moves_within_one_parent_by_reference_sibling() {
     assert_eq!(doc.node(p).children, vec![a, b, c]);
 }
 
-/// A reference that is not a child of `parent` appends rather than throwing the
-/// browser's `NotFoundError` — including when it is `child` itself, whose
-/// next-sibling rule has nothing to read. See `insert_child`'s doc comment.
+/// A reference that is not a child of `parent` is refused and moves nothing
+/// (`bl-140d`; it appended until then) — including `child` itself once it is
+/// no longer a child, whose next-sibling rule has nothing to read.
 #[test]
-fn insert_child_appends_when_the_reference_is_not_a_child() {
+fn insert_child_refuses_a_reference_that_is_not_a_child() {
     let mut doc = Document::default();
     let p = doc.create_element(crate::dom::Ns::Html, None, "div");
     let a = doc.create_element(crate::dom::Ns::Html, None, "i");
     let b = doc.create_element(crate::dom::Ns::Html, None, "i");
     let stale = doc.create_element(crate::dom::Ns::Html, None, "i");
     doc.insert_child(p, a, None).unwrap();
-    doc.insert_child(p, b, Some(stale)).unwrap(); // a stranger's node: append
-    assert_eq!(doc.node(p).children, vec![a, b]);
+    let not_found = Err((
+        "NotFoundError",
+        "Child to insert before is not a child of this node".to_string(),
+    ));
+    assert_eq!(doc.insert_child(p, b, Some(stale)), not_found);
     doc.detach(a);
-    doc.insert_child(p, a, Some(a)).unwrap(); // itself, but no longer a child: append
-    assert_eq!(doc.node(p).children, vec![b, a]);
+    assert_eq!(doc.insert_child(p, a, Some(a)), not_found);
+    assert!(doc.node(p).children.is_empty());
 }
 
 #[test]

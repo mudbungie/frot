@@ -1911,9 +1911,10 @@ arena (`Document::ROOT`, `NodeKind::Document`).
 
   A comment may sit anywhere among the document's children. The rule in the
   second row is also what keeps the arena a tree: before it, `el.appendChild(
-  anAncestor)` built a cycle and the next walk did not end. Still a mercy, not
-  the binary's `NotFoundError`: a reference sibling that is not a child of the
-  parent appends (`src/dom/mutate.rs`).
+  anAncestor)` built a cycle and the next walk did not end. A reference
+  sibling that is not a child of the parent appended (a deliberate mercy)
+  until `bl-140d`; it is now the binary's `NotFoundError` (js.md §23.1 step
+  5).
 - **Also read, and now true of frot:** `el.outerHTML = …` on an element in no
   tree is a no-op, and on the document's child throws
   `NoModificationAllowedError: Modifications are not allowed for this document`;

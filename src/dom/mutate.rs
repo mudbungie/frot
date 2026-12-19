@@ -112,22 +112,20 @@ impl Document {
     /// off the end of it for `appendChild` of a node already last (bl-ae88).
     /// Naming the sibling instead makes that whole class arithmetic-free.
     ///
-    /// Two degenerate references stay browser-shaped by falling out of the same
-    /// rule: `before == child` resolves to `child`'s next sibling (the spec's
-    /// own step), so self-insertion is a no-op; a `before` that is not a child
-    /// of `parent` appends, which is the one deliberate mercy — a browser throws
-    /// `NotFoundError`, but a misplaced node still yields an impression where a
-    /// thrown exception kills the script that was building one.
+    /// `before == child` resolves to `child`'s next sibling (the spec's own
+    /// step), so self-insertion is a no-op.
     ///
-    /// An insertion the tree cannot hold is refused before anything moves, and
-    /// the reason returned ([`Document::refusal`]): that is what keeps the
-    /// arena a tree and the document's children a document's.
+    /// An insertion the tree cannot hold — `before` not a child of `parent`
+    /// among them (`NotFoundError`, as in Firefox; it appended until
+    /// `bl-140d`) — is refused before anything moves, and the reason returned
+    /// ([`Document::refusal`]): that is what keeps the arena a tree and the
+    /// document's children a document's.
     pub fn insert_child(
         &mut self,
         parent: NodeId,
         child: NodeId,
         before: Option<NodeId>,
-    ) -> Result<(), String> {
+    ) -> Result<(), super::hierarchy::Refusal> {
         if let Some(why) = self.refusal(parent, child, before, None) {
             return Err(why);
         }

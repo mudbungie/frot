@@ -136,18 +136,21 @@ fn mutations_build_relink_and_detach_nodes() {
         "0,0,"
     );
     assert_eq!(s.eval("__frot_text(d)").unwrap(), "ab");
-    // A refused insertion answers its reason and moves nothing; so does the
-    // question `replaceChild` asks first.
+    // A refused insertion answers its reason, [name, message], and moves
+    // nothing; so do the questions `replaceChild` and `removeChild` ask first.
     assert_eq!(
         s.eval(
             "[String(__frot_insert_child(d, body, null)),__frot_insert_child(t, d, null),\
                 String(__frot_parent(body)===__frot_parent(d)),\
                 __frot_replace_refusal(__frot_document, t, __frot_parent(body)),\
-                String(__frot_replace_refusal(body, t, d))].join('|')"
+                String(__frot_replace_refusal(body, t, d)),\
+                __frot_removal_refusal(d, body), String(__frot_removal_refusal(body, d))].join('|')"
         )
         .unwrap(),
-        "The new child is an ancestor of the parent|Cannot add children to a Text|false|\
-         Cannot insert a Text as a child of a Document|undefined"
+        "HierarchyRequestError,The new child is an ancestor of the parent|\
+         HierarchyRequestError,Cannot add children to a Text|false|\
+         HierarchyRequestError,Cannot insert a Text as a child of a Document|undefined|\
+         NotFoundError,The node to be removed is not a child of this node|undefined"
     );
     // Mutations are visible on the one shared document.
     assert_eq!(s.document().find_by_tag("span").len(), 2);

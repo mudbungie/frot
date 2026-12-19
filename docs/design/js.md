@@ -3422,6 +3422,20 @@ it opens one.
    `Error: Document.querySelector: '::' is not a valid selector`), and the
    engine's own `atob` error, an address before, now reads `Error: The string
    to be decoded is not correctly encoded\n    at atob (native)…`.
+5. **A tree mutation the arena refuses** answers `[name, message]`
+   (`dom/hierarchy.rs`, `Refusal`), and `node.js`'s one `refuse` throws
+   `__frot_domerror(name, 'Node.<method>: ' + message)`. Two names: the
+   `HierarchyRequestError`s of "ensure pre-insertion validity", and the
+   `NotFoundError` of its one precondition on the node a mutation names in
+   the parent — `insertBefore`'s reference, `replaceChild`'s old child,
+   `removeChild`'s argument must be the parent's child (`Document::not_child`,
+   `bl-140d`). Firefox asks it after the parent's kind and the cycle rule and
+   before the document rules (measured, keys `notChild*`), so `refusal` asks
+   it there; `removeChild` asks it alone (`__frot_removal_refusal`), a
+   question like `replaceChild`'s, so the removal itself still goes through
+   `__frot_detach`, the seam MutationObserver watches. Until then
+   `removeChild` of a non-child detached it from its real parent and a stale
+   `insertBefore` reference appended.
 
 ### 23.2 What this does not solve (declared residuals)
 
@@ -3433,9 +3447,7 @@ it opens one.
 - **`NS_ERROR_UNEXPECTED`** (`ce.js`, `cereact.js`) is a Gecko XPCOM
   `Exception` in Firefox, not a DOMException; here it is a DOMException of
   that name, code 0.
-- **Found while measuring, filed:** `removeChild` of a non-child does not
-  throw and takes the node from its real parent (`bl-140d`, key `notChild`);
-  the engine's `atob` carries the engine's message (`bl-0f94`); an unclosed
+- **Found while measuring, filed:** the engine's `atob` carries the engine's message (`bl-0f94`); an unclosed
   `[` or string in a selector is refused where Firefox recovers (`bl-7f00`,
   keys `qsaEl`, `qsEl`); `getElementById`/`getElementsByClassName` go
   through selector syntax (`bl-6daa`); any other thrown object still reports

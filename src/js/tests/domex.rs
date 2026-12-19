@@ -14,7 +14,7 @@ const PROBE: &str = include_str!("domex/probe.js");
 const CAPTURE: &str = include_str!("domex/firefox153.json");
 
 /// Keys frot answers differently, declared residuals, with what frot answers.
-const DECLARED: [(&str, &str); 5] = [
+const DECLARED: [(&str, &str); 4] = [
     // The engine's DOMException: none of Gecko's extras (`result`,
     // `filename`, `lineNumber`, `columnNumber`, `data`, `stack`), and
     // `constructor` before the constants.
@@ -27,8 +27,6 @@ const DECLARED: [(&str, &str); 5] = [
          VALIDATION_ERR,TYPE_MISMATCH_ERR,SECURITY_ERR,NETWORK_ERR,ABORT_ERR,URL_MISMATCH_ERR,\
          QUOTA_EXCEEDED_ERR,TIMEOUT_ERR,INVALID_NODE_TYPE_ERR,DATA_CLONE_ERR",
     ),
-    // removeChild of a non-child takes it from its own parent (bl-140d).
-    ("notChild", "undef"),
     // The engine's atob, with the engine's message (bl-0f94).
     (
         "atob",

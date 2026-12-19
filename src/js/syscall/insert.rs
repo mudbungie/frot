@@ -12,6 +12,7 @@
 //! parsed script, an inserted one and one a frame inserts obey the same gate.
 
 use rquickjs::context::EvalOptions;
+use rquickjs::convert::List;
 use rquickjs::function::Opt;
 use rquickjs::{CatchResultExt, Ctx, Function, Object, Value};
 
@@ -19,8 +20,11 @@ use super::{push_message, Host};
 use crate::dom::{NodeId, NodeKind};
 use crate::js::script::{self, Script};
 
-/// Register the three mutation syscalls that can make a script runnable, and
-/// the cloning step that keeps a started script's copy from running.
+/// Register the three mutation syscalls that can make a script runnable, the
+/// two questions that judge a replacement and a removal before they mutate
+/// (each answers a [`crate::dom`] refusal as `[name, message]`, as
+/// `__frot_insert_child` does), and the cloning step that keeps a started
+/// script's copy from running.
 pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, h: &Host) -> rquickjs::Result<()> {
     let run = Runner::of(h);
     bind!(ctx, g, "__frot_insert_child", {
@@ -38,7 +42,26 @@ pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, h: &Host) -> rquickjs::Resu
                 drop(doc);
                 ids.into_iter().for_each(|id| r.prepare(&ctx, id));
             }
-            why.err()
+            why.err().map(List)
+        }
+    });
+    // Why `child` may not take the place of `old` under `parent` — asked by
+    // `replaceChild` before it removes anything.
+    bind!(ctx, g, "__frot_replace_refusal", {
+        let d = h.doc.clone();
+        move |parent: u32, child: u32, old: u32| {
+            let why = d.borrow().refusal(parent, child, None, Some(old));
+            why.map(List)
+        }
+    });
+    // Why `removeChild` may not remove `child` from `parent`.
+    bind!(ctx, g, "__frot_removal_refusal", {
+        let d = h.doc.clone();
+        move |parent: u32, child: u32| {
+            let why = d
+                .borrow()
+                .not_child(parent, child, "The node to be removed");
+            why.map(List)
         }
     });
     bind!(ctx, g, "__frot_set_attr", {

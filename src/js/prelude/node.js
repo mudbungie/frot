@@ -33,10 +33,10 @@
     var j = ids.indexOf(slots(n).id) + step;
     return j >= 0 && j < ids.length ? wrap(ids[j]) : null;
   }
-  // An insertion the tree cannot hold: the arena says why, in Firefox's words
-  // (src/dom/hierarchy.rs), and nothing has moved.
+  // A mutation the tree refuses: the arena says why — [the DOMException's
+  // name, Firefox's words] (src/dom/hierarchy.rs) — and nothing has moved.
   function refuse(op, why) {
-    if (why) throw g.__frot_domerror('HierarchyRequestError', 'Node.' + op + ': ' + why);
+    if (why) throw g.__frot_domerror(why[0], 'Node.' + op + ': ' + why[1]);
   }
   // Every node a script can hold is an arena node — a fragment included, whose
   // children the arena moves in its place — and the reference sibling goes
@@ -110,22 +110,16 @@
     // NEXT sibling, taken before the removal, so replacing a node with itself
     // is the general path with its own successor as the reference (bl-ae88).
     replaceChild: function replaceChild(node, child) {
-      var ids = kids(this);
-      var i = ids.indexOf(slots(child).id);
-      if (i < 0) {
-        throw g.__frot_domerror(
-          'NotFoundError',
-          'Node.replaceChild: Child to be replaced is not a child of this node'
-        );
-      }
       // Judged with `child` set aside, before anything is removed.
       node = g.__frot_own(node);
-      refuse('replaceChild', g.__frot_replace_refusal(slots(this).id, slots(node).id, ids[i]));
-      g.__frot_detach(ids[i]);
-      insert('replaceChild', this, node, i + 1 < ids.length ? wrap(ids[i + 1]) : null);
+      refuse('replaceChild', g.__frot_replace_refusal(slots(this).id, slots(node).id, slots(child).id));
+      var next = child.nextSibling;
+      g.__frot_detach(slots(child).id);
+      insert('replaceChild', this, node, next);
       return child;
     },
     removeChild: function removeChild(child) {
+      refuse('removeChild', g.__frot_removal_refusal(slots(this).id, slots(child).id));
       g.__frot_detach(slots(child).id);
       return child;
     },

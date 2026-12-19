@@ -27,6 +27,19 @@ t('constants', function () { return [DE.INVALID_CHARACTER_ERR, DE.prototype.SYNT
 t('setAttr', function () { D.createElement('div').setAttribute('', ''); });
 t('cycle', function () { var d = $('d'); d.firstChild.appendChild(d); });
 t('notChild', function () { $('d').removeChild($('p')); });
+// The node a mutation names must be the parent's child, asked after the
+// parent's kind and the cycle rule and before the rest (bl-140d).
+t('notChildText', function () { $('p').firstChild.removeChild($('i')); });
+t('notChildIb', function () { $('d').insertBefore(D.createElement('b'), $('p')); });
+t('notChildIbText', function () { $('p').firstChild.insertBefore(D.createElement('b'), $('i')); });
+t('notChildIbCycle', function () { $('i').insertBefore($('d'), $('p')); });
+t('notChildIbDoc', function () { D.insertBefore(D.createTextNode('x'), $('p')); });
+t('notChildRc', function () { $('d').replaceChild(D.createElement('b'), $('p')); });
+t('notChildRcText', function () { $('p').firstChild.replaceChild(D.createElement('b'), $('i')); });
+t('notChildRcDoc', function () { D.replaceChild(D.createTextNode('x'), $('p')); });
+t('notChildMoved', function () {
+  return [$('p').parentNode.nodeName, $('i').parentNode.id, D.body.childNodes.length, $('d').childNodes.length].join();
+});
 t('nsBad', function () { D.createElementNS('', 'a:b'); });
 t('range', function () { D.createRange().setStart(D.body, 99); });
 t('atob', function () { atob('!'); });

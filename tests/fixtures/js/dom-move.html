@@ -13,8 +13,7 @@
       // legal browser no-op that used to abort frot on a Vec insertion
       // precondition. Every step below is a move whose destination overlaps the
       // node's current home, plus the two references the DOM spec singles out.
-      // Cross-checked against Chrome: `out` is byte-identical there except for
-      // the last step (see below), and `mo` is identical throughout.
+      // Cross-checked against Chrome: `out` and `mo` are byte-identical there.
       (function () {
         var p = document.getElementById('p');
         var q = document.getElementById('q');
@@ -58,10 +57,8 @@
         step('self-mid', function () { p.insertBefore(b, b); });
         step('self-last', function () { p.insertBefore(p.lastChild, p.lastChild); });
         step('cross', function () { q.appendChild(b); });
-        // A reference node that is no longer a child of the target. A browser
-        // throws NotFoundError (so Chrome logs `stale-ref=ac/d!NotFoundError`);
-        // frot appends instead — an impression survives a misplaced node, where
-        // a thrown exception kills the script that was building one.
+        // A reference node that is no longer a child of the target: refused
+        // with NotFoundError, nothing moved (frot appended until bl-140d).
         var stale = q.lastChild;
         q.removeChild(stale);
         step('stale-ref', function () { p.insertBefore(p.firstChild, stale); });

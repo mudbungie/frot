@@ -202,12 +202,6 @@ fn mutations<'js>(ctx: &Ctx<'js>, g: &rquickjs::Object<'js>, h: &Host) -> rquick
         let d = doc.clone();
         move |id: u32, name: String| d.borrow_mut().remove_attr(id, &name)
     });
-    // Why `child` may not take the place of `old` under `parent` — asked by
-    // `replaceChild` before it removes anything.
-    bind!(ctx, g, "__frot_replace_refusal", {
-        let d = doc.clone();
-        move |parent: u32, child: u32, old: u32| d.borrow().refusal(parent, child, None, Some(old))
-    });
     bind!(ctx, g, "__frot_detach", {
         let d = doc.clone();
         move |id: u32| d.borrow_mut().detach(id)
