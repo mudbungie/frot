@@ -1,0 +1,14 @@
+{
+ "foreign": "TypeError:'get hidden' called on an object that does not implement interface HTMLElement.",
+ "get": "\"\">boolean:true \"until-found\">string:until-found \"UNTIL-found\">string:until-found \"until-found \">boolean:true \"untilfound\">boolean:true \"x\">boolean:true \"hidden\">boolean:true \"true\">boolean:true",
+ "layout": "a:none:visible b:block:hidden d:none:visible p:block:visible",
+ "own": "HTMLElement:function/function/true/true/get hidden/set hidden/0/1 Element:- SVGElement:- MathMLElement:- HTMLDivElement:-",
+ "parsed": "boolean:true string:until-found string:until-found boolean:true",
+ "set": "true>+/boolean:true false>-/boolean:false until-found>\"until-found\"/string:until-found UNTIL-FOUND>\"until-found\"/string:until-found Until-Found>\"until-found\"/string:until-found ''>-/boolean:false x>+/boolean:true 'false'>+/boolean:true '0'>+/boolean:true 0>-/boolean:false -0>-/boolean:false 1>+/boolean:true -1>+/boolean:true NaN>-/boolean:false Inf>+/boolean:true null>-/boolean:false undef>-/boolean:false {}>+/boolean:true []>-/boolean:false [0]>+/boolean:true obj-uf>\"until-found\"/string:until-found newStr>\"until-found\"/string:until-found newBool>+/boolean:true sym>THROW TypeError big0>+/boolean:true",
+ "setNoArg": "-",
+ "setOverUntil": "true>+/boolean:true false>-/boolean:false until-found>\"until-found\"/string:until-found UNTIL-FOUND>\"until-found\"/string:until-found Until-Found>\"until-found\"/string:until-found ''>-/boolean:false x>+/boolean:true 'false'>+/boolean:true '0'>+/boolean:true 0>-/boolean:false -0>-/boolean:false 1>+/boolean:true -1>+/boolean:true NaN>-/boolean:false Inf>+/boolean:true null>-/boolean:false undef>-/boolean:false {}>+/boolean:true []>-/boolean:false [0]>+/boolean:true obj-uf>\"until-found\"/string:until-found newStr>\"until-found\"/string:until-found newBool>+/boolean:true sym>THROW TypeError big0>+/boolean:true",
+ "setOverX": "true>+/boolean:true false>-/boolean:false until-found>\"until-found\"/string:until-found UNTIL-FOUND>\"until-found\"/string:until-found Until-Found>\"until-found\"/string:until-found ''>-/boolean:false x>+/boolean:true 'false'>+/boolean:true '0'>+/boolean:true 0>-/boolean:false -0>-/boolean:false 1>+/boolean:true -1>+/boolean:true NaN>-/boolean:false Inf>+/boolean:true null>-/boolean:false undef>-/boolean:false {}>+/boolean:true []>-/boolean:false [0]>+/boolean:true obj-uf>\"until-found\"/string:until-found newStr>\"until-found\"/string:until-found newBool>+/boolean:true sym>THROW TypeError big0>+/boolean:true",
+ "setTrue": "[\"\",\"\"]",
+ "svgMath": "-,boolean,-,boolean",
+ "xmlDoc": "\"until-found\"/string:until-found"
+}

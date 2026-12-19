@@ -54,7 +54,7 @@
       'querySelectorAll namespaceURI prefix localName tagName id className classList attributes clientWidth clientHeight ' +
       'innerHTML outerHTML shadowRoot assignedSlot slot previousElementSibling nextElementSibling ' +
       'children firstElementChild lastElementChild childElementCount',
-    HTMLElement: 'attachInternals showPopover hidePopover togglePopover focus blur title popover style offsetTop offsetLeft offsetWidth offsetHeight ' + ON + ' dataset onerror',
+    HTMLElement: 'attachInternals showPopover hidePopover togglePopover focus blur title hidden popover style offsetTop offsetLeft offsetWidth offsetHeight ' + ON + ' dataset onerror',
     SVGElement: 'focus blur style ' + ON + ' dataset onerror',
     CharacterData: 'remove data length previousElementSibling nextElementSibling',
     DocumentFragment: 'getElementById prepend append querySelector querySelectorAll children ' +

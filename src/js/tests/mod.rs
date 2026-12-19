@@ -47,6 +47,7 @@ mod fragment;
 mod frame;
 mod framelife;
 mod handlers;
+mod hidden;
 mod idle;
 mod image;
 mod imagefetch;

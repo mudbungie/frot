@@ -243,6 +243,26 @@
   tagdef('Input', 'defaultChecked', reflectBool('checked'));
   tagdef('Input', 'checked', live(g.__frot_picked));
   tagdef('Details', 'open', reflectBool('open'));
+  // `HTMLElement.hidden` (bl-ee63) is that boolean reflection, save that it
+  // also holds `until-found`, in any case. Its WebIDL type,
+  // `(boolean or unrestricted double or DOMString)?`, passes a boolean or a
+  // number through and makes any other non-null value a string (ToString:
+  // a symbol throws); a falsy result removes the attribute. `tagdef('')`
+  // names HTMLElement itself.
+  var flag = reflectBool('hidden');
+  function untilFound(v) {
+    return typeof v === 'string' && v.toLowerCase() === 'until-found';
+  }
+  tagdef('', 'hidden', {
+    get: function () {
+      return untilFound(this.getAttribute('hidden')) ? 'until-found' : flag.get.call(this);
+    },
+    set: function (v) {
+      if (v !== null && v !== undefined && typeof v !== 'boolean' && typeof v !== 'number') v = ''.concat(v);
+      if (untilFound(v)) this.setAttribute('hidden', 'until-found');
+      else flag.set.call(this, v);
+    },
+  });
   tagdef('Button Select OptGroup Option Link Input TextArea FieldSet Style', 'disabled', reflectBool('disabled'));
   tagdef('Input', 'indeterminate', live(g.__frot_indeterminate));
   tagdef('Option', 'defaultSelected', reflectBool('selected'));

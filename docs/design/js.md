@@ -178,6 +178,21 @@ Consequences of the repo's hard rules:
   cache all see the write at once. Nothing is indexed by id — `getElementById`
   is a selector query over the one arena — so duplicate ids resolve in document
   order for free.
+- **`HTMLElement.hidden` is the boolean reflection plus `until-found`**
+  (`bl-ee63`, measured on Firefox 153.0esr, `js/tests/hidden/`). The getter
+  answers `'until-found'` when the attribute is that in any case, else
+  whether it is present. The setter takes WebIDL's
+  `(boolean or unrestricted double or DOMString)?`: a boolean or number as
+  it is, any other non-null value as its string (a symbol throws), then
+  `until-found` in any case writes `until-found`, and the rest goes to
+  `elem2.js`'s one boolean reflection, `reflectBool`: falsy (`false`, `0`,
+  `NaN`, `''`, `null`, `undefined`, `[]`) removes, anything else sets. That
+  setter writes the attribute's name (`hidden="hidden"`); Firefox writes
+  `""` for every boolean reflection, which `bl-5e8c` corrects for all of
+  them together (declared as `hidden.rs` key `setTrue`). Layout reads the
+  attribute, so a script-hidden element now leaves the views; Firefox's
+  `until-found` keeps the box and hides only its contents, which frot does
+  not (`bl-e2a5`, key `layout`).
 - **`[PutForwards]` is delegation, not reflection** (bl-273b). `style` and
   `classList` are the same *bug* as `id` — getter-only, so the write was a
   silent no-op — but they are not the same *rule*: WebIDL
