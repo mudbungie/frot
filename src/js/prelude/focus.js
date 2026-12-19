@@ -11,8 +11,11 @@
 // DOMContentLoaded/load (js.md §11 — no interaction), so nothing here moves
 // focus by itself; a page script calling focus() is the page acting. What may
 // take focus is the host's rule (css/focus.rs `focusable`); focus() on anything
-// else is the browser's silent no-op. Moving focus fires `blur` on the element
-// losing it and `focus` on the one gaining it. Loads after events.js.
+// else is the browser's silent no-op. Moving focus fires `blur` then `focusout`
+// at the element losing it, once focus has left it, then `focus` then
+// `focusin` at the one gaining it, once it has it (Firefox 153.0esr,
+// js/tests/focusev/): each a trusted, composed FocusEvent whose relatedTarget
+// is the other element, the -in/-out pair bubbling. Loads after uievent2.js.
 (function (g) {
   'use strict';
   var slots = g.__frot_slots;
@@ -23,6 +26,15 @@
   }
   function id(el) {
     return slots(el).id;
+  }
+  function fire(el, type, bubbles, related) {
+    var ev = new g.FocusEvent(type, { bubbles: bubbles, composed: true, view: g, relatedTarget: related });
+    slots(ev).trusted = true;
+    el.dispatchEvent(ev);
+  }
+  function lose(el, to) {
+    fire(el, 'blur', false, to);
+    fire(el, 'focusout', true, to);
   }
 
   g.__frot_ifaceattrs(g.Document.prototype, {
@@ -68,13 +80,20 @@
         if (prev === id(this)) return;
         var to = g.__frot_focus(id(this));
         if (to === undefined || to === prev) return;
-        if (prev !== null && prev !== undefined) emit(wrap(prev), 'blur'); // the loser first
-        emit(wrap(to), 'focus');
+        var from = prev === null || prev === undefined ? null : wrap(prev);
+        if (from) {
+          // The loser first, with focus gone from it: the body is active.
+          g.__frot_blur();
+          lose(from, wrap(to));
+          g.__frot_focus(to);
+        }
+        fire(wrap(to), 'focus', false, from);
+        fire(wrap(to), 'focusin', true, from);
       },
       // Such a host gives up focus its shadow tree holds, too.
       blur: function blur() {
         var was = g.__frot_blur(id(this));
-        if (was !== undefined) emit(wrap(was), 'blur');
+        if (was !== undefined) lose(wrap(was), null);
       },
     });
   });

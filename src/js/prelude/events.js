@@ -161,6 +161,7 @@
   function invoke(entry, ev, st, phase, capturePass) {
     var object = entry.item;
     st.target = entry.target;
+    if ('related' in entry) st.relatedTarget = entry.related;
     st.currentTarget = object;
     st.eventPhase = phase;
     g.__frot_handler_discover(object, st.type);

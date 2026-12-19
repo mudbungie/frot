@@ -51,23 +51,34 @@
     return o === g.document && st.type !== 'load' ? g : null;
   }
   // The path from `target` out: each entry the object, the target it sees,
-  // and the two closed-tree marks `composedPath()` counts by.
+  // the two closed-tree marks `composedPath()` counts by and, for an event
+  // with a `relatedTarget`, that retargeted against the object. A path ends
+  // where it would climb into the related target's host (focus moving inside
+  // one shadow tree is not heard outside it), and is empty when the target is
+  // the related target's host itself.
   function path(target, st) {
     var first = id(target);
+    var hasRelated = 'relatedTarget' in st;
+    var rel = id(st.relatedTarget);
     var out = [];
     for (var o = target; o; o = parentOf(o, st, first)) {
       var n = id(o);
-      var seen = node(first) ? g.__frot_wrap(retarget(first, node(n) ? n : slots(g.document).id)) : target;
+      var at = node(n) ? n : slots(g.document).id;
+      var seen = node(first) ? g.__frot_wrap(retarget(first, at)) : target;
+      var related = node(rel) ? g.__frot_wrap(retarget(rel, at)) : st.relatedTarget;
+      if (related === o && seen === o && (out.length || o !== st.relatedTarget)) break;
       var info = node(n) && shadow(n);
       var slotRoot = node(n) && g.__frot_tag(n) === 'slot' && shadow(g.__frot_tree_root(n));
-      out.push({ item: o, target: seen, closedRoot: !!info && !!info[1], closedSlot: !!slotRoot && !!slotRoot[1] });
+      var entry = { item: o, target: seen, closedRoot: !!info && !!info[1], closedSlot: !!slotRoot && !!slotRoot[1] };
+      if (hasRelated) entry.related = related;
+      out.push(entry);
     }
     return out;
   }
   // After dispatch the target is the last one seen, unless that is still in
-  // a shadow tree (DOM "clearTargets").
+  // a shadow tree (DOM "clearTargets"); with no path, it was never set.
   function settled(p) {
-    var last = p[p.length - 1].target;
+    var last = p.length ? p[p.length - 1].target : null;
     var n = id(last);
     return node(n) && shadow(g.__frot_tree_root(n)) ? null : last;
   }

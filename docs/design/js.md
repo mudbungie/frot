@@ -2625,9 +2625,20 @@ Measured on Firefox 153.0esr (identity.md §3.19 rig, `js/tests/delegates/`,
   holds it, delegating or not; **`:focus-within`** climbs through shadow
   roots to their hosts.
 
-Not built: focus events stay plain `Event`s — not composed, no
-`relatedTarget`, no `focusin`/`focusout` (`bl-25e4`); `autofocus` inside a
-shadow tree is not looked for at load.
+- **Focus events** (`bl-25e4`, `js/tests/focusev/`, 12 answers): moving
+  focus fires `blur` then `focusout` at the element losing it — focus has
+  already left it, so `activeElement` reads the body — then `focus` then
+  `focusin` at the one gaining it; `blur()` fires the first pair alone.
+  Each is a trusted, composed `FocusEvent` (view the window, `focusin`/
+  `focusout` bubbling) whose `relatedTarget` is the other element. Dispatch
+  retargets `relatedTarget` per listener as it does the target, and a path
+  stops where it would climb into the related target's host (DOM "dispatch"),
+  so focus moving inside one shadow tree is heard inside it alone; this
+  holds for a page's own `MouseEvent` too. A focused element that is
+  removed fires nothing, and Firefox has no `onfocusin` handler.
+
+Not built: `autofocus` inside a shadow tree is not looked for at load; a
+dialog's `show()`/`showModal()`/`close()` move focus without its events.
 
 ## 16. Streams (`bl-96f7`, 2026-11-24)
 
