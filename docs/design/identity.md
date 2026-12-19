@@ -2348,14 +2348,15 @@ Each is a testable assertion, not a guideline.
   comment in `fetch.rs` already states this rule for content-encoding; I2
   generalizes it.
 
-  *Amendment proposed 2026-12-01 (`bl-29b5`; Mark decides in `bl-97c8`).* A
-  byte-exact ClientHello cannot satisfy I2 as written: Firefox offers 7
+  **Amended 2026-12-18 (Mark, on `bl-97c8`; proposed by `bl-29b5`).** A
+  byte-exact ClientHello cannot satisfy I2 as first written: Firefox offers 7
   cipher suites, 2 key-exchange groups, 2 signature schemes and delegated
-  credentials that rustls cannot perform. Proposed wording: **never advertise
+  credentials that rustls cannot perform. I2 now reads: **never advertise
   what you cannot speak, except an entry on the profile's advertised-only
   list; choosing one of those ends the handshake with an error that names
-  it.** The list is §16.5, with what was measured for each (no site of 100
-  chose any). ALPN and `Accept-Encoding` get no exception.
+  it.** The list is §16.5 and has no other home; nothing is ever accepted
+  unverified. ALPN and `Accept-Encoding` get no exception. In force on the
+  wire from `bl-b225`; until then nothing advertised-only is sent.
 - **I3 — Identity is scheme- and transport-invariant.** The same profile yields
   the same header names, order, and values over `http` and `https`, and over h1
   and h2 (modulo h2's mandatory lowercasing and its pseudo-header block). This
@@ -3533,7 +3534,7 @@ Each needs its own ball.
 
 ## 16. A byte-exact ClientHello — the rustls fork (`bl-29b5`, 2026-12-01)
 
-**Status: ruled and designed, not built.** Until `bl-b225` lands, frot's
+**Status: ruled and designed (owner decisions: §16.5, 2026-12-18), not built.** Until `bl-b225` lands, frot's
 handshake is still stock rustls 0.23 and every "declared residual" above is
 still what is on the wire.
 
@@ -3737,7 +3738,27 @@ it inside frot's tree was rejected: it would still have to be published to
 be depended on, and 38,797 lines would need a standing exemption from both
 gates.
 
-### 16.5 Advertising what frot cannot do — a decision for Mark (`bl-97c8`)
+### 16.5 Advertising what frot cannot do — ruled (`bl-97c8`, 2026-12-18)
+
+> **Ruled, Mark, 2026-12-18, on `bl-97c8`'s three questions: *"a, yes, yes"*.**
+>
+> 1. **Who owns the fork — option a.** frot's own fork of rustls: one crate,
+>    its own repository, a patch series on the current rustls 0.23.x tag
+>    (§16.3, §16.4). Not an existing fork, not three crates. Still open: the
+>    crate's name and its crates.io owner (`bl-4784`).
+> 2. **zstd decoder — yes.** `ruzstd` is accepted as a dependency; frot
+>    offers and decodes zlib, brotli and zstd certificate compression
+>    (`bl-beec`).
+> 3. **The split below — yes, as recommended.** Fail closed with a named
+>    error: the 7 legacy cipher suites, ffdhe2048/ffdhe3072, the two SHA-1
+>    signature schemes, delegated credentials. Implemented for real: the
+>    P-256 third key share, P-521, record_size_limit, certificate
+>    decompression, tolerating SCT replies. Delegated-credential
+>    verification is not built.
+>
+> This amends invariant I2, "Never advertise what you cannot speak" (§5,
+> amended in place): the four fail-closed rows of the table below are its
+> only exception.
 
 A byte-exact ClientHello offers things rustls cannot perform. That
 contradicts invariant I2 as written — "**Never advertise what you cannot

@@ -1,6 +1,6 @@
 # Frames — should an iframe's `src` be loaded?
 
-**Status: DECISION DOCUMENT, nothing built (`bl-3169`, 2026-11-29).** Mark
+**Status: DECIDED 2026-12-18 (§7), nothing built (`bl-3169`, 2026-11-29).** Mark
 asked for a design pass, not a build. This file measures, attacks five
 candidate rules, sizes the engine work and recommends. §7 is the list of
 rulings asked for.
@@ -377,11 +377,22 @@ Frame loading itself — everything but Workers — is roughly four medium balls
 
 ---
 
-## 7. Rulings asked of Mark
+## 7. Rulings — all four accepted (Mark, 2026-12-18, `bl-3620`)
 
-1. **Keep "a frame never navigates" for now?** Recommended: yes.
-2. **Do Stage 0 first?** Recommended: yes (`bl-b53e`).
+Mark's answer to the four questions below, as recommended: *"yeah."*
+
+1. **Keep "a frame never navigates" for now?** Recommended: yes. **Ruled:
+   yes** — `js.md` §14.2 stands; frot fetches no framed document.
+2. **Do Stage 0 first?** Recommended: yes (`bl-b53e`). **Ruled: yes.** Stage
+   0 has since reported: the deciding signal is the TLS ClientHello
+   (`identity.md` §3.23), and the byte-exact ClientHello of `identity.md`
+   §16 is the work it led to.
 3. **If frames are ever built, which rule?** Recommended: (e) `--frames`,
-   never by default, never switched on by a declared challenge.
+   never by default, never switched on by a declared challenge. **Ruled:
+   (e)** — a `--frames` capability flag that requires `--js`.
 4. **Do frames stay out of every view if built?** Recommended: yes, until a
-   page is measured where a reader's content lives only in a frame.
+   page is measured where a reader's content lives only in a frame. **Ruled:
+   yes.**
+
+Nothing is built by this ruling. Stage 1 (§6) stays unfiled until Mark asks
+for frames for their own sake.
