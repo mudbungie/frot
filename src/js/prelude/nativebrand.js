@@ -47,10 +47,10 @@
   var ON = g.__frot_handler_names.replace(' onerror', '');
   var ORDER = {
     Element: 'getAttributeNames getAttribute getAttributeNS toggleAttribute setAttribute setAttributeNS ' +
-      'removeAttribute removeAttributeNS hasAttribute hasAttributes closest matches getElementsByTagName ' +
+      'removeAttribute removeAttributeNS hasAttribute hasAttributes closest matches getElementsByTagName getElementsByTagNameNS ' +
       'getElementsByClassName getBoundingClientRect insertAdjacentHTML attachShadow setHTMLUnsafe getHTML ' +
       'remove prepend append querySelector ' +
-      'querySelectorAll localName tagName id className classList attributes clientWidth clientHeight ' +
+      'querySelectorAll namespaceURI prefix localName tagName id className classList attributes clientWidth clientHeight ' +
       'innerHTML outerHTML shadowRoot assignedSlot slot previousElementSibling nextElementSibling ' +
       'children firstElementChild lastElementChild childElementCount',
     HTMLElement: 'attachInternals showPopover hidePopover togglePopover focus blur title style offsetTop offsetLeft offsetWidth offsetHeight ' + ON + ' dataset onerror',
@@ -58,7 +58,7 @@
     CharacterData: 'remove data length previousElementSibling nextElementSibling',
     DocumentFragment: 'getElementById prepend append querySelector querySelectorAll children ' +
       'firstElementChild lastElementChild childElementCount',
-    Document: 'getElementsByTagName getElementsByClassName createElement createElementNS ' +
+    Document: 'getElementsByTagName getElementsByTagNameNS getElementsByClassName createElement createElementNS ' +
       'createDocumentFragment createTextNode createComment importNode adoptNode createEvent createRange createNodeIterator ' +
       'createTreeWalker getElementsByName ' +
       'hasFocus getSelection getElementById prepend append querySelector querySelectorAll implementation URL ' +

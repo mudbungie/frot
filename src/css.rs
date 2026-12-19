@@ -19,7 +19,6 @@ mod control;
 mod display;
 mod escape;
 mod focus;
-mod foreign_name;
 mod has;
 mod import;
 mod index;
@@ -51,7 +50,6 @@ pub use display::Display;
 pub use focus::{
     active_in, blur_target, focus_target, focusable, focused_element, settle_autofocus,
 };
-pub use foreign_name::foreign_name;
 pub use import::imports;
 pub use lang::{foreign, language};
 pub use paint::Paint;

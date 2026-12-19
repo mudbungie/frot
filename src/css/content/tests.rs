@@ -13,6 +13,7 @@ fn el(attrs: &[(&str, &str)]) -> Element {
                 value: v.to_string(),
             })
             .collect(),
+        ..Element::default()
     }
 }
 

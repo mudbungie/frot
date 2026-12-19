@@ -21,15 +21,15 @@ fn parsed_document_starts_at_generation_zero() {
 }
 
 #[test]
-fn create_element_appends_a_detached_lowercased_node() {
+fn create_element_appends_a_detached_node_named_as_given() {
     let mut doc = Document::parse("<body></body>");
     let before = doc.len();
-    let id = doc.create_element("DIV");
+    let id = doc.create_element(crate::dom::Ns::Html, None, "DIV");
     assert_eq!(
         id as usize, before,
         "new node lands at the end of the arena"
     );
-    assert_eq!(el_name(&doc, id), "div");
+    assert_eq!(el_name(&doc, id), "DIV");
     assert_eq!(doc.node(id).parent, None);
     assert!(!doc.roots().contains(&id), "detached: not a root");
     assert_eq!(doc.generation(), 1);
@@ -57,7 +57,7 @@ fn create_comment_appends_a_real_comment_node() {
 #[test]
 fn set_attr_adds_then_overwrites() {
     let mut doc = Document::default();
-    let id = doc.create_element("a");
+    let id = doc.create_element(crate::dom::Ns::Html, None, "a");
     doc.set_attr(id, "HREF", "one"); // None arm: new attribute
     assert_eq!(
         attrs(&doc, id),
@@ -79,7 +79,7 @@ fn set_attr_adds_then_overwrites() {
 #[test]
 fn remove_attr_drops_the_named_attribute() {
     let mut doc = Document::default();
-    let id = doc.create_element("a");
+    let id = doc.create_element(crate::dom::Ns::Html, None, "a");
     doc.set_attr(id, "href", "x");
     doc.set_attr(id, "rel", "y");
     doc.remove_attr(id, "href");
@@ -108,7 +108,7 @@ fn set_text_replaces_character_data() {
 fn attr_and_text_ops_are_total_no_ops_on_the_wrong_kind() {
     let mut doc = Document::default();
     let text = doc.create_text("t");
-    let elem = doc.create_element("p");
+    let elem = doc.create_element(crate::dom::Ns::Html, None, "p");
     // Attribute ops on a text node change nothing but still bump generation.
     let g = doc.generation();
     doc.set_attr(text, "id", "x");
@@ -127,10 +127,10 @@ fn attr_and_text_ops_are_total_no_ops_on_the_wrong_kind() {
 #[test]
 fn insert_child_links_a_fresh_node_before_its_reference_sibling() {
     let mut doc = Document::default();
-    let parent = doc.create_element("ul");
-    let a = doc.create_element("li");
-    let b = doc.create_element("li");
-    let c = doc.create_element("li");
+    let parent = doc.create_element(crate::dom::Ns::Html, None, "ul");
+    let a = doc.create_element(crate::dom::Ns::Html, None, "li");
+    let b = doc.create_element(crate::dom::Ns::Html, None, "li");
+    let c = doc.create_element(crate::dom::Ns::Html, None, "li");
     doc.insert_child(parent, a, None).unwrap();
     doc.insert_child(parent, b, None).unwrap(); // append at end
     doc.insert_child(parent, c, Some(b)).unwrap(); // splice into the middle
@@ -146,11 +146,11 @@ fn insert_child_links_a_fresh_node_before_its_reference_sibling() {
 #[test]
 fn insert_child_moves_within_one_parent_by_reference_sibling() {
     let mut doc = Document::default();
-    let p = doc.create_element("div");
+    let p = doc.create_element(crate::dom::Ns::Html, None, "div");
     let (a, b, c) = (
-        doc.create_element("i"),
-        doc.create_element("i"),
-        doc.create_element("i"),
+        doc.create_element(crate::dom::Ns::Html, None, "i"),
+        doc.create_element(crate::dom::Ns::Html, None, "i"),
+        doc.create_element(crate::dom::Ns::Html, None, "i"),
     );
     for k in [a, b, c] {
         doc.insert_child(p, k, None).unwrap();
@@ -173,10 +173,10 @@ fn insert_child_moves_within_one_parent_by_reference_sibling() {
 #[test]
 fn insert_child_appends_when_the_reference_is_not_a_child() {
     let mut doc = Document::default();
-    let p = doc.create_element("div");
-    let a = doc.create_element("i");
-    let b = doc.create_element("i");
-    let stale = doc.create_element("i");
+    let p = doc.create_element(crate::dom::Ns::Html, None, "div");
+    let a = doc.create_element(crate::dom::Ns::Html, None, "i");
+    let b = doc.create_element(crate::dom::Ns::Html, None, "i");
+    let stale = doc.create_element(crate::dom::Ns::Html, None, "i");
     doc.insert_child(p, a, None).unwrap();
     doc.insert_child(p, b, Some(stale)).unwrap(); // a stranger's node: append
     assert_eq!(doc.node(p).children, vec![a, b]);
@@ -188,9 +188,9 @@ fn insert_child_appends_when_the_reference_is_not_a_child() {
 #[test]
 fn insert_child_moves_a_node_that_already_has_a_parent() {
     let mut doc = Document::default();
-    let p1 = doc.create_element("div");
-    let p2 = doc.create_element("div");
-    let kid = doc.create_element("span");
+    let p1 = doc.create_element(crate::dom::Ns::Html, None, "div");
+    let p2 = doc.create_element(crate::dom::Ns::Html, None, "div");
+    let kid = doc.create_element(crate::dom::Ns::Html, None, "span");
     doc.insert_child(p1, kid, None).unwrap();
     doc.insert_child(p2, kid, None).unwrap(); // unlink from p1, relink under p2
     assert!(doc.node(p1).children.is_empty());
@@ -201,8 +201,8 @@ fn insert_child_moves_a_node_that_already_has_a_parent() {
 #[test]
 fn detach_unlinks_a_child_but_keeps_the_arena_entry() {
     let mut doc = Document::default();
-    let parent = doc.create_element("div");
-    let kid = doc.create_element("span");
+    let parent = doc.create_element(crate::dom::Ns::Html, None, "div");
+    let kid = doc.create_element(crate::dom::Ns::Html, None, "span");
     doc.insert_child(parent, kid, None).unwrap();
     let len_before = doc.len();
     doc.detach(kid);
@@ -225,7 +225,7 @@ fn detach_removes_a_root_from_the_root_list() {
 #[test]
 fn detach_of_a_parentless_orphan_is_a_no_op_relink() {
     let mut doc = Document::default();
-    let orphan = doc.create_element("div");
+    let orphan = doc.create_element(crate::dom::Ns::Html, None, "div");
     doc.detach(orphan); // parent None, not a root: retain touches nothing
     assert_eq!(doc.node(orphan).parent, None);
     assert!(!doc.roots().contains(&orphan));
@@ -280,7 +280,7 @@ fn every_mutation_bumps_the_generation_counter() {
         expect += 1;
         assert_eq!(g, expect);
     };
-    let a = doc.create_element("a");
+    let a = doc.create_element(crate::dom::Ns::Html, None, "a");
     step(doc.generation());
     let t = doc.create_text("x");
     step(doc.generation());

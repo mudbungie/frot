@@ -155,7 +155,7 @@ fn first_and_last_child_count_element_siblings_only() {
 #[test]
 fn a_node_that_is_not_in_the_tree_has_no_siblings() {
     let mut doc = Document::parse("<p>x</p>");
-    let loose = doc.create_element("i");
+    let loose = doc.create_element(crate::dom::Ns::Html, None, "i");
     assert!(matches(&sel("i:first-child:last-child"), &doc, loose));
     assert!(!matches(&sel("* + i"), &doc, loose));
     assert!(!matches(&sel("* ~ i"), &doc, loose));

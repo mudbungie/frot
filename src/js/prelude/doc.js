@@ -24,6 +24,27 @@
   function query(doc, sel) {
     return g.__frot_query(slots(doc).id, sel);
   }
+  // DOM's "validate and extract" as Firefox 153.0esr does it (js/tests/ns/):
+  // [namespace, prefix, local name] of a qualified name, or its DOMException.
+  var XHTML = 'http://www.w3.org/1999/xhtml';
+  var XML = 'http://www.w3.org/XML/1998/namespace', XMLNS = 'http://www.w3.org/2000/xmlns/';
+  function qualify(ns, qname) {
+    ns = ns === null || ns === undefined || ns === '' ? null : String(ns);
+    qname = String(qname);
+    var at = qname.indexOf(':'), prefix = at < 0 ? null : qname.slice(0, at), local = qname.slice(at + 1);
+    if (!/^[A-Za-z][^\t\n\f\r \0\/>]*$|^[:_\u0080-\uffff][\w.:\u0080-\uffff-]*$/.test(local) ||
+      !/^[^\t\n\f\r \0\/>]+$/.test(prefix === null ? 'a' : prefix)) {
+      throw g.__frot_domerror('InvalidCharacterError', 'String contains an invalid character');
+    }
+    if ((prefix !== null && ns === null) || (prefix === 'xml' && ns !== XML) ||
+      (prefix === 'xmlns' || qname === 'xmlns') !== (ns === XMLNS)) {
+      throw g.__frot_domerror('NamespaceError', 'An attempt was made to create or change an object in a way '
+        + 'which is incorrect with regard to namespaces');
+    }
+    return [ns, prefix, local];
+  }
+  Object.defineProperty(g, '__frot_qualify', { value: qualify, configurable: true });
+
   // A node made by `doc` is `doc`'s (js.md §17): the arena makes it the
   // page's, and a second document adopts it.
   function made(doc, id) {
@@ -32,15 +53,20 @@
   }
 
   g.__frot_ifaceops(P, {
+    // The document decides the name's case and namespace (js.md §22): an HTML
+    // document lower-cases; it and an XHTML one make XHTML elements.
     createElement: function createElement(tag) {
-      return made(this, g.__frot_create_element(String(tag)));
+      var type = g.__frot_docinfo(this).type, html = type === 'text/html', name = String(tag);
+      if (html) name = name.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); });
+      return made(this, g.__frot_create_element(html || type === 'application/xhtml+xml' ? XHTML : null, null, name));
     },
-    // Namespaced creation (bl-3a36): React/Vue create every SVG/MathML element
-    // through createElementNS — absent, any icon-bearing app dies in commit.
-    // The arena stores local names only (the parser's foreign-content handling
-    // does the same), so the namespace argument is honestly dropped.
-    createElementNS: function createElementNS(_ns, tag) {
-      return made(this, g.__frot_create_element(String(tag)));
+    // Namespaced creation: the name is validated and stored as given.
+    createElementNS: function createElementNS(ns, qname) {
+      if (arguments.length < 2) {
+        throw new TypeError('Document.createElementNS: At least 2 arguments required, but only '
+          + arguments.length + ' passed');
+      }
+      return made(this, g.__frot_create_element.apply(null, qualify(ns, qname)));
     },
     // A fragment is an arena node (bl-de06): a parentless holder whose
     // children the arena moves when it is inserted.
@@ -141,16 +167,13 @@
     },
   });
   // document.title (bl-dc63, HTML "document.title"): "the title element" is the
-  // first `title` in tree order that is not SVG's or MathML's (the arena keeps
-  // no namespace, so a foreign ancestor says it). Read: its child text, ASCII
+  // first `title` in tree order that is not SVG's or MathML's. Read: its child text, ASCII
   // whitespace stripped and collapsed. Write: its text replaced; with none, a
   // new one appended to the head; with no head, nothing (Firefox 153.0esr).
   function titleElement(doc) {
     var ids = query(doc, 'title');
     for (var i = 0; i < ids.length; i++) {
-      var p = g.__frot_parent(ids[i]);
-      while (p != null && !/^(svg|math)$/.test(g.__frot_tag(p) || '')) p = g.__frot_parent(p);
-      if (p == null) return wrap(ids[i]);
+      if (g.__frot_ns(ids[i])[0] === XHTML) return wrap(ids[i]);
     }
     return null;
   }

@@ -168,9 +168,17 @@
     },
   });
   g.__frot_ifaceattrs(proto, {
+    // The three stored facts of an element (js.md §22).
+    namespaceURI: function () {
+      var ns = g.__frot_ns(slots(this).id)[0];
+      return ns === undefined ? null : ns;
+    },
+    prefix: function () {
+      var prefix = g.__frot_ns(slots(this).id)[1];
+      return prefix === undefined ? null : prefix;
+    },
     localName: function () {
-      var id = slots(this).id;
-      return g.__frot_foreign_name(id) || g.__frot_tag(id);
+      return g.__frot_tag(slots(this).id);
     },
     attributes: function () {
       return mapOf(this);

@@ -77,7 +77,7 @@ fn node_json(doc: &Document, id: NodeId) -> Value {
             }
             json!({
                 "type": "element",
-                "name": crate::css::foreign_name(doc, id, el).unwrap_or(&el.name),
+                "name": el.name,
                 "attrs": Value::Object(attrs),
                 "children": children_json(doc, id),
             })

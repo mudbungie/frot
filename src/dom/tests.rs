@@ -153,6 +153,7 @@ fn nodekind_equality_works() {
             name: "id".into(),
             value: "x".into(),
         }],
+        ..Element::default()
     });
     let e2 = e1.clone();
     assert_eq!(e1, e2);
@@ -231,9 +232,9 @@ fn a_templates_contents_are_the_fragment_it_owns_not_its_children() {
     let inner = doc.node(f).children[0];
     let c = doc.node(inner).content.unwrap();
     assert_eq!(doc.text_content(c), "z");
-    let made = doc.create_element("TEMPLATE");
+    let made = doc.create_element(crate::dom::Ns::Html, None, "template");
     let c = doc.node(made).content.unwrap();
     assert!(doc.node(c).children.is_empty());
-    let div = doc.create_element("div");
+    let div = doc.create_element(crate::dom::Ns::Html, None, "div");
     assert_eq!(doc.node(div).content, None);
 }

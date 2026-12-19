@@ -44,7 +44,7 @@ fn a_second_document_is_its_own_and_owns_what_it_holds() {
 fn inserting_adopts_and_detaching_keeps_the_owner() {
     let mut d = Document::parse("<body></body>");
     let doc = d.create_document();
-    let el = d.create_element("div");
+    let el = d.create_element(crate::dom::Ns::Html, None, "div");
     let text = d.create_text("t");
     d.insert_child(el, text, None).unwrap();
     assert_eq!(d.owner(el), Document::ROOT);
@@ -75,7 +75,7 @@ fn template_contents_belong_to_an_inert_document_per_document() {
     assert_eq!(d.template_source(Document::ROOT), None);
     // A created template's contents are the page's inert document's too, and
     // a second document's template has its own.
-    let made = d.create_element("template");
+    let made = d.create_element(crate::dom::Ns::Html, None, "template");
     assert_eq!(d.owner(d.node(made).content.unwrap()), t);
     let doc = d.create_document();
     d.insert_child(doc, made, None).unwrap();

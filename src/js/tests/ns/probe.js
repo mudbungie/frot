@@ -1,0 +1,85 @@
+// Namespace probe (bl-5f05): run on Firefox 153.0esr (identity.md §3.19 rig) as
+// a page script over ns/page.html; its answers kept verbatim in firefox153.json.
+var out = {}, D = document, SVG = 'http://www.w3.org/2000/svg', XH = 'http://www.w3.org/1999/xhtml';
+var XL = 'http://www.w3.org/1999/xlink', P = new DOMParser();
+function S(v) { return Object.prototype.toString.call(v); }
+function $(i) { return D.getElementById(i); }
+function N(e) { return [e.namespaceURI, e.prefix, e.localName, e.tagName, e.nodeName].join(','); }
+function t(k, f) { try { var v = f(); out[k] = v === undefined ? 'undef' : v === null ? 'null' : String(v); } catch (e) { out[k] = 'THROW ' + e.name + ':' + e.message; } }
+function X(s, type) { return P.parseFromString(s, type || 'application/xml'); }
+t('html', function () { return N($('p')); });
+t('svgRoot', function () { return N($('s')); });
+t('svgClip', function () { return N($('c')); });
+t('svgA', function () { return N($('sa')); });
+t('foDiv', function () { return N($('fo')) + ' ; ' + N($('d')); });
+t('math', function () { return N($('m')) + ' ; ' + N($('mi')); });
+t('mkSvg', function () { return N(D.createElementNS(SVG, 'clipPath')); });
+t('mkSvgCase', function () { return N(D.createElementNS(SVG, 'CLIPPATH')); });
+t('mkSvgPrefix', function () { return N(D.createElementNS(SVG, 'svg:rect')); });
+t('mkHtmlNs', function () { return N(D.createElementNS(XH, 'DIV')) + ' ; ' + N(D.createElementNS(XH, 'div')) + ' ; ' + N(D.createElementNS(XH, 'x:div')); });
+t('mkNull', function () { return N(D.createElementNS(null, 'Foo')) + ' ; ' + N(D.createElementNS('', 'a')); });
+t('mkOther', function () { return N(D.createElementNS('urn:x', 'a')); });
+t('mkMath', function () { return N(D.createElementNS('http://www.w3.org/1998/Math/MathML', 'mi')); });
+t('mkPlainInSvg', function () { var e = D.createElement('clipPath'); $('s').appendChild(e); var r = N(e); e.remove(); return r; });
+t('mkSvgInHtml', function () { var e = D.createElementNS(SVG, 'clipPath'); $('host').appendChild(e); var r = N(e) + ' ' + $('host').innerHTML; e.remove(); return r; });
+t('badName', function () { return D.createElementNS(SVG, '1a'); });
+t('badPrefix', function () { return D.createElementNS(null, 'a:b'); });
+t('badXml', function () { return D.createElementNS(SVG, 'xml:a'); });
+t('badXmlns', function () { return D.createElementNS(SVG, 'xmlns:a'); });
+t('badColon', function () { return D.createElementNS(SVG, 'a:b:c'); });
+t('names', function () { return [':a', 'a:', '', 'a b', '_a', '-a', 'a>', '\u00e9', ':', 'a::b', '1:a', 'a:1', 'a.b-c', '_:a', 'a\u00a0b', 'a/b', '_a b', '_a>'].map(function (q) { try { var e = D.createElementNS('urn:x', q); return e.prefix + '|' + e.localName; } catch (x) { return x.name[0]; } }).join(','); });
+t('nsUndef', function () { return N(D.createElementNS(undefined, 'a')) + ' ; ' + N(D.createElementNS(XH, 'my-el')) + ' ; ' + N(D.createElement('A:b')); });
+t('nsArgs', function () { return D.createElementNS(SVG); });
+t('innerSvg', function () { var h = $('host'); h.innerHTML = '<svg><lineargradient id=q></lineargradient><FOREIGNOBJECT><P></P></FOREIGNOBJECT></svg>'; var r = N(h.firstChild.firstChild) + ' ; ' + N(h.firstChild.lastChild.firstChild) + ' ; ' + h.innerHTML; h.innerHTML = ''; return r; });
+t('innerOnSvg', function () { var e = D.createElementNS(SVG, 'g'); e.innerHTML = '<lineargradient/><div></div>'; return N(e.firstChild) + ' ; ' + e.childNodes.length + ' ; ' + e.outerHTML; });
+t('outerSvg', function () { return $('s').outerHTML; });
+t('attrCase', function () { var s = $('s'); return [s.getAttribute('viewbox'), s.getAttribute('viewBox'), s.hasAttribute('VIEWBOX'), s.attributes[1].name, s.attributes[1].localName, s.getAttributeNames().join('/')].join(','); });
+t('attrSet', function () { var e = D.createElementNS(SVG, 'g'), h = D.createElement('div'); e.setAttribute('FooBar', '1'); h.setAttribute('FooBar', '1'); return [e.getAttributeNames(), e.getAttribute('foobar'), e.getAttribute('FooBar'), h.getAttributeNames(), h.getAttribute('FOOBAR'), e.outerHTML].join(','); });
+t('attrXlink', function () { var a = $('u').attributes[1]; return [a.name, a.localName, a.prefix, a.namespaceURI, $('u').getAttribute('xlink:href'), $('u').getAttributeNS(XL, 'href'), $('u').hasAttributeNS(XL, 'href'), $('u').getAttributeNS(null, 'id'), $('s').attributes[0].namespaceURI].join(','); });
+t('attrSetNS', function () { var e = D.createElementNS(SVG, 'use'); e.setAttributeNS(XL, 'xlink:href', '#a'); e.setAttributeNS(null, 'Wide', '1'); var a = e.attributes[0]; var r = [a.name, a.localName, a.prefix, a.namespaceURI, e.getAttribute('xlink:href'), e.getAttributeNS(XL, 'href'), e.getAttributeNames(), e.outerHTML]; e.removeAttributeNS(XL, 'href'); return r.concat(e.attributes.length).join(','); });
+t('attrSetNSHtml', function () { var e = D.createElement('div'); e.setAttributeNS(null, 'FooBar', '1'); e.setAttribute('FooBar', '2'); return [e.getAttributeNames(), e.getAttribute('foobar'), e.getAttributeNS(null, 'FooBar'), e.outerHTML].join(','); });
+t('attrNsBad', function () { return D.createElement('div').setAttributeNS(null, 'a:b', '1'); });
+t('selType', function () { return ['clippath', 'clipPath', 'CLIPPATH', 'foreignObject', 'foreignobject', 'DIV', 'svg a', 'SVG', 'mi', 'MI'].map(function (q) { return D.querySelectorAll(q).length; }).join(','); });
+t('selAttr', function () { return ['[viewBox]', '[viewbox]', '[ID=p]', 'svg[id]', 'svg[ID]'].map(function (q) { return D.querySelectorAll(q).length; }).join(','); });
+t('byTag', function () { return ['clippath', 'clipPath', 'CLIPPATH', 'DIV', 'div', 'A', 'a', '*'].map(function (q) { return D.getElementsByTagName(q).length; }).join(','); });
+t('byTagNS', function () { return [[SVG, 'clipPath'], [SVG, 'clippath'], [SVG, '*'], ['*', 'a'], [XH, 'div'], [XH, 'DIV'], [null, '*'], ['', 'p']].map(function (q) { return D.getElementsByTagNameNS(q[0], q[1]).length; }).join(','); });
+t('matches', function () { return [$('c').matches('clipPath'), $('c').matches('clippath'), $('d').matches('DIV'), $('d').closest('foreignObject') === $('fo'), $('d').closest('foreignobject')].join(','); });
+t('clone', function () { var c = $('c').cloneNode(false), i = D.importNode($('c'), false); return N(c) + ' ; ' + N(i); });
+t('members', function () { var n = Object.getOwnPropertyNames(Element.prototype); return [n.slice(0, 6), Object.getOwnPropertyNames(Document.prototype).filter(function (k) { return /NS$/.test(k); }), Object.getOwnPropertyNames(Element.prototype).filter(function (k) { return /NS$/.test(k); }), Object.getOwnPropertyNames(Attr.prototype)].join(' | '); });
+t('desc', function () { var d = Object.getOwnPropertyDescriptor(Element.prototype, 'namespaceURI'), p = Object.getOwnPropertyDescriptor(Element.prototype, 'prefix'); return [typeof d.get, d.set, d.enumerable, typeof p.get, p.set].join(','); });
+t('nodeNs', function () { return [typeof Node.prototype.lookupNamespaceURI, $('c').lookupNamespaceURI(null), $('p').lookupNamespaceURI(null), $('p').isDefaultNamespace(XH), $('c').lookupPrefix(SVG), D.lookupNamespaceURI(null), $('p').lookupNamespaceURI('xml')].join(','); });
+t('kinds', function () { var x = X('<r><Kid/></r>'), h = X('<html xmlns="' + XH + '"/>', 'application/xhtml+xml'); return [$('p'), $('d'), $('m'), $('mi'), D.createElementNS(XH, 'DIV'), D.createElementNS(XH, 'div'), D.createElementNS(XH, 'x:div'), D.createElementNS(XH, 'my-el'), D.createElementNS(null, 'Foo'), D.createElementNS('urn:x', 'a'), D.createElementNS('http://www.w3.org/1998/Math/MathML', 'mi'), D.createElement('clipPath'), x.documentElement.firstChild, x.createElement('div'), x.createElementNS(XH, 'DiV'), x.createElementNS(XH, 'div'), h.createElement('div'), h.createElement('DiV'), D.implementation.createDocument(XH, 'a:html').documentElement, new Document().createElement('div'), D.createElementNS(SVG, 'nosuch'), D.createElementNS(SVG, 'CLIPPATH')].map(S).join(','); });
+t('nullTypes', function () { var e = D.createElementNS(null, 'a'); return [e.namespaceURI === null, e.prefix === null, $('p').prefix === null, D.createElementNS(SVG, 'svg:g').prefix].join(','); });
+t('ifaces', function () { return ['svg', 'g', 'path', 'a', 'title', 'script', 'style', 'foreignObject', 'nosuch'].map(function (n) { return S(D.createElementNS(SVG, n)); }).join(','); });
+t('ifaceWin', function () { return ['SVGSVGElement', 'SVGGraphicsElement', 'SVGPathElement', 'MathMLElement', 'XMLSerializer', 'XMLDocument', 'SVGElement'].map(function (n) { return typeof window[n]; }).join(','); });
+t('htmlOnSvg', function () { return Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop').get.call(D.createElementNS(SVG, 'g')); });
+t('svgStyle', function () { var g = D.createElementNS(SVG, 'g'); return [typeof g.style, typeof g.dataset, typeof g.focus, g.className === '' ? 'str' : S(g.className), typeof g.id, typeof g.title, typeof g.click].join(','); });
+t('xmlPrefix', function () { var e = X('<r xmlns:a="urn:a"><a:k a:x="1" y="2"/></r>'), k = e.documentElement.firstChild; return N(k) + ' ; ' + N(e.documentElement) + ' ; ' + [k.attributes[0].name, k.attributes[0].localName, k.attributes[0].namespaceURI, k.getAttribute('a:x'), k.getAttributeNS('urn:a', 'x'), e.documentElement.attributes[0].name, e.documentElement.attributes[0].namespaceURI, e.documentElement.outerHTML].join(','); });
+t('xmlDefault', function () { var e = X('<r xmlns="urn:d"><k/><K xmlns=""/></r>'), r = e.documentElement; return N(r.firstChild) + ' ; ' + N(r.lastChild) + ' ; ' + r.outerHTML; });
+t('xmlByTag', function () { var e = X('<r xmlns:a="urn:a"><a:k/><k/><K/></r>'); return ['a:k', 'k', 'K', '*'].map(function (q) { return e.getElementsByTagName(q).length; }).join(',') + ' ; ' + ['k', 'K', 'a|k', 'r > *'].map(function (q) { try { return e.querySelectorAll(q).length; } catch (x) { return x.name; } }).join(',') + ' ; ' + e.getElementsByTagNameNS('urn:a', 'k').length; });
+t('xmlMk', function () { var e = X('<r/>'); return N(e.createElement('DiV')) + ' ; ' + N(e.createElementNS(XH, 'DiV')) + ' ; ' + N(e.createElementNS(SVG, 'svg')); });
+t('xmlAttr', function () { var e = X('<r Aa="1"/>'), r = e.documentElement; r.setAttribute('Bb', '2'); return [r.getAttribute('aa'), r.getAttribute('Aa'), r.getAttributeNames(), r.outerHTML].join(','); });
+t('xmlInner', function () { var e = X('<r/>'), r = e.documentElement; r.innerHTML = '<Kid a="1"/>t<b></b>'; return N(r.firstChild) + ' ; ' + r.innerHTML + ' ; ' + r.childNodes.length; });
+t('xmlInnerBad', function () { var e = X('<r/>'); e.documentElement.innerHTML = '<a><b></a>'; return e.documentElement.innerHTML; });
+t('xmlHtmlEl', function () { var e = X('<r/>'), r = e.documentElement; r.appendChild(D.createElement('div')).appendChild(D.createElement('br')); r.firstChild.setAttribute('Foo', '<"&>'); r.firstChild.append('a<&>"b'); return N(r.firstChild) + ' ; ' + r.outerHTML; });
+t('xhtml', function () { var e = X('<html xmlns="' + XH + '"><body><P/><p>x<br/></p></body></html>', 'application/xhtml+xml'); var b = e.body; return N(b.firstChild) + ' ; ' + N(b.lastChild) + ' ; ' + N(e.createElement('DiV')) + ' ; ' + b.innerHTML + ' ; ' + e.querySelectorAll('P').length + e.querySelectorAll('p').length + e.getElementsByTagName('P').length; });
+t('svgDoc', function () { var e = X('<svg xmlns="' + SVG + '" viewBox="0 0 2 2"><linearGradient id="g"/><lineargradient/><path d="M0"/></svg>', 'image/svg+xml'), r = e.documentElement; return N(r) + ' ; ' + N(r.firstChild) + ' ; ' + N(r.childNodes[1]) + ' ; ' + N(e.createElement('g')) + ' ; ' + r.outerHTML; });
+t('createDoc', function () { return [XH, SVG, 'urn:x', null].map(function (ns) { var e = D.implementation.createDocument(ns, 'a:html'.slice(ns ? 0 : 2)); return N(e.documentElement) + '/' + N(e.createElement('DiV')); }).join(' ; '); });
+t('newDoc', function () { var e = new Document(); return N(e.createElement('DiV')) + ' ; ' + N(e.createElementNS(XH, 'p')); });
+t('htmlDoc', function () { var e = D.implementation.createHTMLDocument(''); return N(e.createElement('DiV')) + ' ; ' + N(e.createElementNS(SVG, 'clipPath')); });
+t('adoptCase', function () { var e = X('<r><Kid/></r>'), k = D.adoptNode(e.documentElement.firstChild); $('host').appendChild(k); var r = N(k) + ' ; ' + $('host').innerHTML + ' ; ' + D.querySelectorAll('Kid').length + D.querySelectorAll('kid').length; k.remove(); return r; });
+t('serType', function () { return [typeof XMLSerializer, S(new XMLSerializer()), XMLSerializer.length, Object.getOwnPropertyNames(XMLSerializer.prototype), XMLSerializer.prototype.serializeToString.length].join(','); });
+t('serCall', function () { return XMLSerializer(); });
+t('serArgs', function () { return new XMLSerializer().serializeToString(); });
+t('serBad', function () { return new XMLSerializer().serializeToString({}); });
+t('serHtml', function () { return new XMLSerializer().serializeToString($('p')); });
+t('serSvg', function () { return new XMLSerializer().serializeToString($('s')); });
+t('serMk', function () { var e = D.createElementNS(SVG, 'svg'); e.appendChild(D.createElementNS(SVG, 'path')).setAttribute('d', 'M0 <&"'); e.appendChild(D.createElement('br')); e.append('a<b>&"c', D.createComment('k')); return new XMLSerializer().serializeToString(e); });
+t('serXlink', function () { var e = D.createElementNS(SVG, 'use'); e.setAttributeNS(XL, 'xlink:href', '#a'); return new XMLSerializer().serializeToString(e) + ' ; ' + new XMLSerializer().serializeToString($('u')); });
+t('serNull', function () { var e = D.createElementNS(null, 'Foo'); e.appendChild(D.createElementNS('urn:x', 'x:bar')); return new XMLSerializer().serializeToString(e); });
+t('serText', function () { return new XMLSerializer().serializeToString(D.createTextNode('a<b>&"\u00a0')) + ' ; ' + new XMLSerializer().serializeToString(D.createComment('c')) + ' ; ' + new XMLSerializer().serializeToString(D.createDocumentFragment()); });
+t('serDoc', function () { return new XMLSerializer().serializeToString(X('<r a="1"><Kid/>t</r>')) + ' ; ' + new XMLSerializer().serializeToString(D.implementation.createHTMLDocument('T')) + ' ; ' + new XMLSerializer().serializeToString(D.implementation.createDocumentType('html', 'p', 's')); });
+t('serVoid', function () { var d = D.createElement('div'); d.innerHTML = '<br><img src=a><p></p><template><i></i></template><textarea>x</textarea>'; return new XMLSerializer().serializeToString(d); });
+t('xmlBadNs', function () { var e = X('<a><b></a>', 'text/xml'); return N(e.documentElement) + ' ; ' + S(e.documentElement); });
+t('xmlBadKid', function () { return N(X('<a><b></a>', 'text/xml').documentElement.firstElementChild); });
+resolve(out);

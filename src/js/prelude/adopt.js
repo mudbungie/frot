@@ -29,7 +29,7 @@
   function copy(from, fid, deep, pairs) {
     var kind = from.__frot_kind(fid), id;
     if (kind === 'element') {
-      id = g.__frot_create_element(from.__frot_tag(fid));
+      id = g.__frot_create_element.apply(null, from.__frot_ns(fid).concat(from.__frot_tag(fid)));
       from.__frot_attrs(fid).forEach(function (a) {
         g.__frot_set_attr(id, a[0], a[1]);
       });

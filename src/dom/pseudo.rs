@@ -74,7 +74,7 @@ impl Document {
             match self.element(n).map(|e| (e.name.as_str(), e)) {
                 Some(("select", select)) => return select.list_box(),
                 Some(("svg", _)) => return false,
-                Some(("foreignobject", _)) => return true,
+                Some(("foreignObject", _)) => return true,
                 Some(("math", _)) => return MATH_BOXES.contains(&el.name.as_str()),
                 _ => at = self.node(n).parent,
             }

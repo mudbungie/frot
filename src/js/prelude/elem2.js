@@ -88,7 +88,11 @@
   [proto, g.Document.prototype].forEach(function (P) {
     g.__frot_ifaceops(P, {
       getElementsByTagName: function getElementsByTagName(tag) {
-        return g.__frot_elems(query(this, String(tag)));
+        return g.__frot_elems(g.__frot_by_tag(slots(this).id, String(tag)));
+      },
+      getElementsByTagNameNS: function getElementsByTagNameNS(ns, local) {
+        ns = ns === null || ns === undefined || ns === '' ? null : String(ns);
+        return g.__frot_elems(g.__frot_by_tag_ns(slots(this).id, ns, String(local)));
       },
       getElementsByClassName: function getElementsByClassName(cls) {
         return g.__frot_elems(query(this, '.' + String(cls).trim().split(/\s+/).join('.')));

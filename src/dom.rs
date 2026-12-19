@@ -7,14 +7,20 @@
 
 pub type NodeId = u32;
 
+pub use ns::Ns;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attr {
     pub name: String,
     pub value: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An element: its namespace, prefix and local name exactly as whatever made
+/// it gave them (js.md §22) — nothing here lower-cases — and its attributes.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Element {
+    pub ns: Ns,
+    pub prefix: Option<Box<str>>,
     pub name: String,
     pub attrs: Vec<Attr>,
 }
@@ -236,6 +242,7 @@ mod form;
 mod hierarchy;
 pub mod live;
 mod mutate;
+mod ns;
 mod owner;
 mod parse;
 mod pseudo;

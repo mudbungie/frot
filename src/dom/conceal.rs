@@ -81,28 +81,28 @@
 use super::{Document, NodeId, NodeKind};
 use crate::tags;
 
-/// The SVG elements a UA knows (SVG 2 plus the filter primitives, lowercased
-/// as the arena keeps them). Any other element in SVG content renders nothing,
+/// The SVG elements a UA knows (SVG 2 plus the filter primitives, spelled as
+/// SVG spells them). Any other element in SVG content renders nothing,
 /// its subtree included (`bl-01b2`, Chrome 158: `<svg><foo>t</foo></svg>`
 /// paints no `t` and gives `<foo>` no box).
 fn svg_known(name: &str) -> bool {
     const KNOWN: &[&str] = &[
         "a",
         "animate",
-        "animatemotion",
-        "animatetransform",
+        "animateMotion",
+        "animateTransform",
         "circle",
-        "clippath",
+        "clipPath",
         "defs",
         "desc",
         "discard",
         "ellipse",
         "filter",
-        "foreignobject",
+        "foreignObject",
         "g",
         "image",
         "line",
-        "lineargradient",
+        "linearGradient",
         "marker",
         "mask",
         "metadata",
@@ -111,7 +111,7 @@ fn svg_known(name: &str) -> bool {
         "pattern",
         "polygon",
         "polyline",
-        "radialgradient",
+        "radialGradient",
         "rect",
         "script",
         "set",
@@ -121,7 +121,7 @@ fn svg_known(name: &str) -> bool {
         "switch",
         "symbol",
         "text",
-        "textpath",
+        "textPath",
         "title",
         "tspan",
         "use",
@@ -164,7 +164,7 @@ impl Document {
     /// know renders nothing, and text renders only inside a `<text>`
     /// (Chrome 158: text directly in `<svg>` or `<g>` is not painted).
     fn svg_swallows(&self, parent: NodeId, id: NodeId) -> bool {
-        if self.nearest(parent, &["svg", "math", "foreignobject"]) != Some("svg") {
+        if self.nearest(parent, &["svg", "math", "foreignObject"]) != Some("svg") {
             return false;
         }
         match &self.node(id).kind {

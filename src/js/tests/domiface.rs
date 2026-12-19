@@ -74,13 +74,7 @@ fn every_interface_is_a_subset_of_the_binarys_in_its_order() {
 fn an_element_implements_the_interface_the_binary_gives_its_tag() {
     let s = page();
     for (tag, want) in measured()["tags"].as_object().unwrap() {
-        // The arena keeps no namespace, so a created `svg` is SVGElement where
-        // the binary's HTML-namespace one is HTMLUnknownElement (identity.md §11).
-        let want = if tag == "svg" {
-            "SVGElement"
-        } else {
-            want.as_str().unwrap()
-        };
+        let want = want.as_str().unwrap();
         let got = s
             .eval(&format!(
                 "Object.getPrototypeOf(document.createElement('{tag}')).constructor.name"

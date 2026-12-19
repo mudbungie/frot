@@ -2820,7 +2820,7 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
 
 ### 17.3 What this does not solve (declared residuals)
 
-- **The arena keeps lower-cased local names and no namespace** (identity.md
+- *(Superseded by §22, `bl-5f05`.)* **The arena keeps lower-cased local names and no namespace** (identity.md
   §11, `bl-5f05`): in an XML document `Kid` reads `kid`, `createElement('DiV')`
   makes `div`, no element has `namespaceURI`, interfaces follow the tag
   (`[object HTMLDivElement]` where Firefox answers `Element`), `xmlns` is not
@@ -3076,3 +3076,144 @@ iterators are `Set Iterator`/`Map Iterator` exactly as Gecko's.
   `[]`: frot has no hit testing.
 - A bad `new`, call or Symbol argument throws in the engine's own words
   (identity.md §11, "Engine error messages").
+
+## 22. Namespaces (`bl-5f05`, 2026-12-18)
+
+**The invariant.** An element's namespace, prefix and local name are facts
+stored on it when it is made, by whatever made it, and never change. Nothing
+in the arena lower-cases a name and nothing asks where an element sits to
+learn what it is. Every other name a page or a view reads is derived from
+those three facts and the kind of document the element is in.
+
+Until now the arena kept a lower-cased local name and nothing else
+(`dom/parse.rs` threw away the namespace and the case html5ever had already
+worked out), and `bl-84d5` put SVG's camelCase back by tree position
+(`css/foreign_name.rs`: a 37-name table, consulted when an ancestor is
+`<svg>`). Position is the wrong fact, measured: an element made by
+`createElementNS(svgNS, 'clipPath')` is `clipPath` before it is inserted
+anywhere, and one made by `createElement('clipPath')` stays
+`clippath`/`CLIPPATH`/`HTMLUnknownElement` inside an `<svg>`.
+
+**Measured** on Firefox 153.0esr (identity.md §3.19 rig): `js/tests/ns/`,
+69 answers kept verbatim in `firefox153.json`. What the design rests on:
+
+| fact | Firefox 153.0esr |
+|---|---|
+| a parsed `<div>` inside `<foreignObject>` inside `<svg>` | `namespaceURI` XHTML, `tagName` `DIV` — the parser decides per element |
+| `createElementNS(svgNS, 'clipPath')`, detached | SVG, `localName`/`tagName` `clipPath` |
+| `createElementNS(svgNS, 'CLIPPATH')` | SVG, `CLIPPATH` kept, `[object SVGElement]` |
+| `createElementNS(svgNS, 'svg:rect')` | `prefix` `svg`, `localName` `rect`, `tagName` `svg:rect` |
+| `createElementNS(xhtmlNS, 'DIV')` | XHTML, `localName` `DIV` (kept), `[object HTMLUnknownElement]` |
+| `createElementNS(xhtmlNS, 'x:div')` | `prefix` `x`, `tagName` `X:DIV`, `[object HTMLDivElement]` |
+| `createElementNS(null, 'Foo')`, `('urn:x', 'a')` | `namespaceURI` null / `urn:x`, `[object Element]` |
+| `tagName` | the qualified name; upper-cased only for an XHTML-namespace element in an HTML document (`p` in an XHTML document) |
+| `createElement('DiV')` | HTML document: XHTML, `div`. `application/xhtml+xml` document: XHTML, `DiV`, `HTMLUnknownElement`. Any other XML document (`image/svg+xml` too): null namespace, `DiV`, `[object Element]` |
+| type selectors and `getElementsByTagName` in an HTML document | lower-cased against XHTML-namespace elements, exact against every other: `clipPath` 1, `clippath` 0, `DIV` 2, `MI` 0 |
+| an attribute of a non-HTML element | case kept (`viewBox`), matched exactly: `getAttribute('viewbox')` null, `[viewbox]` matches nothing |
+| `xlink:href` (parsed) | `name` `xlink:href`, `localName` `href`, `prefix` `xlink`, the XLink namespace |
+| XML document | `<a:k>` is `prefix` `a`, `localName` `k`, `tagName` `a:k`; `xmlns=""` is the null namespace; `getElementsByTagName('k')` matches the qualified name, `querySelectorAll('k')` the local name |
+| an XML element adopted into the page | still null-namespace `Kid`; serialized `<Kid></Kid>` |
+| `XMLSerializer`, `innerHTML`/`outerHTML` in an XML document | `xmlns` written where the namespace changes; an empty non-HTML element `<b/>`, an HTML void `<br />`, an empty HTML non-void `<p></p>`; text escapes `& < >`, attributes `& < > "` |
+
+### 22.1 The design, in the order it happens
+
+1. **The arena's `Element` is `{ ns, prefix, name, attrs }`.** `ns` is an
+   enum — `Html`, `Svg`, `MathMl`, `Null`, `Other(uri)` — so the three
+   namespaces every page has cost no allocation and compare as a tag;
+   `prefix` is `None` almost always. `name` is the local name, exactly.
+2. **Whoever makes an element decides its case, once.** The HTML parser
+   lower-cases HTML names and adjusts SVG's (`foreignObject`); html5ever has
+   always done both, and `dom/parse.rs` now keeps what it is given, with the
+   namespace. The XML parser keeps everything. `createElement` lower-cases on
+   an HTML document and nowhere else, and takes its namespace from the
+   document (XHTML for an HTML or `application/xhtml+xml` document, else
+   null). `createElementNS` validates the qualified name (Firefox's
+   `InvalidCharacterError` and `NamespaceError`) and stores it as given.
+   Cloning, importing and adopting copy the three facts.
+3. **Everything else is a query over those facts.**
+   - *Foreign content* (`css::foreign`) is `ns != Html`. The ancestor walk and
+     `css/foreign_name.rs` with its table are deleted; the views print
+     `name`.
+   - *`tagName`/`nodeName`* is `prefix:name`, upper-cased iff the namespace
+     is XHTML and the element's document is an HTML document.
+   - *The interface* is chosen by namespace then name: XHTML → the
+     `HTML…Element` of the name (`HTMLUnknownElement` for a name that is not
+     an HTML element's, case included); SVG → `SVGElement`; MathML →
+     `MathMLElement`; anything else → `Element`.
+   - *A name in a selector or `getElementsByTagName`* is compared lower-cased
+     with an XHTML-namespace element and exactly with any other element. A
+     type selector keeps both spellings (`Simple::Type(lower, written)`), and
+     the cascade's rule index files it under the lower-cased one.
+     `getElementsByTagName` compares the qualified name (`a:k`) and
+     `getElementsByTagNameNS` the namespace and local name, each one walk in
+     `dom/ns.rs` — neither is a selector, so a name no selector could spell
+     (`a:k`, `x.y`) is found.
+4. **Attributes follow the same rule.** `Attr` is `{ ns, name, value }` with
+   `name` the qualified name as made; `localName` and `prefix` are the two
+   sides of its colon when it has a namespace, and the whole name when it has
+   none. `setAttribute`/`getAttribute` lower-case the name they are given
+   only on an XHTML-namespace element of an HTML document.
+5. **Serialization reads the document kind.** An HTML document writes the
+   stored names with the HTML rules it has (no `xmlns`). An XML document —
+   and `XMLSerializer` on any node — writes XML: a namespace declaration
+   wherever an element's namespace is not the one in scope, `<b/>` for an
+   empty element outside the XHTML namespace, `<br />` for an HTML void
+   element. `innerHTML` assigned in an XML document is parsed as XML.
+
+Rust code that matches an element by name (`el.name == "div"`, about 350
+sites) is untouched and stays right for HTML elements, whose names are still
+lower-case. The eleven literals that name an SVG element in lower case
+(`"foreignobject"`, `"clippath"`, `"lineargradient"`… in `tags.rs`,
+`dom/conceal.rs`, `dom/pseudo.rs`, `css/lang.rs`, `ax/role/svg.rs`) are
+respelled as SVG spells them.
+
+**The views.** `--out dom` and `--out bboxes` print the stored name. For a
+parsed page nothing changes — the parser's names are what `bl-84d5` already
+printed. Only script-made elements differ, toward Firefox: one made by
+`createElementNS(svgNS, 'clipPath')` prints `clipPath` wherever it is, and
+an HTML `foreignobject` a script puts under `<svg>` stays lower-case. No
+field is added; the namespace itself is not printed.
+
+### 22.2 The build, in four steps
+
+Steps 1 and 2 landed as `bl-5f05`; 3 and 4 are their own balls, in this order:
+
+1. **The stored facts** (`bl-a37c`): `ns`/`prefix` on `Element`, both
+   parsers keeping names, `foreign` as a query, `foreign_name.rs` deleted;
+   `namespaceURI`, `prefix`, `localName`, `tagName`; `createElementNS` and
+   `createElement` by document kind; the interface by namespace; type
+   selectors by the rule in 22.1 step 3 (they would otherwise stop matching
+   `clipPath` the moment its name is stored as spelled).
+2. **Matching by tag name** (`bl-50d4`): `getElementsByTagName` by
+   qualified name and `getElementsByTagNameNS`.
+3. **Attributes** (`bl-a584`): case kept and `ns` on `Attr`; `getAttributeNS`,
+   `setAttributeNS`, `hasAttributeNS`, `removeAttributeNS`; `Attr`'s
+   `namespaceURI`/`prefix`/`localName`; attribute selectors.
+4. **XML serialization** (`bl-6c03`): `innerHTML`/`outerHTML` in an XML document, both
+   directions, and `XMLSerializer`.
+
+### 22.3 What this does not solve (declared residuals)
+
+- **SVG has one interface.** Firefox gives each SVG element its own
+  (`SVGSVGElement`, `SVGClipPathElement`, `SVGAElement`… — about seventy);
+  frot answers `SVGElement` for all of them. So `svgNames` still reads
+  `[object SVGElement]` for a parsed `<svg>` root. `MathMLElement` exists
+  and has no members of its own.
+- **An XHTML-namespace element of an XML document is matched as in an HTML
+  one** — a selector's name lower-cased. The arena does not know what kind
+  of document a node is in; the wrapper does (js.md §17).
+- **A fragment's context element is always taken as HTML.**
+  `svgElement.innerHTML = '<lineargradient/>'` makes an HTML
+  `lineargradient`, where Firefox parses in SVG context (`linearGradient`).
+  Markup that opens its own `<svg>` is adjusted as before.
+- **The XML error document is a lone `parsererror`** in its namespace, with
+  no `sourcetext` child.
+- **Name comparisons in Rust are still namespace-blind.** `el.name == "a"`
+  is true of an SVG `<a>`, a `<title>` in an `<svg>`, and a null-namespace
+  `a` of an XML document, exactly as before; only the code that already asked
+  "is this foreign content?" now gets the stored answer.
+- **`lookupNamespaceURI`, `lookupPrefix`, `isDefaultNamespace`,
+  `createAttributeNS`, `getAttributeNodeNS`, `setAttributeNodeNS`** are not
+  built.
+- **A page served as XML is still parsed as HTML.** Only a second document
+  (js.md §17) is ever an XML document.

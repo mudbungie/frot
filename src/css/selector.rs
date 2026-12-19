@@ -12,7 +12,7 @@ use super::attrsel::AttrTest;
 use super::nth::Nth;
 use super::state::State;
 use super::{has, lang, shadow};
-use crate::dom::{Document, Element, NodeId, NodeKind};
+use crate::dom::{Document, Element, NodeId, NodeKind, Ns};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Combinator {
@@ -33,7 +33,7 @@ pub enum Pseudo {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Simple {
     Universal,
-    Type(String),
+    Type(String, String),
     Class(String),
     Id(String),
     /// `[name]`, or `[name OP value]` when `test` is present
@@ -133,7 +133,7 @@ impl Selector {
                         let Specificity(a, b, c) = most.unwrap_or_default();
                         s = Specificity(s.0 + a, s.1 + b + 1, s.2 + c);
                     }
-                    Simple::Type(_) => s.2 += 1,
+                    Simple::Type(..) => s.2 += 1,
                     Simple::Is(list)
                     | Simple::Not(list)
                     | Simple::Has(list)
@@ -194,7 +194,7 @@ fn compound_matches(c: &Compound, cx: Context, id: NodeId, el: &Element) -> bool
             Simple::Slotted(list) => shadow::slotted(cx, id, list),
             Simple::Universal => true,
             Simple::Unsupported | Simple::Never => false,
-            Simple::Type(t) => el.name == *t,
+            Simple::Type(lower, exact) => el.name == *if el.ns == Ns::Html { lower } else { exact },
             Simple::Class(cl) => class_list(el).contains(&cl.as_str()),
             Simple::Id(id) => el.attr("id") == Some(id.as_str()),
             Simple::Attr { name, test } => el

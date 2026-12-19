@@ -29,13 +29,16 @@ fn split_top_respects_quotes_and_parens() {
 #[test]
 fn simple_selector_kinds() {
     assert_eq!(simples("*"), vec![Simple::Universal]);
-    assert_eq!(simples("DIV"), vec![Simple::Type("div".into())]);
+    assert_eq!(
+        simples("DIV"),
+        vec![Simple::Type("div".into(), "DIV".into())]
+    );
     assert_eq!(simples(".a_b"), vec![Simple::Class("a_b".into())]);
     assert_eq!(simples("#x-1"), vec![Simple::Id("x-1".into())]);
     assert_eq!(
         simples("div.a#i"),
         vec![
-            Simple::Type("div".into()),
+            Simple::Type("div".into(), "div".into()),
             Simple::Class("a".into()),
             Simple::Id("i".into()),
         ]

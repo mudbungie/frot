@@ -59,6 +59,7 @@ mod net;
 mod netbudget;
 mod newrequired;
 mod nodeiter;
+mod ns;
 mod perf;
 mod persona_gold;
 mod range;

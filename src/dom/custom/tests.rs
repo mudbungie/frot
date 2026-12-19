@@ -6,7 +6,7 @@ fn connected_is_rooted_at_the_document() {
     let p = doc.find_by_tag("p")[0];
     assert!(doc.connected(p));
     assert!(doc.connected(Document::ROOT));
-    let made = doc.create_element("i");
+    let made = doc.create_element(crate::dom::Ns::Html, None, "i");
     assert!(!doc.connected(made));
     doc.insert_child(p, made, None).unwrap();
     assert!(doc.connected(made));

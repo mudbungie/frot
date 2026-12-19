@@ -14,7 +14,7 @@
   var iface = g.__frot_iface;
   var D = g.Document;
   var XMLDocument = g.__frot_extends(iface('XMLDocument'), D);
-  var HTML = 'text/html';
+  var HTML = 'text/html', XHTML = 'http://www.w3.org/1999/xhtml';
 
   function argc(at, need, got) {
     if (got < need)
@@ -49,12 +49,13 @@
     var r = g.__frot_parse_html(String(html), dsd);
     return made(wrap(r[0]), HTML, url, ready || 'uninitialized', r[1] ? 'BackCompat' : 'CSS1Compat');
   }
-  // An element's qualified name: an SVG/MathML element's as the DOM spells it,
-  // else upper-cased in an HTML document only.
+  // An element's qualified name — its prefix and local name as stored —
+  // upper-cased only for an XHTML-namespace element of an HTML document
+  // (js.md §22).
   function qname(id) {
-    var tag = g.__frot_tag(id), doc = g.__frot_owner(id);
-    var html = doc === g.__frot_document || info(wrap(doc)).type === HTML;
-    return g.__frot_foreign_name(id) || (html ? tag.toUpperCase() : tag);
+    var n = g.__frot_ns(id), q = (n[1] ? n[1] + ':' : '') + g.__frot_tag(id), doc = g.__frot_owner(id);
+    var html = n[0] === XHTML && (doc === g.__frot_document || info(wrap(doc)).type === HTML);
+    return html ? q.replace(/[a-z]+/g, function (c) { return c.toUpperCase(); }) : q;
   }
   [['__frot_docinfo', info], ['__frot_qname', qname]].forEach(function (p) {
     Object.defineProperty(g, p[0], { value: p[1], configurable: true });
@@ -126,8 +127,7 @@
     var d = made(wrap(id != null ? id : g.__frot_create_document()), type, url, 'complete', null,
       XMLDocument.prototype);
     if (id == null) {
-      var e = d.appendChild(d.createElement('parsererror'));
-      e.setAttribute('xmlns', 'http://www.mozilla.org/newlayout/xml/parsererror.xml');
+      var e = d.appendChild(d.createElementNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror'));
       e.textContent = 'XML Parsing Error: not well-formed';
     }
     return d;

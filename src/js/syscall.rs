@@ -183,10 +183,6 @@ fn reads<'js>(ctx: &Ctx<'js>, g: &rquickjs::Object<'js>, h: &Host) -> rquickjs::
 /// the three that can make a `<script>` runnable are [`insert`]'s.
 fn mutations<'js>(ctx: &Ctx<'js>, g: &rquickjs::Object<'js>, h: &Host) -> rquickjs::Result<()> {
     let doc = &h.doc;
-    bind!(ctx, g, "__frot_create_element", {
-        let d = doc.clone();
-        move |name: String| d.borrow_mut().create_element(&name)
-    });
     bind!(ctx, g, "__frot_create_text", {
         let d = doc.clone();
         move |text: String| d.borrow_mut().create_text(&text)

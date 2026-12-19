@@ -53,15 +53,34 @@ pub(super) fn install<'js>(
         let d = doc.clone();
         move |url: String| crate::base::base_url(&d.borrow(), &url).map_or(url, String::from)
     });
-    // An element's name as the DOM spells it in SVG/MathML content (camelCase
-    // `foreignObject`, never upper-cased), `null` for an HTML element.
-    bind!(ctx, g, "__frot_foreign_name", {
+    // A detached element of this namespace URI, prefix and local name.
+    bind!(ctx, g, "__frot_create_element", {
+        let d = doc.clone();
+        move |ns: Option<String>, prefix: Option<String>, name: String| {
+            let ns = crate::dom::Ns::of(ns.as_deref().unwrap_or_default());
+            d.borrow_mut().create_element(ns, prefix.as_deref(), &name)
+        }
+    });
+    // An element's [namespace URI, prefix], each `null` when it has none
+    // (js.md §22); its local name is `__frot_tag`.
+    bind!(ctx, g, "__frot_ns", {
         let d = doc.clone();
         move |id: u32| {
             let doc = d.borrow();
-            doc.element(id)
-                .and_then(|el| crate::css::foreign_name(&doc, id, el))
-                .map(str::to_string)
+            let el = doc.element(id);
+            let ns = el.and_then(|e| e.ns.uri()).map(String::from);
+            vec![ns, el.and_then(|e| e.prefix.as_deref()).map(String::from)]
+        }
+    });
+    // getElementsByTagName and getElementsByTagNameNS (`dom/ns.rs`).
+    bind!(ctx, g, "__frot_by_tag", {
+        let d = doc.clone();
+        move |id: u32, qname: String| d.borrow().by_qualified_name(id, &qname)
+    });
+    bind!(ctx, g, "__frot_by_tag_ns", {
+        let d = doc.clone();
+        move |id: u32, ns: Option<String>, local: String| {
+            d.borrow().by_local_name(id, ns.as_deref(), &local)
         }
     });
     bind!(ctx, g, "__frot_template_source", {

@@ -63,8 +63,9 @@
   // `Object.getPrototypeOf(document.createElement(tag))` for each tag (never
   // from the specification). The '' row is the tags that are plain HTMLElement;
   // a tag in no row is HTMLUnknownElement, and one with a hyphen (a custom
-  // element name) is plain HTMLElement. The arena keeps local names only, so an
-  // element's namespace is unknown: `svg` alone is SVGElement (identity.md §11).
+  // element name) is plain HTMLElement. That is the XHTML namespace's table;
+  // an element of another namespace takes that namespace's one interface, or
+  // `Element` (js.md §22).
   var TAGS = {
     '': 'section article nav header footer main b i em strong code noscript summary dt dd small sub sup u s ' +
       'abbr cite dfn kbd mark ruby rt rp samp var wbr bdi bdo address aside figure figcaption hgroup search ' +
@@ -91,7 +92,10 @@
       byTag[tag] = C.prototype;
     });
   });
-  byTag.svg = sub('SVGElement', Element).prototype;
+  var XHTML = 'http://www.w3.org/1999/xhtml', FOREIGN = {
+    'http://www.w3.org/2000/svg': sub('SVGElement', Element).prototype,
+    'http://www.w3.org/1998/Math/MathML': sub('MathMLElement', Element).prototype,
+  };
   delete byTag[''];
 
   // --- One wrapper per node (bl-78cb) ----------------------------------------
@@ -107,10 +111,10 @@
     return w;
   }
   function protoOf(id) {
-    var tag = g.__frot_tag(id);
-    return tag == null
-      ? g.__frot_shadow_info(id) ? g.ShadowRoot.prototype : KIND[g.__frot_kind(id)]
-      : byTag[tag] || (tag.indexOf('-') < 0 ? g.HTMLUnknownElement : HTMLElement).prototype;
+    var tag = g.__frot_tag(id), ns = g.__frot_ns(id)[0];
+    if (tag == null) return g.__frot_shadow_info(id) ? g.ShadowRoot.prototype : KIND[g.__frot_kind(id)];
+    if (ns !== XHTML) return FOREIGN[ns] || Element.prototype;
+    return byTag[tag] || (tag.indexOf('-') < 0 ? g.HTMLUnknownElement : HTMLElement).prototype;
   }
   function wrap(id) {
     if (id === null || id === undefined) return null;

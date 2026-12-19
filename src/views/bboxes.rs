@@ -76,7 +76,7 @@ fn emit(
     match layout.rect(id) {
         Some(rect) => out.push(json!({
             "i": ordinals[id as usize],
-            "tag": crate::css::foreign_name(doc, id, el).unwrap_or(&el.name),
+            "tag": el.name,
             "rect": rect,
             "text": direct_text(doc, id, styles),
         })),

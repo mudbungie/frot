@@ -24,7 +24,7 @@
 //! Unicode bidi classes that agrees on letters, which is what decides.
 
 use super::selector::ancestors;
-use crate::dom::{Document, Element, NodeId, NodeKind, WalkEvent};
+use crate::dom::{Document, Element, NodeId, NodeKind, Ns, WalkEvent};
 
 /// The element's language, as written ([module docs](self)).
 pub fn language(doc: &Document, id: NodeId) -> Option<String> {
@@ -129,17 +129,10 @@ fn chain(doc: &Document, id: NodeId) -> impl Iterator<Item = (NodeId, &Element)>
         .chain(ancestors(doc, id))
 }
 
-/// Whether the element at `id` is an SVG or MathML element: an `<svg>` or a
-/// `<math>`, or inside one with no `<foreignObject>` between.
+/// Whether the element at `id` is foreign content — any element outside the
+/// HTML namespace. A stored fact of the element (js.md §22), not its position.
 pub fn foreign(doc: &Document, id: NodeId) -> bool {
-    for (n, e) in chain(doc, id) {
-        match e.name.as_str() {
-            "svg" | "math" => return true,
-            "foreignobject" if n != id => return false,
-            _ => {}
-        }
-    }
-    false
+    doc.element(id).is_some_and(|e| e.ns != Ns::Html)
 }
 
 #[cfg(test)]

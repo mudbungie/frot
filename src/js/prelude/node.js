@@ -101,7 +101,7 @@
       var shadow = g.__frot_shadow(id);
       if (g.__frot_shadow_info(id)) throw g.__frot_domerror('NotSupportedError', 'Operation is not supported');
       var copy = wrap(
-        kind === 'element' ? g.__frot_create_element(g.__frot_tag(id))
+        kind === 'element' ? g.__frot_create_element.apply(null, g.__frot_ns(id).concat(g.__frot_tag(id)))
           : kind === 'document-fragment' ? g.__frot_create_fragment()
             : kind === 'comment' ? g.__frot_create_comment(g.__frot_text(id))
               : kind === 'doctype' ? g.__frot_copy_node(id)

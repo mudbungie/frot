@@ -181,7 +181,9 @@ fn parse_compound(s: &str) -> Option<Compound> {
                 if name.is_empty() {
                     return None;
                 }
-                simples.push(Simple::Type(name.to_ascii_lowercase()));
+                // Lower-cased, which an HTML element is matched by, and as
+                // written, which any other element is (js.md §22).
+                simples.push(Simple::Type(name.to_ascii_lowercase(), name));
                 i = n;
             }
         }

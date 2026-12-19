@@ -94,12 +94,14 @@ fn mutations_build_relink_and_detach_nodes() {
     let s = sess("<html><body></body></html>");
     s.eval("globalThis.body = __frot_query(__frot_document, 'body')[0]")
         .unwrap();
-    // create_element lowercases; set_attr + insert_child splice it in.
-    s.eval("globalThis.d = __frot_create_element('DIV')")
+    // create_element stores its name; set_attr + insert_child splice it in.
+    s.eval("globalThis.d = __frot_create_element('urn:x', 'p', 'Div')")
         .unwrap();
+    assert_eq!(s.eval("__frot_ns(d).join()").unwrap(), "urn:x,p");
+    assert_eq!(s.eval("__frot_ns(__frot_document).join()").unwrap(), ",");
     s.eval("__frot_set_attr(d, 'ID', 'main')").unwrap();
     s.eval("__frot_insert_child(body, d, null)").unwrap();
-    assert_eq!(s.eval("__frot_tag(d)").unwrap(), "div");
+    assert_eq!(s.eval("__frot_tag(d)").unwrap(), "Div");
     assert_eq!(s.eval("__frot_attr(d, 'id')").unwrap(), "main");
     // create_text + set_text, then splice under d.
     s.eval("globalThis.t = __frot_create_text('old')").unwrap();

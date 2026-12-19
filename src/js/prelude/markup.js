@@ -73,8 +73,8 @@
     if (kind === 'comment') return '<!--' + g.__frot_text(id) + '-->';
     // Text — and the doctype, whose text is '', so it needs no case of its own.
     if (kind !== 'element') return raw ? g.__frot_text(id) : esc(g.__frot_text(id), false);
-    var tag = g.__frot_tag(id);
-    var name = g.__frot_foreign_name(id) || tag; // `foreignObject` in SVG
+    var tag = g.__frot_tag(id), prefix = g.__frot_ns(id)[1];
+    var name = (prefix ? prefix + ':' : '') + tag;
     var attrs = g.__frot_attrs(id);
     var out = '<' + name;
     var is = g.__frot_is_value(id);

@@ -17,14 +17,16 @@ impl Document {
         self.generation
     }
 
-    /// Append a detached element node (no parent) and return its id. A
+    /// Append a detached element node (no parent) and return its id; the
+    /// namespace, prefix and name are stored as given (js.md §22). An HTML
     /// `<template>` comes with its empty contents, so every template owns a
     /// fragment however it was made (js.md §15).
-    pub fn create_element(&mut self, name: &str) -> NodeId {
-        let name = name.to_ascii_lowercase();
-        let template = name == "template";
+    pub fn create_element(&mut self, ns: Ns, prefix: Option<&str>, name: &str) -> NodeId {
+        let template = ns == Ns::Html && name == "template";
         let id = self.append_node(NodeKind::Element(Element {
-            name,
+            ns,
+            prefix: prefix.map(Into::into),
+            name: name.into(),
             attrs: Vec::new(),
         }));
         if template {

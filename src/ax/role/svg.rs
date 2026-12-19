@@ -12,8 +12,7 @@
 //!   (even an empty one), or an author name (`aria-label`, `aria-labelledby`,
 //!   `title`). Undescribed, it has no role and its children stand in for it.
 //!
-//! The DOM carries no namespace, so the rules are keyed on tag names; all of
-//! [`PARTS`] are SVG-only names.
+//! The rules are keyed on tag names; all of [`PARTS`] are SVG-only names.
 //!
 //! "Exposed" reads the cascade when the tree has one (`bl-1c54`): `<svg
 //! aria-label=s><text style="display:none">x</text></svg>` is an `img`, and
@@ -112,7 +111,7 @@ fn exposes(doc: &Document, id: NodeId, styles: Option<&Styles>) -> bool {
         // 158): `<svg><foreignObject><div>t</div></foreignObject></svg>` is a
         // `graphics-document`; empty, or its text `visibility:hidden`, an `img`.
         let html_text = |t: &String| {
-            !t.trim().is_empty() && shown(id) && context::has_ancestor(doc, c, &["foreignobject"])
+            !t.trim().is_empty() && shown(id) && context::has_ancestor(doc, c, &["foreignObject"])
         };
         matches!(&doc.node(c).kind, NodeKind::Text(t) if html_text(t))
             || element(doc, c).is_some_and(|el| {

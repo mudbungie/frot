@@ -17,7 +17,7 @@ const DOC: NodeId = Document::ROOT;
 #[test]
 fn only_a_document_or_an_element_takes_children() {
     let (mut doc, doctype, _, body) = page();
-    let el = doc.create_element("b");
+    let el = doc.create_element(crate::dom::Ns::Html, None, "b");
     let text = doc.create_text("t");
     let comment = doc.create_comment("c");
     for (parent, name) in [
@@ -45,7 +45,7 @@ fn a_node_never_goes_under_itself_or_its_descendant() {
     // it gets there; under a detached element it is refused for what it is.
     assert_eq!(doc.insert_child(body, DOC, None), ancestor);
     assert_eq!(doc.insert_child(DOC, DOC, None), ancestor);
-    let loose = doc.create_element("div");
+    let loose = doc.create_element(crate::dom::Ns::Html, None, "div");
     assert_eq!(
         doc.insert_child(loose, DOC, None),
         Err("May not add a Document as a child".into())
@@ -79,7 +79,7 @@ fn a_document_holds_one_element_and_one_doctype_doctype_first() {
     let (mut doc, doctype, html, _) = page();
     let one_el = Err("Cannot have more than one Element child of a Document".to_string());
     let one_dt = Err("Cannot have more than one DocumentType child of a Document".to_string());
-    let div = doc.create_element("div");
+    let div = doc.create_element(crate::dom::Ns::Html, None, "div");
     assert_eq!(doc.insert_child(DOC, div, None), one_el);
     // A node already there counts against itself, as in the binary.
     assert_eq!(doc.insert_child(DOC, html, None), one_el);
@@ -109,7 +109,7 @@ fn a_document_holds_one_element_and_one_doctype_doctype_first() {
 #[test]
 fn a_replacement_is_judged_without_the_node_it_replaces() {
     let (mut doc, doctype, html, body) = page();
-    let other = doc.create_element("html");
+    let other = doc.create_element(crate::dom::Ns::Html, None, "html");
     assert_eq!(doc.refusal(DOC, other, None, Some(html)), None);
     assert_eq!(
         doc.refusal(DOC, other, None, Some(doctype)).as_deref(),
@@ -139,7 +139,10 @@ fn a_replacement_is_judged_without_the_node_it_replaces() {
 fn a_fragment_is_judged_by_its_children() {
     let (mut doc, doctype, html, body) = page();
     let frag = doc.create_fragment();
-    let (a, b) = (doc.create_element("a"), doc.create_element("b"));
+    let (a, b) = (
+        doc.create_element(crate::dom::Ns::Html, None, "a"),
+        doc.create_element(crate::dom::Ns::Html, None, "b"),
+    );
     assert_eq!(doc.insert_child(frag, a, None), Ok(()));
     assert_eq!(
         doc.insert_child(frag, doctype, None),

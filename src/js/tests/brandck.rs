@@ -13,11 +13,6 @@ const CAPTURE: &str = include_str!("brandck/firefox153.json");
 const SWEEP: &str = include_str!("brandck/sweep.js");
 const SWEEP_CAPTURE: &str = include_str!("brandck/sweep153.json");
 
-/// The key frot answers differently, a declared residual, with what frot
-/// answers: the arena keeps no namespace, so a created SVG `g` is an HTML
-/// element (identity.md §11, `bl-5f05`).
-const DECLARED: [(&str, &str); 1] = [("htmlOnSvg", "0")];
-
 /// What the sweep finds frot answering differently (js.md §20 "Not solved"):
 /// `DOMException` is the engine's own class and `forEach` Array's, each with
 /// the engine's message; the [LegacyLenientThis] handlers throw (`bl-0fc8`).
@@ -54,13 +49,7 @@ fn every_captured_receiver_check_matches_firefox_153() {
         .as_object()
         .unwrap()
         .iter()
-        .filter(|(k, v)| {
-            let frot = DECLARED
-                .iter()
-                .find(|d| d.0 == k.as_str())
-                .map(|d| Value::from(d.1));
-            got[k.as_str()] != frot.unwrap_or_else(|| (*v).clone())
-        })
+        .filter(|(k, v)| got[k.as_str()] != **v)
         .map(|(k, v)| format!("{k}: got {} want {v}", got[k.as_str()]))
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

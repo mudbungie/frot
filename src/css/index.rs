@@ -103,7 +103,16 @@ impl<'a> Index<'a> {
         for cl in el.attr("class").unwrap_or_default().split_whitespace() {
             out.extend(self.classes.get(cl).into_iter().flatten());
         }
-        out.extend(self.tags.get(el.name.as_str()).into_iter().flatten());
+        // Type rules are filed lower-cased; only a camelCase (SVG) name needs
+        // folding to find its bucket.
+        let folded;
+        let tag = if el.name.bytes().any(|b| b.is_ascii_uppercase()) {
+            folded = el.name.to_ascii_lowercase();
+            &folded
+        } else {
+            &el.name
+        };
+        out.extend(self.tags.get(tag.as_str()).into_iter().flatten());
         out.sort_by_key(|c| c.seq);
         out
     }
@@ -121,7 +130,7 @@ fn key(compound: &Compound) -> Key<'_> {
         match s {
             Simple::Id(v) => return Key::Id(v),
             Simple::Class(v) => class = Some(v.as_str()),
-            Simple::Type(v) => tag = Some(v.as_str()),
+            Simple::Type(lower, _) => tag = Some(lower.as_str()),
             _ => {}
         }
     }

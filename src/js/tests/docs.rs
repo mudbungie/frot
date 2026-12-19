@@ -15,31 +15,16 @@ const PROBE: &str = include_str!("docs/probe.js");
 const PAGE: &str = include_str!("docs/page.html");
 const CAPTURE: &str = include_str!("docs/firefox153.json");
 
-/// The arena keeps lower-cased local names and no namespace (js.md §17,
-/// "What this does not solve"): an XML document's names lose their case, an
-/// element has no `namespaceURI`, its interface follows its tag alone, and
-/// markup serializes as HTML.
-const DECLARED: [(&str, &str); 6] = [
-    (
-        "xmlNames",
-        "kid | kid |  | <root><kid>t</kid><b></b></root>",
-    ),
-    ("xmlBadNs", "undefined"),
+/// Declared (js.md §22.2 steps 3 and 4, §22.3): an XML document's markup
+/// still serializes as HTML, an attribute name is still lower-cased, and SVG
+/// has one interface.
+const DECLARED: [(&str, &str); 2] = [
+    ("xmlNames", "Kid | Kid |  | <root><Kid>t</Kid><b></b></root>"),
     (
         "svgNames",
-        " | [object SVGElement] | linearGradient | <svg viewbox=\"0 0 2 2\"><linearGradient \
-         id=\"g\"></linearGradient><path d=\"M0\"></path></svg>",
+        "http://www.w3.org/2000/svg | [object SVGElement] | linearGradient | <svg \
+         viewbox=\"0 0 2 2\"><linearGradient id=\"g\"></linearGradient><path d=\"M0\"></path></svg>",
     ),
-    (
-        "createDocNames",
-        "div | div | [object HTMLDivElement] | [object HTMLUnknownElement]",
-    ),
-    (
-        "createDocNsNames",
-        "undefined,[object HTMLHtmlElement] ; undefined,[object HTMLHtmlElement] ; \
-         undefined,[object HTMLHtmlElement]",
-    ),
-    ("newDocNames", "div"),
 ];
 
 #[test]

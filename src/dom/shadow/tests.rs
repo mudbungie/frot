@@ -70,7 +70,7 @@ fn attach_refuses_as_firefox_does_and_reuses_a_declarative_root() {
         doc.attach_shadow(init(d, false)),
         Err("Unable to re-attach to existing ShadowDOM")
     );
-    let a = doc.create_element("a");
+    let a = doc.create_element(crate::dom::Ns::Html, None, "a");
     assert_eq!(
         doc.attach_shadow(init(a, false)),
         Err("Unable to attach ShadowDOM")
@@ -80,7 +80,7 @@ fn attach_refuses_as_firefox_does_and_reuses_a_declarative_root() {
         doc.attach_shadow(init(text, false)),
         Err("Unable to attach ShadowDOM")
     );
-    let x = doc.create_element("x-y");
+    let x = doc.create_element(crate::dom::Ns::Html, None, "x-y");
     let r = doc.attach_shadow(init(x, false)).unwrap();
     assert_eq!(doc.tree_root(r), r);
     assert!(!doc.connected(r));

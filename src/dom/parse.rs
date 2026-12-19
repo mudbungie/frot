@@ -4,7 +4,7 @@
 use html5ever::tendril::TendrilSink;
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
 
-use super::{Attr, Document, Element, NodeId, NodeKind};
+use super::{Attr, Document, Element, NodeId, NodeKind, Ns};
 
 impl Document {
     pub fn parse(html: &str) -> Self {
@@ -59,7 +59,9 @@ impl Document {
 pub(super) fn node_data_to_kind(data: &NodeData) -> NodeKind {
     match data {
         NodeData::Element { name, attrs, .. } => NodeKind::Element(Element {
-            name: name.local.to_string().to_ascii_lowercase(),
+            ns: Ns::of(&name.ns),
+            prefix: name.prefix.as_ref().map(|p| (**p).into()),
+            name: name.local.to_string(),
             attrs: attrs
                 .borrow()
                 .iter()

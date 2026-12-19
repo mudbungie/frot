@@ -91,7 +91,7 @@ pub const BLOCK_TAGS: &[&str] = &[
     // this is per-element rather than per-text-node: `<text>A<tspan>B</tspan>C`
     // is one line "ABC" in `innerText`, while two sibling `<text>`s are two.
     "text",
-    "foreignobject",
+    "foreignObject",
     "mi",
     "mn",
     "mo",
@@ -189,14 +189,14 @@ fn fallback(name: &str) -> Option<bool> {
 /// `Document::unpainted`.
 pub fn svg_referenced_only(name: &str) -> bool {
     const NAMES: &[&str] = &[
-        "clippath",
+        "clipPath",
         "defs",
         "filter",
-        "lineargradient",
+        "linearGradient",
         "marker",
         "mask",
         "pattern",
-        "radialgradient",
+        "radialGradient",
         "stop",
         "symbol",
     ];

@@ -31,7 +31,7 @@
       Object.setPrototypeOf(top[1], target.prototype);
       return top[1];
     }
-    var w = wrap(ce.raw.create_element(def.local));
+    var w = wrap(ce.raw.create_element('http://www.w3.org/1999/xhtml', null, def.local));
     Object.setPrototypeOf(w, target.prototype);
     if (def.local !== def.name) ce.isValues.set(slots(w).id, def.name);
     ce.made(w, def);
@@ -196,7 +196,7 @@
       throw err('NotSupportedError', 'Operation is not supported');
     } catch (e) {
       g.reportError(e);
-      var w = wrap(ce.raw.create_element(local));
+      var w = wrap(ce.raw.create_element('http://www.w3.org/1999/xhtml', null, local));
       Object.setPrototypeOf(w, g.HTMLUnknownElement.prototype);
       slots(w).failed = true;
       return w;
