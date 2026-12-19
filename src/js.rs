@@ -151,9 +151,9 @@ pub(crate) fn run_session(session: &Session) -> Report {
     // warms statically present scripts — a script a script inserts is fetched
     // when discovered, never speculatively.
     session.warm_initial_scripts();
-    queue::run_script_queue(session, &mut report);
+    let deferred = queue::run_script_queue(session, &mut report);
     if report.settled() {
-        eventloop::run(session, &mut report);
+        eventloop::run(session, deferred, &mut report);
     }
     // Quiescence within bounds is `settled`'s one meaning (§5): the loop can
     // conclude *because* the §6 seam refused dispatch once the run had spent its

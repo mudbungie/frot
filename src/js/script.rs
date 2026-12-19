@@ -26,6 +26,19 @@ pub enum Script {
     External { module: bool, src: String },
 }
 
+/// Whether the parser defers `script` (`id`) to the end of parsing (HTML's
+/// "list of scripts that will execute when the document has finished
+/// parsing", `bl-39a7`): an external classic script with `defer`, or a module,
+/// either unless it is `async` (which runs when ready — at once, here).
+pub(super) fn deferred(doc: &Document, id: NodeId, script: &Script) -> bool {
+    let has = |name| doc.element(id).is_some_and(|el| el.attr(name).is_some());
+    !has("async")
+        && match script {
+            Script::External { module, .. } => *module || has("defer"),
+            Script::Inline { module, .. } => *module,
+        }
+}
+
 /// The request intent an external `<script>` fetches under (§4.1): a module
 /// graph edge vs a classic script. One mapping, shared by the discovery warm
 /// (bl-08f6) and the serial execution path (`super::run_external`).

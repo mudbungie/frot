@@ -1,17 +1,22 @@
 //! The §5 settle loop, after the script queue drains: the host-driven
 //! macrotasks, one `Session::run_task` each.
 
+use super::script::Script;
 use super::{Report, Session};
+use crate::dom::NodeId;
 use crate::envelope::JsStop;
 
-/// The settle loop (§5): the end of parsing (`interactive`) and the timers
-/// already due by then (`bl-9f4c`), `DOMContentLoaded`, the image tasks `load`
-/// waits for (`prelude/imageload.js`), `load`, then the virtual-clock timers
-/// until none is due before the horizon. Each step is one host-driven macrotask
+/// The settle loop (§5): the end of parsing — `readyState` `interactive`, the
+/// `deferred` scripts (`bl-39a7`), then the timers already due by then
+/// (`bl-9f4c`) — `DOMContentLoaded`, the image tasks `load` waits for
+/// (`prelude/imageload.js`), `load`, then the virtual-clock timers until none
+/// is due before the horizon. Each step is one host-driven macrotask
 /// (microtasks drain between, in the engine); a budget trip stops the loop,
 /// unsettled.
-pub(super) fn run(session: &Session, report: &mut Report) {
+pub(super) fn run(session: &Session, deferred: Vec<(NodeId, Script)>, report: &mut Report) {
     let _ = fire(session, "interactive", report)
+        && super::queue::run_deferred(session, deferred, report)
+        && drive(session, None, "__frot_mark_due()", report).is_some()
         && drain(session, "__frot_next_timer(true)", report)
         && fire(session, "DOMContentLoaded", report)
         && drain(session, "__frot_next_image()", report)

@@ -60,3 +60,26 @@ fn what_an_early_timer_sets_waits_for_load() {
     late.sort_unstable();
     assert_eq!(late, ["iv1", "iv2", "t0-nested", "tDCL"]);
 }
+
+/// A module or `defer` script runs after the last classic one, once
+/// `readyState` is `interactive` and before `DOMContentLoaded` (`bl-39a7`;
+/// Firefox 153.0esr on the rig logs `s1 s2 rs:interactive mod …`, and a
+/// `defer` script likewise after `s2`). `async` keeps its any-order licence
+/// (frot runs it where the parser meets it), and `defer` without `src` is a
+/// classic script. A timer a deferred script asks for at 0 ms is due at the
+/// end of parsing too.
+#[test]
+fn deferred_and_module_scripts_run_after_the_classic_ones() {
+    let got = log(&format!(
+        "{HEAD}L.push('s1')</script><script type=module>L.push('mod');\
+         setTimeout(function(){{L.push('t0');w()}},0)</script>\
+         <script defer src=\"data:text/javascript,L.push('def')\"></script>\
+         <script type=module async>L.push('amod')</script>\
+         <script defer async src=\"data:text/javascript,L.push('adef')\"></script>\
+         <script defer>L.push('idef')</script><script>L.push('s2')</script></body>"
+    ));
+    assert_eq!(
+        got,
+        "s1 amod adef idef s2 rs:interactive mod def t0 DCL rs:complete load tDCL"
+    );
+}

@@ -231,10 +231,12 @@ fn an_inline_modules_imports_resolve_against_the_document_base() {
 #[test]
 fn an_endless_module_trips_the_budget_and_is_unsettled() {
     // A module that never returns burns the `EXEC_CPU_MS` compute budget (§5):
-    // the run is unsettled and the trip is counted, like a classic script.
+    // the run is unsettled and the trip is counted, like a classic script;
+    // the deferred module after it never runs (`bl-39a7`).
     let dir = tmpdir("budget");
+    let page = module_page("while (true) {}") + "<script type=module>1</script>";
     let (_doc, r) = run(
-        Document::parse(&module_page("while (true) {}")),
+        Document::parse(&page),
         StyleSource::Bare,
         env(&page_url(&dir)),
         &FetchSession::new(Vec::new()),

@@ -512,6 +512,9 @@ during parse. So:
 2. **Order:** source order, one queue. `defer` semantics *are* "after parse,
    in source order", and `async`'s any-order license makes source order a
    legal schedule — so one rule covers all three script modes, no scheduler.
+   *(Superseded 2026-12-18, `bl-39a7`: not when a classic script follows a
+   deferred one — deferred and module scripts run after parsing ends; see the
+   `bl-39a7` note under rule 4.)*
    A fetch failure for a `src` skips that script (counted), like a failed
    stylesheet.
 3. Scripts inserted by other scripts (`appendChild` of a `<script>`) join the
@@ -540,9 +543,17 @@ during parse. So:
    after `load` (`js::tests::evparse`). It fits the instant-fetch model: the
    turn is the loop's, not the network's. What it does not reach, declared: a
    timer that Firefox runs *during* a blocking script's fetch (readyState
-   `'loading'`), since frot's fetch takes no time; and module/`defer` scripts,
-   which frot runs in source order among the classic ones where Firefox runs
-   them after the last classic script, at `'interactive'` (`bl-39a7`).)*
+   `'loading'`), since frot's fetch takes no time.)*
+   *(2026-12-18, `bl-39a7`: rule 2's one queue is two passes. A module script
+   and an external `defer` classic script, neither `async`, are prepared where
+   the parser meets them but run after the last classic script: `readyState`
+   turns `'interactive'`, they run in source order (then what they inserted),
+   and only then are the due timers marked and run, so a 0 ms timer a deferred
+   script sets also runs before `DOMContentLoaded`. Firefox 153.0esr on the rig
+   logs `s1 s2 rs:interactive mod`; frot logged `s1 mod s2`, which a module
+   reading a global a later classic script defines, or reading `readyState`,
+   could tell (`js::tests::evparse`). `async` scripts still run where the
+   parser meets them — any order is theirs to take.)*
 
 5. **`document.write` throws** (counted). Post-parse `write` implies reopening
    the document — semantics frot will not fake. Ad-tech long-tail is a

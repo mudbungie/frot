@@ -261,23 +261,25 @@
   // Host lifecycle fire (§4.4 / §5), as HTML fires them: DOMContentLoaded at
   // the document, bubbling (so the window hears it on the way up); `load` at
   // the window with the document as its target (the legacy target override).
-  // `interactive` is the end of parsing (bl-9f4c): the readyState change, then
-  // every ordinary timer already due on the clock — or asked for 0 ms — is
-  // marked to run before DOMContentLoaded, as in Firefox (measured, js.md §5).
+  // `interactive` is the readyState change that opens the end of parsing.
   g.__frot_fire = function (name) {
-    if (name === 'interactive') {
-      setReadyState(name);
-      var now = shared.observe();
-      timers.forEach(function (t) {
-        t.early = !t.idle && t.at <= now;
-      });
-    } else if (name === 'DOMContentLoaded') {
+    if (name === 'interactive') setReadyState(name);
+    else if (name === 'DOMContentLoaded') {
       dispatch(g.document, trusted(name, { bubbles: true }));
       g.__frot_autofocus(); // after the handlers: they still see <body> (bl-4248)
     } else {
       setReadyState('complete');
       dispatch(g, trusted(name), g.document);
     }
+    return 0;
+  };
+
+  // Host driver, once the deferred scripts ran (bl-9f4c, bl-39a7): every
+  // ordinary timer already due on the clock — or asked for 0 ms — is marked to
+  // run before DOMContentLoaded, as in Firefox (measured, js.md §5).
+  g.__frot_mark_due = function () {
+    var now = shared.observe();
+    timers.forEach(function (t) { t.early = !t.idle && t.at <= now; });
     return 0;
   };
 

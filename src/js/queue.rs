@@ -1,5 +1,6 @@
-//! The script queue (js.md §4): the parser's scripts in document order, then
-//! every inserted external or module script, one task each, in the window it
+//! The script queue (js.md §4): the parser's scripts in document order — the
+//! deferred ones after parsing ends — then every inserted external or module
+//! script, one task each, in the window it
 //! was inserted into — a frame's or the top's (`bl-b34e`). Split out of
 //! `js.rs` under the 300-line cap.
 
@@ -10,20 +11,48 @@ use crate::dom::NodeId;
 use crate::envelope::JsStop;
 
 /// The parser's scripts, in document order (§4), then every inserted script
-/// they queued. A script a script inserts is not one of the parser's: an inline
-/// one already ran inside the call that inserted it (`syscall::insert`), and an
-/// external or module one waits in the pending queue for [`drain_inserted`]. A
-/// budget trip names the `stopped` bound and ends the phase.
-pub(super) fn run_script_queue(session: &Session, report: &mut Report) {
+/// they queued. Each is prepared where the parser meets it; a classic one runs
+/// there, a deferred one ([`script::deferred`]) waits and is returned, to run
+/// once parsing has ended ([`run_deferred`]). A script a script inserts is not
+/// one of the parser's: an inline one already ran inside the call that
+/// inserted it (`syscall::insert`), and an external or module one waits in
+/// the pending queue for [`drain_inserted`]. A budget trip names the `stopped`
+/// bound and ends the phase.
+pub(super) fn run_script_queue(session: &Session, report: &mut Report) -> Vec<(NodeId, Script)> {
+    let mut deferred = Vec::new();
     for id in session.parser_scripts() {
         if !report.settled() {
-            return;
+            return deferred;
         }
         if let Some(script) = session.prepare_parsed(id) {
+            if script::deferred(&session.document(), id, &script) {
+                deferred.push((id, script));
+            } else {
+                execute(session, id, script, None, report);
+            }
+        }
+    }
+    drain_inserted(session, report);
+    deferred
+}
+
+/// The end of parsing's scripts (HTML's "list of scripts that will execute
+/// when the document has finished parsing", `bl-39a7`): the deferred ones, in
+/// document order, after `readyState` turned `interactive` and before
+/// `DOMContentLoaded`, then what they inserted; `false` when the budget
+/// tripped.
+pub(super) fn run_deferred(
+    session: &Session,
+    deferred: Vec<(NodeId, Script)>,
+    report: &mut Report,
+) -> bool {
+    for (id, script) in deferred {
+        if report.settled() {
             execute(session, id, script, None, report);
         }
     }
     drain_inserted(session, report);
+    report.settled()
 }
 
 /// Run the inserted external and module scripts waiting for a task, oldest
