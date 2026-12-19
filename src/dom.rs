@@ -265,6 +265,7 @@ mod pseudo;
 mod select;
 pub mod shadow;
 mod target;
+mod xmlparse;
 
 #[cfg(test)]
 mod tests;

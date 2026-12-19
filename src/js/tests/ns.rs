@@ -1,7 +1,7 @@
 //! Namespaces (js.md §22, `bl-5f05`): `ns/probe.js` run over `ns/page.html`
 //! in frot, against Firefox 153.0esr's answers to the same probe
 //! (`ns/firefox153.json`, the identity.md §3.19 rig, 2026-12-18; re-taken
-//! with the namespace lookups and Attr-node keys for `bl-67f4`).
+//! with the keys of `bl-67f4` and `bl-47e4`).
 
 use serde_json::Value;
 
@@ -16,10 +16,10 @@ const CAPTURE: &str = include_str!("ns/firefox153.json");
 /// the residuals of §22.3. Each must differ, so a key that starts matching
 /// leaves this list.
 const OPEN: &[&str] = &[
-    // §22.3: the XML parser keeps no `xmlns` declaration as an attribute, so
-    // nothing in an XML document is declared for the lookups (`bl-47e4`).
-    "xmlPrefix",
-    "lkXml",
+    // §22.3: a parsed declaration comes before the other attributes; a
+    // declaration a script writes against an element's namespace (`bl-e664`).
+    "xdOrder",
+    "xdConflict",
     // §22.3: one SVG interface, no SVGAnimatedString; a fragment's context is
     // always an HTML element; the error document has no `sourcetext`.
     "ifaceWin",

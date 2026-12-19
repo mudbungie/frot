@@ -111,4 +111,14 @@ t('snPos', function () { var e = D.createElementNS(SVG, 'use'); e.setAttribute('
 t('snBad', function () { var e = D.createElementNS(SVG, 'use'), a = D.createAttributeNS(XL, 'xlink:href'); e.setAttributeNodeNS(a); return [[], [{}], [null], [a]].map(function (x) { try { return D.createElement('div').setAttributeNodeNS.apply(D.createElement('div'), x); } catch (e) { return e.name + ':' + e.message; } }).join(' ; '); });
 t('snXmlns', function () { var e = D.createElement('div'), k = e.appendChild(D.createElement('i')), a = D.createAttributeNS(XMLNS, 'xmlns:z'); a.value = 'urn:z'; e.setAttributeNodeNS(a); return [Q(k.lookupNamespaceURI('z')), Q(k.lookupPrefix('urn:z')), e.outerHTML].join(','); });
 t('snRemoved', function () { var e = D.createElementNS(SVG, 'use'); e.setAttributeNS(XL, 'xlink:href', '#a'); var a = e.attributes[0]; e.removeAttributeNS(XL, 'href'); return [a.name, a.namespaceURI, a.prefix, a.localName, a.value, a.ownerElement].join(','); });
+// Namespace declarations an XML document keeps as attributes (bl-47e4).
+function AT(e) { return Array.prototype.map.call(e.attributes, function (a) { return [a.name, a.prefix, a.localName, a.namespaceURI, a.value].join('|'); }).join(' ; '); }
+function SER(n) { return new XMLSerializer().serializeToString(n); }
+t('xdOrder', function () { var d = X('<r b="1" xmlns:a="urn:a" c="2" xmlns="urn:d" a:e="3"/>'); return AT(d.documentElement) + ' || ' + SER(d); });
+t('xdKept', function () { var d = X('<r xmlns:a="urn:a" xmlns="urn:d"><a:k xmlns:a="urn:a"/><k xmlns:a="urn:b"><a:m/></k><n xmlns="urn:e"/></r>'), r = d.documentElement; return AT(r) + ' || ' + AT(r.firstChild) + ' || ' + SER(d) + ' || ' + r.innerHTML + ' || ' + r.firstChild.outerHTML + ' || ' + SER(r.childNodes[1].firstChild); });
+t('xdUnused', function () { var d = X('<r xmlns:z="urn:z"><k/></r>'); return SER(d) + ' || ' + d.documentElement.firstChild.outerHTML; });
+t('xdRemove', function () { var d = X('<r xmlns:a="urn:a"><a:k/></r>'), r = d.documentElement, e = X('<r xmlns="urn:d"><k/></r>'); r.removeAttributeNS(XMLNS, 'a'); e.documentElement.removeAttribute('xmlns'); return SER(d) + ' || ' + r.attributes.length + ' || ' + SER(e); });
+t('xdAdopt', function () { var d = X('<r xmlns:a="urn:a"><a:k a:x="1"/></r>'), k = D.adoptNode(d.documentElement), h = D.createElement('div'); h.appendChild(k); return h.innerHTML + ' || ' + SER(k) + ' || ' + LK(k.firstChild); });
+t('xdInner', function () { var d = X('<r/>'), r = d.documentElement; r.innerHTML = '<a:k xmlns:a="urn:a"/>'; return AT(r.firstChild) + ' || ' + SER(d); });
+t('xdConflict', function () { var d = X('<r xmlns="urn:d"/>'), r = d.documentElement, e = X('<r xmlns:a="urn:a"/>'); r.setAttributeNS(XMLNS, 'xmlns', 'urn:z'); e.documentElement.setAttributeNS(XMLNS, 'xmlns:a', 'urn:z'); e.documentElement.appendChild(e.createElementNS('urn:a', 'a:k')); return SER(d) + ' || ' + SER(e); });
 resolve(out);

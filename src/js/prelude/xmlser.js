@@ -39,7 +39,8 @@
       inScope[':' + prefix] = to;
       return ' xmlns' + (prefix ? ':' + prefix : '') + '=' + quoted(to || '');
     }
-    // A declaration a script wrote as an attribute is in scope already.
+    // A declaration written as an attribute — parsed, or set by a script —
+    // is in scope already.
     attrs.forEach(function (a) {
       if (a[2] === XMLNS) inScope[':' + (a[0] === 'xmlns' ? '' : a[0].slice(6))] = a[1] || null;
     });

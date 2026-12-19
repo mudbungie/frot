@@ -3122,7 +3122,7 @@ anywhere, and one made by `createElement('clipPath')` stays
 `clippath`/`CLIPPATH`/`HTMLUnknownElement` inside an `<svg>`.
 
 **Measured** on Firefox 153.0esr (identity.md §3.19 rig): `js/tests/ns/`,
-99 answers kept verbatim in `firefox153.json`. What the design rests on:
+106 answers kept verbatim in `firefox153.json`. What the design rests on:
 
 | fact | Firefox 153.0esr |
 |---|---|
@@ -3139,6 +3139,7 @@ anywhere, and one made by `createElement('clipPath')` stays
 | an attribute of a non-HTML element | case kept (`viewBox`), matched exactly: `getAttribute('viewbox')` null, `[viewbox]` matches nothing |
 | `xlink:href` (parsed) | `name` `xlink:href`, `localName` `href`, `prefix` `xlink`, the XLink namespace |
 | XML document | `<a:k>` is `prefix` `a`, `localName` `k`, `tagName` `a:k`; `xmlns=""` is the null namespace; `getElementsByTagName('k')` matches the qualified name, `querySelectorAll('k')` the local name |
+| an XML document's `xmlns`/`xmlns:a` | an attribute in the xmlns namespace (`prefix` `xmlns`, `localName` `a`) on the element that wrote it, in source order among the others, serialized there |
 | an XML element adopted into the page | still null-namespace `Kid`; serialized `<Kid></Kid>` |
 | `XMLSerializer`, `innerHTML`/`outerHTML` in an XML document | `xmlns` written where the namespace changes; an empty non-HTML element `<b/>`, an HTML void `<br />`, an empty HTML non-void `<p></p>`; text escapes `& < >`, attributes `& < > "` |
 
@@ -3277,18 +3278,20 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
   namespace and local name, so two attributes spelled `x:y` in two
   namespaces are one here: the second `setAttributeNS` sets the first's
   value.
-- **The XML parser keeps no `xmlns` declaration as an attribute.**
-  `<r xmlns:a="urn:a">` has no attributes; in Firefox it has `xmlns:a`, in
-  the xmlns namespace. The elements and attributes it scopes do get their
-  namespaces.
+- **A parsed declaration comes before the other attributes.** The XML
+  parser keeps each `xmlns`/`xmlns:p` as an attribute in the xmlns
+  namespace on the element that wrote it (`dom/xmlparse.rs`, `bl-47e4`), in
+  the order written, but first: xml5ever's tokenizer moves every declaration
+  to the front of its tag before any sink sees it.
+  `<r b="1" xmlns:a="urn:a">` reads back as `<r xmlns:a="urn:a" b="1">`.
+- **A declaration a script writes against an element's own namespace** is
+  serialized beside the one the element needs (`<r xmlns="urn:d"
+  xmlns="urn:z"/>`), where Firefox invents a prefix, `a0` (`bl-e664`).
 - **`innerHTML` in an XML document parses with one namespace in scope**,
   the element's own as the default. A prefix declared on an ancestor is
   not in scope, so markup that uses one is not well-formed here
   (`SyntaxError`) and parses in Firefox. `outerHTML =` and
   `insertAdjacentHTML` there still parse as HTML.
-- **A regenerated declaration sits on the first element that needs it**,
-  since the parser kept none: `<r xmlns:a="urn:a"><a:k/></r>` reads back
-  as `<r><a:k xmlns:a="urn:a"/></r>` (`bl-47e4`).
 - **`setAttributeNodeNS` with another prefix moves the attribute to the
   end.** An Attr that takes the place of one of the same namespace and local
   name but another qualified name (`q:href` for `xlink:href`) is a removal and

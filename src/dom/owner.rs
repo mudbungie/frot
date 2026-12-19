@@ -101,7 +101,7 @@ impl Document {
     /// the document, or `None` when the parser reported the markup not
     /// well-formed — the caller makes Firefox's error document instead.
     pub fn parse_xml_document(&mut self, xml: &str) -> Option<NodeId> {
-        let rc = xml5ever::driver::parse_document(RcDom::default(), Default::default()).one(xml);
+        let rc = super::xmlparse::parse(xml);
         if !rc.errors.borrow().is_empty() {
             return None;
         }

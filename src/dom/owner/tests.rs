@@ -114,6 +114,39 @@ fn xml_parses_into_a_new_document_or_not_at_all() {
     assert_eq!(d.parse_xml_document("<r><k></r>"), None);
 }
 
+/// Each element keeps the namespace declarations written on it, as
+/// attributes in the xmlns namespace, first and in the order written
+/// (js.md §22, `bl-47e4`).
+#[test]
+fn xml_keeps_each_namespace_declaration_on_its_element() {
+    let mut d = Document::default();
+    let xml = "<r b=\"1\" xmlns:a=\"urn:a\" xmlns=\"urn:d\"><a:k xmlns:c=\"urn:c\"/>t</r>";
+    let doc = d.parse_xml_document(xml).unwrap();
+    let attrs = |id| -> Vec<(Option<String>, String, String)> {
+        let attrs = &d.element(id).unwrap().attrs;
+        attrs
+            .iter()
+            .map(|a| {
+                (
+                    a.ns.as_deref().map(String::from),
+                    a.name.clone(),
+                    a.value.clone(),
+                )
+            })
+            .collect()
+    };
+    let xmlns = || Some("http://www.w3.org/2000/xmlns/".to_string());
+    let r = first_element(&d, doc);
+    let want = [
+        (xmlns(), "xmlns:a".into(), "urn:a".into()),
+        (xmlns(), "xmlns".into(), "urn:d".into()),
+        (None, "b".into(), "1".into()),
+    ];
+    assert_eq!(attrs(r), want);
+    let k = find(&d, doc, "k");
+    assert_eq!(attrs(k), [(xmlns(), "xmlns:c".into(), "urn:c".into())]);
+}
+
 #[test]
 fn a_created_doctype_is_detached() {
     let mut d = Document::default();
