@@ -39,6 +39,7 @@ mod file;
 mod filereader;
 mod focus;
 mod focusev;
+mod focusmove;
 mod form;
 mod formsubmit;
 mod fragctx;

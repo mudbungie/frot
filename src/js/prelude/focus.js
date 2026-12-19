@@ -11,7 +11,8 @@
 // DOMContentLoaded/load (js.md §11 — no interaction), so nothing here moves
 // focus by itself; a page script calling focus() is the page acting. What may
 // take focus is the host's rule (css/focus.rs `focusable`); focus() on anything
-// else is the browser's silent no-op. Moving focus fires `blur` then `focusout`
+// else is the browser's silent no-op. Moving focus — by focus(), a dialog
+// opening or closing, a popover's autofocus (bl-5913) — fires `blur` then `focusout`
 // at the element losing it, once focus has left it, then `focus` then
 // `focusin` at the one gaining it, once it has it (Firefox 153.0esr,
 // js/tests/focusev/): each a trusted, composed FocusEvent whose relatedTarget
@@ -36,6 +37,28 @@
     fire(el, 'blur', false, to);
     fire(el, 'focusout', true, to);
   }
+  // Focus has moved from `prev` to `to` (ids; `to` focused, else undefined):
+  // the one path every mover takes — focus(), a dialog, a popover (bl-5913).
+  // The loser hears it first, with focus gone from it (the body is active),
+  // then the gainer, once it has it.
+  function moved(prev, to) {
+    if (to === undefined || to === prev) return;
+    var from = prev === null || prev === undefined ? null : wrap(prev);
+    if (from) {
+      g.__frot_blur();
+      lose(from, wrap(to));
+      g.__frot_focus(to, true);
+    }
+    fire(wrap(to), 'focus', false, from);
+    fire(wrap(to), 'focusin', true, from);
+  }
+  // Focus the first of `els` that can take it; its id, else undefined.
+  function first(els) {
+    for (var i = 0; i < els.length; i++) {
+      var to = g.__frot_focus(id(els[i]));
+      if (to !== undefined) return to;
+    }
+  }
 
   g.__frot_ifaceattrs(g.Document.prototype, {
     // The focused element, or the host whose shadow tree holds it.
@@ -56,9 +79,7 @@
     showPopover: function showPopover() {
       if (popover(this, null)) return;
       popover(this, true);
-      Array.prototype.slice.call(this.querySelectorAll('[autofocus]')).find(function (el) {
-        return g.__frot_focus(id(el));
-      });
+      moved(g.__frot_focused(), first(this.querySelectorAll('[autofocus]')));
     },
     hidePopover: function hidePopover() {
       popover(this, false);
@@ -77,18 +98,7 @@
       // A host whose shadow root delegates focus passes it on (js.md §15.11).
       focus: function focus() {
         var prev = g.__frot_focused();
-        if (prev === id(this)) return;
-        var to = g.__frot_focus(id(this));
-        if (to === undefined || to === prev) return;
-        var from = prev === null || prev === undefined ? null : wrap(prev);
-        if (from) {
-          // The loser first, with focus gone from it: the body is active.
-          g.__frot_blur();
-          lose(from, wrap(to));
-          g.__frot_focus(to);
-        }
-        fire(wrap(to), 'focus', false, from);
-        fire(wrap(to), 'focusin', true, from);
+        if (prev !== id(this)) moved(prev, g.__frot_focus(id(this)));
       },
       // Such a host gives up focus its shadow tree holds, too.
       blur: function blur() {
@@ -112,10 +122,8 @@
     var auto = inside.filter(function (el) {
       return el.hasAttribute('autofocus');
     });
-    var target = auto.concat(inside).find(function (el) {
-      return g.__frot_focus(id(el));
-    });
-    if (!target) g.__frot_focus(id(dialog), true);
+    var to = first(auto.concat(inside));
+    moved(back, to === undefined ? g.__frot_focus(id(dialog), true) : to);
   }
   g.__frot_ifaceops(g.HTMLDialogElement.prototype, {
     show: function show() {
@@ -138,7 +146,13 @@
       // Focus inside the dialog goes back where it was before it opened.
       var back = slots(this).returnFocus;
       if (this === g.document.activeElement || this.contains(g.document.activeElement)) {
-        if (back === null || back === undefined || !g.__frot_focus(back)) g.__frot_blur();
+        var prev = g.__frot_focused();
+        var to = back === null || back === undefined ? undefined : g.__frot_focus(back);
+        if (to !== undefined) moved(prev, to);
+        else {
+          g.__frot_blur();
+          lose(wrap(prev), null);
+        }
       }
       var self = this;
       g.setTimeout(function () {

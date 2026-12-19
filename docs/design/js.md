@@ -2651,7 +2651,9 @@ Measured on Firefox 153.0esr (identity.md §3.19 rig, `js/tests/delegates/`,
   focus fires `blur` then `focusout` at the element losing it — focus has
   already left it, so `activeElement` reads the body — then `focus` then
   `focusin` at the one gaining it; `blur()` fires the first pair alone.
-  Each is a trusted, composed `FocusEvent` (view the window, `focusin`/
+  Every mover takes that one path — `focus()`, a dialog's `show()`/
+  `showModal()`/`close()`, a popover's `autofocus` (`bl-5913`,
+  `js/tests/focusmove.rs`, measured). Each is a trusted, composed `FocusEvent` (view the window, `focusin`/
   `focusout` bubbling) whose `relatedTarget` is the other element. Dispatch
   retargets `relatedTarget` per listener as it does the target, and a path
   stops where it would climb into the related target's host (DOM "dispatch"),
@@ -2659,8 +2661,9 @@ Measured on Firefox 153.0esr (identity.md §3.19 rig, `js/tests/delegates/`,
   holds for a page's own `MouseEvent` too. A focused element that is
   removed fires nothing, and Firefox has no `onfocusin` handler.
 
-Not built: `autofocus` inside a shadow tree is not looked for at load; a
-dialog's `show()`/`showModal()`/`close()` move focus without its events.
+Not built: `autofocus` inside a shadow tree is not looked for at load;
+`hidePopover()` returns no focus, and closing a dialog opened with nothing
+focused blurs, where Firefox keeps focus where it is (`bl-e5fa`).
 
 ## 16. Streams (`bl-96f7`, 2026-11-24)
 
