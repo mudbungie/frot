@@ -121,7 +121,7 @@
   // function, and Array.prototype's, which a list interface shares, stay
   // Array's: they take any receiver.
   var isProto = Object.prototype.isPrototypeOf, TAG = Symbol.toStringTag;
-  var promised = g.__frot_promised, arrays = new Set();
+  var promised = g.__frot_promised, lenient = g.__frot_lenient, arrays = new Set();
   Object.getOwnPropertyNames(Array.prototype).forEach(function (k) {
     arrays.add(Array.prototype[k]);
   });
@@ -136,6 +136,7 @@
   function guard(fn, member, P, name) {
     var w = function () {
       if (implementsIface(this == null ? g : this, P, name)) return fn.apply(this, arguments);
+      if (lenient.has(fn)) return undefined;
       var e = new TypeError("'" + member + "' called on an object that does not implement interface "
         + name + '.');
       if (promised.has(fn)) return Promise.reject(e);

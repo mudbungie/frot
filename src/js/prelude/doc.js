@@ -160,7 +160,7 @@
       return this === g.document ? wrap(g.__frot_current_script()) : null;
     },
   });
-  g.__frot_onevent(P, 'onreadystatechange');
+  g.__frot_onevent(P, 'onreadystatechange', true); // [LegacyLenientThis]
 
   // document.referrer (bl-dc63): the Referer the document's navigation sent —
   // the wire's one fact, `''` when it sent none (a typed navigation's case).

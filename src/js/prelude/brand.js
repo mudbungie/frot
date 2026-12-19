@@ -236,16 +236,21 @@
     });
   }
 
-  // A promise-returning member is marked HERE, where it is defined, and the
-  // receiver check (nativebrand.js, js.md §20) rejects where it would throw.
-  // By function, not by name: `close` is a promise on a stream and not on a
-  // dialog.
-  var promises = new WeakSet();
-  function promised(fn) {
-    promises.add(fn);
-    return fn;
+  // How a member answers a receiver that does not implement its interface
+  // is marked HERE, where it is defined, for the receiver check
+  // (nativebrand.js, js.md §20): a promise-returning member rejects where it
+  // would throw, a [LegacyLenientThis] one answers undefined. By function,
+  // not by name: `close` is a promise on a stream and not on a dialog.
+  var marks = new WeakMap();
+  function marker(how) {
+    function mark(fn) {
+      marks.set(fn, how);
+      return fn;
+    }
+    mark.has = function (fn) { return marks.get(fn) === how; };
+    return mark;
   }
-  promised.has = WeakSet.prototype.has.bind(promises);
+  var promised = marker('reject'), lenient = marker('undefined');
 
   // WebIDL inheritance: prototype under prototype AND interface object under
   // interface object (measured: `Object.getPrototypeOf(Node) === EventTarget`).
@@ -275,6 +280,7 @@
     ['__frot_domerror', domError],
     ['__frot_iface_seal', sealInterfaces],
     ['__frot_promised', promised],
+    ['__frot_lenient', lenient],
     ['__frot_extends', extend],
     ['__frot_new', requireNew],
     ['__frot_ifaceattrs', attrs],

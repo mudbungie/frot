@@ -137,7 +137,8 @@
 
   // The IDL attribute: enumerable, configurable, default null; any object is
   // kept (a non-callable one is never called), anything else is null.
-  function accessor(proto, type, where) {
+  // `lenient` marks a [LegacyLenientThis] handler (js.md §20).
+  function accessor(proto, type, where, lenient) {
     var key = 'on' + type;
     Object.defineProperty(proto, key, {
       get: brand(function () {
@@ -157,6 +158,8 @@
       enumerable: true,
       configurable: true,
     });
+    var d = Object.getOwnPropertyDescriptor(proto, key);
+    if (lenient) [d.get, d.set].forEach(g.__frot_lenient);
   }
   function self(o) {
     return o == null ? g : o;
@@ -204,11 +207,13 @@
   // window's own after them, and the forwarding WindowEventHandlers on
   // body/frameset. The event-bearing interfaces of other modules make theirs
   // through `__frot_onevent`, which is this same maker.
+  // Of these, `onmouseenter` and `onmouseleave` are [LegacyLenientThis].
+  var LENIENT = { mouseenter: true, mouseleave: true };
   GLOBAL.forEach(function (t) {
     [g.HTMLElement.prototype, g.SVGElement.prototype].forEach(function (p) {
-      accessor(p, t, forwarded);
+      accessor(p, t, forwarded, LENIENT[t]);
     });
-    accessor(g.Document.prototype, t, self);
+    accessor(g.Document.prototype, t, self, LENIENT[t]);
   });
   ['devicemotion', 'deviceorientation', 'deviceorientationabsolute'].concat(GLOBAL, WINDOW).forEach(function (t) {
     accessor(g, t, toWindow);
@@ -218,8 +223,8 @@
       accessor(p, t, toWindow);
     });
   });
-  var onEvent = function (proto, key) {
-    accessor(proto, key.slice(2), self);
+  var onEvent = function (proto, key, lenient) {
+    accessor(proto, key.slice(2), self, lenient);
   };
   [['__frot_onevent', onEvent], ['__frot_handler_discover', discover]].forEach(function (p) {
     Object.defineProperty(g, p[0], { value: brand(p[1], p[0]), configurable: true, writable: true });

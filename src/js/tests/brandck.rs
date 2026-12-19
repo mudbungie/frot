@@ -15,13 +15,9 @@ const SWEEP_CAPTURE: &str = include_str!("brandck/sweep153.json");
 
 /// What the sweep finds frot answering differently (js.md §20 "Not solved"):
 /// `DOMException` is the engine's own class and `forEach` Array's, each with
-/// the engine's message; the [LegacyLenientThis] handlers throw (`bl-0fc8`).
+/// the engine's message.
 fn declared(key: &str) -> bool {
-    let lenient = ["onmouseenter", "onmouseleave", "onreadystatechange"];
-    let node = ["Document.", "HTMLElement.", "SVGElement."];
-    key.starts_with("DOMException.get ")
-        || key.ends_with("List.forEach")
-        || node.iter().any(|i| key.starts_with(i)) && lenient.iter().any(|h| key.ends_with(h))
+    key.starts_with("DOMException.get ") || key.ends_with("List.forEach")
 }
 
 /// What `probe` hands `resolve`, run as a script at the end of the page.

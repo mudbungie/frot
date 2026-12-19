@@ -2958,6 +2958,11 @@ on a list interface (`NodeList.prototype.forEach === Array.prototype.forEach`,
    not on a dialog. The name table this replaces (`decode`,
    `requestFullscreen`, `exitFullscreen`, looked up in a plain object) would
    have made `TextDecoder.decode` and every `toString` reject.
+   A [LegacyLenientThis] member is marked the same way, `__frot_lenient(fn)`,
+   and answers `undefined` instead of throwing (`bl-0fc8`): the getters and
+   setters of `onmouseenter`/`onmouseleave` on `HTMLElement`, `SVGElement`
+   and `Document`, and `Document`'s `onreadystatechange`. One map in
+   brand.js holds both marks.
 3. **After the last module, `nativebrand.js` asks which interfaces exist**
    (`__frot_iface_seal`): every global the prelude added whose prototype is
    tagged (@@toStringTag) with the global's name. A query, not a registry — a
@@ -3006,8 +3011,6 @@ constructor left untagged (so unchecked) each fail it.
   (`setTimeout.call({})`, `atob.call({})`) and the [LegacyUnforgeable] ones of
   `Location` and `document.location`. Firefox throws the receiver error naming
   `Window`, `Location`, `HTMLDocument` (measured).
-- **[LegacyLenientThis]**: the handler accessors (14 in frot) throw instead of answering
-  `undefined` — `bl-0fc8`.
 - **The engine's own classes keep the engine's messages**: `DOMException`'s
   three getters (`DOMException object expected`), and `forEach` on a list
   interface with no callback (`not a function`; Firefox `missing argument 0
