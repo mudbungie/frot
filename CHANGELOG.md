@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.12](https://github.com/mudbungie/frot/compare/v0.0.11...v0.0.12) - 2026-12-19
+
+### Changes
+
+- DOMParser's XML error document has no sourcetext child and a fixed message; Firefox 153's parsererror holds the error text with line and column, then a <sourcetext> element [bl-6103]
+- Element.webkitMatchesSelector is missing — typeof is 'undefined'; Firefox 153 has it as an alias of matches (its own function, message 'Element.webkitMatchesSelector: …') [bl-a8c9]
+- what a pure-Rust WebAssembly interpreter costs frot (bytes, crates) and how long eBay's Argon2id proof of work takes under it — numbers only, nothing built [bl-a734]
+- DOMTokenList (classList, relList) is not an ordered set and does not validate tokens — class='a a b' has length 3 (Firefox 153: 2), add('a\tb') and add('') write the attribute (Firefox throws InvalidCharacterError / SyntaxError), remove('b') on 'a  a b' leaves 'a a' (Firefox: 'a') [bl-3e27]
+- a redirect that carries the caller's URL back in its query is a declared stand-in (eBay: 307 to /splashui/challenge?ru=<url>, reported status ok today) [bl-5019]
+- document.getElementsByName is answered by a CSS selector built from the name, so a name holding a quote or backslash throws SyntaxError or misses; Firefox 153 matches the string [bl-8946]
+- :is() and :where() take a forgiving selector list in Firefox 153 (an invalid argument is dropped, the rest still match); frot voids the whole pseudo-class, so querySelector(':is(div >)') throws and a sheet rule with :is(a, ::bogus) never applies [bl-cc4e]
+
 ## [0.0.11](https://github.com/mudbungie/frot/compare/v0.0.10...v0.0.11) - 2026-12-19
 
 ### Changes
