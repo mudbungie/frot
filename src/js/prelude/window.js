@@ -66,6 +66,24 @@
   Object.keys(answers).forEach(function (k) {
     g[k] = brand(function () { return answers[k]; }, k);
   });
+  // atob and btoa are the engine's (quickjs-ng), behind Firefox 153.0esr's
+  // argument check and its words for a string they refuse (bl-0f94, measured,
+  // js/tests/domex/): `InvalidCharacterError: String contains an invalid
+  // character`, where the engine said `The string to be decoded is not
+  // correctly encoded`. Once the argument is a string, refusing it is the
+  // only way the engine's can throw.
+  ['atob', 'btoa'].forEach(function (k) {
+    var engine = g[k];
+    g[k] = brand(function (data) {
+      if (!arguments.length) throw new TypeError('Window.' + k + ': At least 1 argument required, but only 0 passed');
+      data = String(data);
+      try {
+        return engine(data);
+      } catch (e) {
+        throw g.__frot_domerror('InvalidCharacterError', 'String contains an invalid character');
+      }
+    }, k);
+  });
 
   // Selection: frot's is always empty — nothing selects, and Range is not
   // built — so every member answers for no range.

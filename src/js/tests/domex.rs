@@ -7,7 +7,7 @@
 use super::firefox_misses;
 
 /// Keys frot answers differently, declared residuals, with what frot answers.
-const DECLARED: [(&str, &str); 2] = [
+const DECLARED: [(&str, &str); 1] = [
     // The engine's DOMException: none of Gecko's extras (`result`,
     // `filename`, `lineNumber`, `columnNumber`, `data`, `stack`), and
     // `constructor` before the constants.
@@ -19,13 +19,6 @@ const DECLARED: [(&str, &str); 2] = [
          INVALID_STATE_ERR,SYNTAX_ERR,INVALID_MODIFICATION_ERR,NAMESPACE_ERR,INVALID_ACCESS_ERR,\
          VALIDATION_ERR,TYPE_MISMATCH_ERR,SECURITY_ERR,NETWORK_ERR,ABORT_ERR,URL_MISMATCH_ERR,\
          QUOTA_EXCEEDED_ERR,TIMEOUT_ERR,INVALID_NODE_TYPE_ERR,DATA_CLONE_ERR",
-    ),
-    // The engine's atob, with the engine's message (bl-0f94).
-    (
-        "atob",
-        "THROW InvalidCharacterError|5|The string to be decoded is not correctly encoded|true|\
-         true|[object DOMException]|InvalidCharacterError: The string to be decoded is not \
-         correctly encoded|true|[]",
     ),
 ];
 

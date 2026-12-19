@@ -43,6 +43,13 @@ t('notChildMoved', function () {
 t('nsBad', function () { D.createElementNS('', 'a:b'); });
 t('range', function () { D.createRange().setStart(D.body, 99); });
 t('atob', function () { atob('!'); });
+t('atobNone', function () { atob(); });
+t('btoaWide', function () { btoa('\u0100'); });
+t('btoaNone', function () { btoa(); });
+t('atobFrame', function () {
+  var f = D.createElement('iframe'); D.body.appendChild(f);
+  try { f.contentWindow.atob('a'); } finally { f.remove(); }
+});
 t('qsDoc', function () { D.querySelector('::'); });
 t('qsaEl', function () { return $('d').querySelectorAll('a[b').length; });
 t('qsaDoc', function () { D.querySelectorAll('#'); });

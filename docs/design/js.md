@@ -3434,8 +3434,12 @@ it opens one.
    form: `Error: Element.setAttribute: Invalid attribute name\n    at …`.
    The selector error's message changed (`Error: unsupported selector: ::` →
    `Error: Document.querySelector: '::' is not a valid selector`), and the
-   engine's own `atob` error, an address before, now reads `Error: The string
-   to be decoded is not correctly encoded\n    at atob (native)…`.
+   `atob` error, an address before, reads `Error: String contains an invalid
+   character\n    at …`: `atob` and `btoa` are the engine's behind a wrapper
+   in `window.js` that adds Firefox's argument-count `TypeError` and makes
+   the engine's `InvalidCharacterError` Firefox's, by `__frot_domerror`
+   (`bl-0f94`; the engine said `The string to be decoded is not correctly
+   encoded`).
 5. **A tree mutation the arena refuses** answers `[name, message]`
    (`dom/hierarchy.rs`, `Refusal`), and `node.js`'s one `refuse` throws
    `__frot_domerror(name, 'Node.<method>: ' + message)`. Two names: the
@@ -3461,5 +3465,5 @@ it opens one.
 - **`NS_ERROR_UNEXPECTED`** (`ce.js`, `cereact.js`) is a Gecko XPCOM
   `Exception` in Firefox, not a DOMException; here it is a DOMException of
   that name, code 0.
-- **Found while measuring, filed:** the engine's `atob` carries the engine's message (`bl-0f94`); any other thrown object still reports
+- **Found while measuring, filed:** any other thrown object still reports
   as an address (`bl-8802`).
