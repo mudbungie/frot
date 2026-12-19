@@ -34,3 +34,32 @@ fn every_document_response_is_firefox_153s() {
     let want: Value = serde_json::from_str(CAPTURE).unwrap();
     assert_eq!(got, want);
 }
+
+/// `responseType` 'arraybuffer' answers the body's bytes and 'blob' a Blob of
+/// them with the response's type, as Firefox 153.0esr does (`bl-681a`); each
+/// shaped response is one object, and none exists before the response.
+#[test]
+fn binary_responses_are_the_body_bytes() {
+    let mut server = Server::new();
+    let _m = server
+        .mock("GET", "/b")
+        .with_header("content-type", "text/plain;charset=utf-8")
+        .with_body("{\"a\":\"\u{e9}\"}")
+        .create();
+    let s = session_at(&format!("{}/page.html", server.url()));
+    let got = s
+        .eval(
+            "['arraybuffer','blob','json','text'].map(function(t){var x=new XMLHttpRequest();\
+             x.open('GET','/b');x.responseType=t;var b=x.response;x.send();var r=x.response;\
+             return [t,b,r===x.response,Object.prototype.toString.call(r),r&&r.byteLength,\
+             r&&r.size,r&&r.type,r instanceof ArrayBuffer&&new Uint8Array(r).join('.')]\
+             .join(':')}).join(' ')",
+        )
+        .unwrap();
+    assert_eq!(
+        got,
+        "arraybuffer::true:[object ArrayBuffer]:10:::123.34.97.34.58.34.195.169.34.125 \
+         blob::true:[object Blob]::10:text/plain;charset=utf-8:false \
+         json::true:[object Object]::::false text::true:[object String]::::false"
+    );
+}

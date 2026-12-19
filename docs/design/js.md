@@ -2751,7 +2751,7 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
 | custom elements | a second document has no registry: `createElement` of a defined name there is a plain `HTMLElement`, not `:defined`, never upgraded; an already-custom element moved there hears `disconnected`, `adopted(old, new)`, `connected` (it *is* connected — to that document) |
 | template contents | owned by the document's *template contents owner document*: one inert `HTMLDocument` per document (the page's has the page's `URL`, `uninitialized`), whose own templates use itself; contents are not upgraded until imported |
 | a second document's members | `isConnected` true in its tree, `cookie` `''` (a write is dropped), `hidden` true, `visibilityState` `hidden`, `hasFocus()` false, `activeElement` its body, `referrer` `''`, `currentScript` `null`; its `<img>` never loads (`complete` true) |
-| XHR | `responseXML` parses an XML-typed body (none is `text/xml`) for `responseType` `''`/`document`; `document` also takes `text/html` (`readyState` `complete`); not well-formed: `null`; `json` parses or answers `null` |
+| XHR | `responseXML` parses an XML-typed body (none is `text/xml`) for `responseType` `''`/`document`; `document` also takes `text/html` (`readyState` `complete`); not well-formed: `null`; `json` parses or answers `null`; `arraybuffer` an `ArrayBuffer`, `blob` a `Blob` typed by the Content-Type (`bl-681a`) |
 
 ### 17.2 The design, in the order it happens
 
@@ -2816,8 +2816,10 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
   its parent window (`adopt.js` finds a node's window by its document's
   `defaultView`, which is `null`).
 - `Range` is absent, so `createContextualFragment` is too; `responseType`
-  `arraybuffer`/`blob` still answer text; `document.lastModified` is
-  absent on every document.
+  `arraybuffer`/`blob` answer the body's bytes as frot holds them — the
+  decoded text re-encoded as UTF-8, as fetch's `arrayBuffer()` does — so a
+  non-UTF-8 or binary body is not byte-exact (`bl-681a`, `bl-2932`);
+  `document.lastModified` is absent on every document.
 - Firefox upgrades a `setHTMLUnsafe`-made element a task later (§15.10);
   frot's second documents never upgrade, so that difference is unchanged.
 

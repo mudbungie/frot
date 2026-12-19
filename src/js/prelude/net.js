@@ -153,6 +153,7 @@
       if (__frot_resource_timings().length > n) initiator(n, 'xmlhttprequest');
       st.status = r.error ? 0 : r.status;
       delete st.doc;
+      delete st.shaped;
       if (!r.error) {
         st.responseText = r.body;
         st.response = r.body;
@@ -184,7 +185,9 @@
   // the body into a second document — XML by its Content-Type (none is
   // text/xml), or HTML for text/html — as `responseXML` does for '' and
   // 'document' (XML only for ''); markup that is not well-formed is `null`.
-  // 'json' parses the text; 'arraybuffer' and 'blob' still answer the text.
+  // 'json' parses the text, 'arraybuffer' is its UTF-8 bytes and 'blob' a Blob
+  // of them typed by the Content-Type — the body as fetch's Response holds it
+  // (response.js) — each made once per response, null until it is done.
   // Members in the binary's order (persona-navigator.html).
   var KINDS = ['', 'arraybuffer', 'blob', 'document', 'json', 'text'];
   function documentOf(xhr) {
@@ -213,16 +216,23 @@
     enumerable: true,
     configurable: true,
   });
+  function shape(kind, text, type) {
+    if (kind === 'arraybuffer') return new g.TextEncoder().encode(text).buffer;
+    if (kind === 'blob') return new g.Blob([text], { type: type || '' });
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      return null;
+    }
+  }
   attrs(XHR.prototype, {
     response: function () {
-      var st = slots(this);
-      if (st.responseType === 'document') return documentOf(this);
-      if (st.responseType !== 'json') return st.response;
-      try {
-        return st.readyState === 4 ? JSON.parse(st.responseText) : null;
-      } catch (e) {
-        return null;
-      }
+      var st = slots(this), kind = st.responseType;
+      if (kind === 'document') return documentOf(this);
+      if (kind === '' || kind === 'text') return st.response;
+      if (st.readyState !== 4) return null;
+      if (!('shaped' in st)) st.shaped = shape(kind, st.responseText, this.getResponseHeader('content-type'));
+      return st.shaped;
     },
   });
   attrs(XHR.prototype, ['responseText']);
