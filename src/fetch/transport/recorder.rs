@@ -164,8 +164,9 @@ fn the_client_hello_carries_the_pinned_cipher_and_group_order() {
         vec![0x1301, 0x1303, 0x1302, 0xc02b, 0xc02f, 0xcca9, 0xcca8, 0xc02c, 0xc030, 0x00ff]
     );
     // supported_groups, PQ hybrid first (X25519MLKEM768=0x11ec), then x25519,
-    // secp256r1, secp384r1 — the four aws-lc-rs reaches, in profile order.
-    assert_eq!(hello.groups, vec![0x11ec, 0x001d, 0x0017, 0x0018]);
+    // secp256r1, secp384r1, secp521r1 — the five frot negotiates (the last is
+    // `firefox_tls/p521.rs`, bl-beec), in profile order.
+    assert_eq!(hello.groups, vec![0x11ec, 0x001d, 0x0017, 0x0018, 0x0019]);
     // The fingerprint-load-bearing extensions are present (order is rustls's, a
     // declared residual, so it is not pinned): supported_groups, ALPN, key_share.
     for ext in [0x000a, 0x0010, 0x0033] {
@@ -177,23 +178,20 @@ fn the_client_hello_carries_the_pinned_cipher_and_group_order() {
 }
 
 #[test]
-fn the_firefox_only_extensions_are_absent_and_neither_side_greases() {
+fn record_size_limit_is_absent_compress_certificate_sent_and_neither_side_greases() {
     let hello = capture();
     let tls = FIREFOX_153_ESR.tls;
-    // Residuals, asserted *as* residuals (§11, §6.1): frot omits both although
-    // the persona declares them. Stock rustls has no API for 28; it has one for
-    // 27 (`ClientConfig::cert_decompressors`), unused until zstd (§16.2, bl-beec).
-    // The persona values are named in the message so the gap stays legible.
+    // A residual, asserted *as* a residual (§11, §6.1): frot omits 28 although
+    // the persona declares it; stock rustls has no API for it. The persona
+    // value is named in the message so the gap stays legible.
     assert!(
         !hello.extensions.contains(&28),
         "record_size_limit absent; persona value {} is a declared residual",
         tls.record_size_limit
     );
-    assert!(
-        !hello.extensions.contains(&27),
-        "compress_certificate absent; persona algorithms {:?} are a declared residual",
-        tls.cert_compression
-    );
+    // 27 is sent since bl-beec (`firefox_tls/decompress.rs`); its bytes are held
+    // equal to Firefox's by `hello_tests` (no `extension 27` row in its ledger).
+    assert!(hello.extensions.contains(&27), "compress_certificate sent");
     // Absence of GREASE is a real MATCH, not a residual: Firefox 153esr sends
     // none and rustls sends none. Asserted on both the wire and the declaration
     // by the *class* — `ja4::is_grease`, the one definition of RFC 8701's

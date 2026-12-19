@@ -3165,9 +3165,9 @@ Permanently out of reach, by design or by constraint:
 | **Engine error messages** | Residual (measured 2026-11-23, `bl-3d15`). An error the *engine* raises carries quickjs-ng's wording, not SpiderMonkey's: `Promise()`, `Map()`, `Set()`, the typed arrays, `ArrayBuffer`, `DataView`, `Proxy`, `WeakMap`/`WeakSet` without `new` throw `must be called with new` (`WeakRef`, `FinalizationRegistry`, `Iterator`: `constructor requires 'new'`), where 153.0esr says `calling a builtin Promise constructor without new is forbidden` (`…typed array constructor…` for the eleven typed arrays); `new Symbol()` is `not a constructor` (Firefox: `Symbol is not a constructor`), and so on through `not a function`, `cannot read property …`. Not patched one message at a time: the only hook is a `Proxy` over each intrinsic, and for `Promise` that is measured to be wrong — `Promise.prototype.constructor` must then be the proxy, so `await` of a native promise no longer passes the intrinsic-constructor check and resolves two microtasks later (`await p` vs `p.then` chain: `abcd` → `bcad`). The class closes only in the engine. (Prelude-raised errors — DOM, WebIDL, WebCrypto — are frot's and match the binary.) |
 | **`__frot_*` syscall names enumerable on `globalThis`** | Residual. `Function.prototype.toString` no longer leaks their source or the name (`bl-3926` branding), but the syscall **names** are still enumerable globals (`Object.getOwnPropertyNames(window)`). Making them non-enumerable touches every `bind!` site and is tracked as a separate concern. |
 | **Three key shares** | Blocked by rustls (§6.4). *(2026-12-01: closes with the fork, `bl-b225`; §16.2.)* |
-| **ClientHello extension order/set** | Stock rustls emits its own order and omits Firefox's `compress_certificate`/SCT/`record_size_limit`/ECH shaping. Declared residual under Option C (§6.1); would need a rustls fork, which §6.3 forbids on security grounds. **Asserted since `bl-7523` (2026-08-12)**, in the two halves that can be asserted honestly: the *set* is pinned (28 and 27 absent, the three load-bearing extensions present, no GREASE on either side) and reaches the JA4 extension hash; the *order* is deliberately left free, because pinning rustls internals would break the `cargo update` Option C exists to keep cheap — see §12's correction of the same date, which fixes a doc claim that the order **was** pinned. *(2026-11-29, `bl-b53e`, §3.23: rustls 0.23.42 re-randomizes the order on every connection — no Firefox does; and `compress_certificate` has a stock API, `ClientConfig::cert_decompressors`. Stock rustls's whole ClientHello is what Cloudflare challenges on npmjs.com, §3.23.2.)* *(2026-12-01, `bl-29b5`: "which §6.3 forbids" is reversed by Mark's ruling; order and set close with the fork, `bl-b225`, §16.)* |
+| **ClientHello extension order/set** | Stock rustls emits its own order and omits Firefox's `compress_certificate`/SCT/`record_size_limit`/ECH shaping. Declared residual under Option C (§6.1); would need a rustls fork, which §6.3 forbids on security grounds. **Asserted since `bl-7523` (2026-08-12)**, in the two halves that can be asserted honestly: the *set* is pinned (28 and 27 absent, the three load-bearing extensions present, no GREASE on either side) and reaches the JA4 extension hash; the *order* is deliberately left free, because pinning rustls internals would break the `cargo update` Option C exists to keep cheap — see §12's correction of the same date, which fixes a doc claim that the order **was** pinned. *(2026-11-29, `bl-b53e`, §3.23: rustls 0.23.42 re-randomizes the order on every connection — no Firefox does; and `compress_certificate` has a stock API, `ClientConfig::cert_decompressors`. Stock rustls's whole ClientHello is what Cloudflare challenges on npmjs.com, §3.23.2.)* *(2026-12-01, `bl-29b5`: "which §6.3 forbids" is reversed by Mark's ruling; order and set close with the fork, `bl-b225`, §16.)* *(2026-12-18, `bl-beec`: `compress_certificate` is now sent, with Firefox's three algorithms — §16.2.)* |
 | **Cipher *list* breadth (9 vs 17) → JA4 cipher component** | rustls advertises only its AEAD suites, not Firefox's legacy CBC/RSA. The cipher *order* matches; the *list* (and thus the JA4 cipher hash) does not. Declared residual (§6.1). *(2026-12-01: the fork advertises all 16; the 7 legacy ones stay unimplemented and fail closed if chosen — §16.5, `bl-97c8`.)* |
-| **secp521r1 + FFDHE2048/3072 groups** | Not offered by aws-lc-rs; the other four persona groups match in order (§6.1). *(Half wrong, corrected 2026-12-01: aws-lc-rs has `ECDH_P521`; rustls's provider does not wrap it, and a custom group does — `bl-beec`. The two FFDHE groups are advertised-only, §16.5.)* |
+| **secp521r1 + FFDHE2048/3072 groups** | Not offered by aws-lc-rs; the other four persona groups match in order (§6.1). *(Half wrong, corrected 2026-12-01: aws-lc-rs has `ECDH_P521`; rustls's provider does not wrap it, and a custom group does — `bl-beec`. The two FFDHE groups are advertised-only, §16.5.)* *(2026-12-18, `bl-beec`: secp521r1 is built and offered — §16.2; the two FFDHE groups remain, and fail closed once advertised, §16.5.)* |
 | **`m,p,a,s` pseudo-order + HEADERS PRIORITY + first stream id** | Deferred to stage C (§7); the `h2` crate hardcodes `m,s,a,p`, exposes no client PRIORITY, and opens client streams at 1 where the persona's first request rides stream 3. **Asserted since `bl-7523` (2026-08-12)** in `src/fetch/transport/h2_request.rs`, off a real HEADERS frame: order `m,s,a,p` decoded from the HPACK block, `PRIORITY` flag clear (persona weight 42 named), stream 1 (persona `h2_initial_stream_id` 3 named). Before that ball, none of the three was asserted anywhere — §12 claimed all three, and the only mention of `pseudo_order`/`priority_weight` outside the const compared the const to its own literal. |
 | **h2 SETTINGS id 1 `HEADER_TABLE_SIZE` absent; id 6 `MAX_HEADER_LIST_SIZE` present** | Blocked by `hyper-util` (`bl-f312`, 2026-07-22). frot sends `2:0; 4:131072; 5:16384; 6:16384`; Firefox ESR sends `1:65536; 2:0; 4:131072; 5:16384` (measured identical on 140esr and 153esr). ids 4 and 5 are enforced from the profile and the connection WINDOW_UPDATE increment now matches Firefox exactly (12517377). The two that do not: `hyper`'s conn builder has `header_table_size`, but `hyper-util`'s **pooled** `Client` builder — the one giving frot h2 connection reuse (§3.5) — exposes no passthrough and keeps its `h2_builder` private, so id 1 cannot be sent; and hyper types `max_header_list_size` as `u32`, not `Option<u32>`, so id 6 cannot be omitted. Both are asserted, with the persona's 65536 kept as the reference, in `src/fetch/transport/h2_preface.rs`. **Cost corrected 2026-07-24 (`bl-fa12`, §6.5)** — the earlier wording "closing either means dropping the pool or forking hyper" conflated two different prices, verified against `hyper-1.9.0`/`h2-0.4.15`: **id 1** closes by dropping `hyper_util::Client` for a frot-owned pool over `hyper::client::conn` (whose `http2::Builder` *does* have `header_table_size`); **id 6** closes for nobody short of forking `h2` — hyper applies `max_header_list_size` unconditionally and `h2::client::Builder` can only set `Some`. §6.5 declines the pool: it would leave three of the four akamai components still mismatched, so the hash still differs. *(2026-11-29, `bl-b53e`, §3.23.3: id 6 too is hyper's doing, not `h2`'s — a hyper patch closes both.)* |
 | **h1 pool check-in is eventual, so a same-origin request can re-dial** | Declared 2026-07-24 (`bl-fa12`, §6.5; measured `bl-df88`). `hyper_util`'s `Client` checks an **HTTP/1.1** connection back in from a task it spawns, not inline, so a next same-origin request arriving before that task is scheduled dials a second socket: 16 of 200 sequential pairs on a saturated 16-core box, 0 of 200 with a 5 ms gap. **h2 is unaffected** (checked in inline via `drop(pooled)`), which is what the fingerprinting origins speak. Accepted rather than fixed because a second h1 socket is *inside* the persona's own behaviour — Firefox opens up to six per host, which is what `POOL_PER_HOST = 6` copies — and because the re-dial rides TLS session resumption (rustls's default `Resumption::in_memory_sessions(256)`, one `ClientConfig` per invocation), so it is an abbreviated handshake exactly as a browser's second connection is. No `hyper-util` knob makes check-in synchronous; owning the pool would, at the cost of rebuilding ALPN-h2 connect dedup, checkout liveness, the checkout/dial race, and canceled-request retry (§6.5). Invariant tests therefore assert reuse as **eventual**, never as a scheduler outcome. |
@@ -3661,6 +3661,26 @@ the prototype fork (`survey/prototype-fork.txt`) and by stock rustls.
 §6.4 said frot sends padding where Firefox does not. That described the
 retired craftls; stock rustls sends none (§3.23.3's extension list has no 21).
 
+> **Built on stock rustls, 2026-12-18 (`bl-beec`): P-521 and certificate
+> decompression.** Both rows marked "stock" above that frot did not yet use.
+>
+> - `src/fetch/firefox_tls/p521.rs`: secp521r1 (group 25) as a rustls
+>   key-exchange group over `aws_lc_rs::agreement::ECDH_P521`. frot's group
+>   list on the wire is now 5 of Firefox's 7 (`11ec 001d 0017 0018 0019`).
+>   Proof: the persona client completes a handshake with a server whose only
+>   group is P-521 (`firefox_tls/handshake_tests.rs`).
+> - `src/fetch/firefox_tls/decompress.rs`: `ClientConfig::cert_decompressors`
+>   = zlib, brotli, zstd, in Firefox's order, over `flate2`, `brotli` and
+>   `ruzstd` (the dependency Mark accepted in §16.5). Extension 27 is now on
+>   the wire with Firefox's exact bytes (`0001 0002 0003`). Proof: a TLS 1.3
+>   server that compresses its certificate with each algorithm in turn is
+>   verified; a corrupt stream ends the handshake with rustls's
+>   `InvalidCertCompression`.
+> - The oracle's ledger of declared residuals (§16.7) lost its `extension 27`
+>   row — 13 rows remain — and the §12 recorder asserts 27 present, 28 absent.
+> - Release binary (static musl, stripped): 9,250,200 bytes before,
+>   9,368,984 after (+118,784 bytes, 1.3%).
+
 ### 16.3 The fork
 
 **It is small, and the first hello is already exact.** A prototype patch on
@@ -3683,6 +3703,40 @@ The prototype advertises several things without handling the reply. The
 real patch adds: the placeholder's length rule for resumed hellos, obeying a
 server's record size limit, the fail-closed errors of §16.5, and tests —
 estimated 300 to 400 more lines, most of them tests.
+
+> **Prepared, not published, 2026-12-18 (`bl-4784`).** The real patch exists
+> as a local repository, not yet pushed anywhere: upstream tag `v/0.23.49`,
+> one patch commit, one commit of fork files, one generated identity commit.
+> Package `frot-rustls` 0.23.4900, library name still `rustls`. What changed
+> against the plan above:
+>
+> - **Upstream moved.** rustls 0.23.49 added `ClientConfig::kx_selector`
+>   ("Allow the client to send several TLS1.3 key shares"), so Firefox's
+>   three key shares are stock configuration and the "extra key shares" patch
+>   is gone. The shape is nine lists and flags, not ten.
+> - **Size.** 443 added and 3 removed lines across 13 upstream files, plus
+>   the new `client/shape.rs` (278 lines); about 1,200 more are tests and the
+>   six fixtures. Every call site in an upstream file is one call into `shape.rs`.
+> - **The placeholder's length rule is code**, read from NSS 3.125
+>   (`tls13_ConstructInnerExtensionsFromOuter`, `tls13_PadChInner`) and held
+>   to all five recorded lengths (239, 239, 495, 335, 239).
+> - **Proof.** The fork's first ClientHello and its second after a
+>   HelloRetryRequest are byte-identical to Firefox's under §16.1's mask; the
+>   three resumption hellos have Firefox's extension order and bodies (the
+>   tickets differ in length, being another server's) and resume; each of the
+>   three key shares is one the server may pick; every fail-closed case and
+>   both tolerated replies are tested with hand-written server messages. 23
+>   tests. Upstream's own suite (577 tests) passes with three lines added to
+>   two test struct literals that gained fields.
+> - **Version scheme.** `0.23.(100 × upstream patch + series)`, so the
+>   upstream base is readable from `Cargo.lock` (`bl-c060` needs that).
+> - **Errors a server can provoke**, for `bl-b225` to map:
+>   `PeerIncompatible::SelectedAdvertisedOnlyCipherSuite`,
+>   `SelectedAdvertisedOnlyKxGroup`,
+>   `SignedWithAdvertisedOnlySignatureScheme`, `SentDelegatedCredential`.
+> - Not done: no clippy step in the fork's gate (upstream 0.23.49 itself
+>   fails a current stable clippy); the scheduled rebase job is written and
+>   has never run, there being no repository.
 
 **Upstream will not take it.** rustls issue #1932, maintainer ctz,
 2024-05-03: *"the goals of parroting other TLS implementations for the
@@ -3794,8 +3848,10 @@ gates.
 >
 > 1. **Who owns the fork — option a.** frot's own fork of rustls: one crate,
 >    its own repository, a patch series on the current rustls 0.23.x tag
->    (§16.3, §16.4). Not an existing fork, not three crates. Still open: the
->    crate's name and its crates.io owner (`bl-4784`).
+>    (§16.3, §16.4). Not an existing fork, not three crates. Named the same
+>    day: the crate is **`frot-rustls`** (free on crates.io, checked
+>    2026-12-18). Still open: the go-ahead to create its repository and
+>    publish it, and the crates.io owner account (`bl-4784`).
 > 2. **zstd decoder — yes.** `ruzstd` is accepted as a dependency; frot
 >    offers and decodes zlib, brotli and zstd certificate compression
 >    (`bl-beec`).

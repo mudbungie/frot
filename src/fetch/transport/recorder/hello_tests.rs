@@ -43,10 +43,7 @@ const RESIDUALS: &[(&str, &str)] = &[
         "extension 65281",
         "not sent; rustls signals it with the 00ff suite",
     ),
-    (
-        "extension 10",
-        "4 of the 7 groups; no P-521, ffdhe2048, ffdhe3072",
-    ),
+    ("extension 10", "5 of the 7 groups; no ffdhe2048, ffdhe3072"),
     ("extension 34", "delegated credentials: not sent"),
     ("extension 18", "signed certificate timestamps: not sent"),
     (
@@ -58,7 +55,6 @@ const RESIDUALS: &[(&str, &str)] = &[
         "rustls's provider order, with ed25519/ed448, no SHA-1",
     ),
     ("extension 28", "record size limit: not sent"),
-    ("extension 27", "certificate compression: not sent"),
     ("extension 65037", "ECH placeholder: not sent"),
 ];
 

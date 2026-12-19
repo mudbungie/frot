@@ -1,19 +1,21 @@
 //! The persona rustls config: kx-group order (with the residual groups
-//! filtered) and cipher order. ALPN and the handshake itself — ALPN-selected h2
+//! filtered), cipher order and certificate decompressors. ALPN and the handshake itself — ALPN-selected h2
 //! and h1 fallback against local TLS servers with verification on — are
 //! exercised end to end in `transport/tests.rs`.
 
 use super::*;
 
 #[test]
-fn kx_groups_are_the_four_reachable_persona_groups_pq_first() {
-    // The profile lists seven; aws-lc-rs reaches four (secp521r1 + the two FFDHE
-    // groups are declared residuals). One call exercises every match arm because
-    // each listed group hits exactly one.
-    let groups = firefox_kx_groups();
-    assert_eq!(groups.len(), 4);
-    assert_eq!(u16::from(groups[0].name()), 4588); // X25519MLKEM768 first.
-    assert_eq!(u16::from(groups[1].name()), 29); // x25519.
+fn kx_groups_are_the_five_reachable_persona_groups_pq_first() {
+    // The profile lists seven; frot negotiates five (the two FFDHE groups are
+    // declared residuals). One call exercises every match arm because each
+    // listed group hits exactly one.
+    let groups: Vec<u16> = firefox_kx_groups()
+        .iter()
+        .map(|g| u16::from(g.name()))
+        .collect();
+    // X25519MLKEM768 first; secp521r1 (frot's own, `p521`) last.
+    assert_eq!(groups, [4588, 29, 23, 24, 25]);
 }
 
 #[test]

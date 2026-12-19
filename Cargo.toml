@@ -73,6 +73,11 @@ bytes = "1"
 tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "net", "io-util", "time"] }
 flate2 = "1"
 brotli = { version = "8", default-features = false, features = ["std"] }
+# zstd decoder for TLS certificate decompression (RFC 8879): Firefox offers
+# zlib, brotli and zstd, and a server may answer with any (the five Meta sites
+# of the identity.md §16 survey answer zstd). Pure Rust, decode only; accepted
+# by Mark 2026-12-18 (bl-97c8). `src/fetch/firefox_tls/decompress.rs`.
+ruzstd = { version = "0.8", default-features = false, features = ["std"] }
 # TLS: stock `rustls 0.23` + `aws-lc-rs` (Mark's Option-C ruling, 2026-07-21;
 # identity.md §6.1). Retires the abandoned `craftls` fork (a dead fork of rustls
 # 0.22 — §6.3), so rustls CVEs now reach frot by `cargo update`. Stock rustls

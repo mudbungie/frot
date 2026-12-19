@@ -59,8 +59,9 @@ pub struct H2Profile {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TlsProfile {
     /// `supported_groups` target order: X25519MLKEM768, x25519, secp256r1,
-    /// secp384r1, secp521r1, ffdhe2048, ffdhe3072. aws-lc-rs reaches the first
-    /// four; secp521r1 and the two FFDHE groups are a declared residual.
+    /// secp384r1, secp521r1, ffdhe2048, ffdhe3072. frot negotiates the first
+    /// five (secp521r1 is its own, `firefox_tls/p521.rs`); the two FFDHE groups
+    /// are a declared residual.
     pub groups: &'static [u16],
     /// `key_share` target groups (4588, 29, 23). rustls emits ≤2 — the third is
     /// the §6.4 declared residual (JA4 does not encode key-share count).

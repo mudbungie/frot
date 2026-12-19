@@ -9,10 +9,11 @@
 //! update`), at the price of a byte-exact handshake. The persona facts frot
 //! *can* enforce through stock rustls are wired from the one profile
 //! ([`FIREFOX_153_ESR`]): the ALPN offer (`h2, http/1.1`), the key-exchange
-//! group order (X25519MLKEM768 first), and the cipher order. What stock rustls
-//! cannot reproduce — the full 17-cipher list, the Firefox extension order/set,
-//! three key shares — is a **declared residual** in the §12 oracle, never a
-//! silent miss.
+//! group order (X25519MLKEM768 first, secp521r1 from [`p521`]), the cipher order,
+//! and certificate compression ([`decompress`]: zlib, brotli, zstd). What stock
+//! rustls cannot reproduce — the full 16-cipher list, the Firefox extension
+//! order/set, three key shares — is a **declared residual** in the §12 oracle,
+//! never a silent miss; it closes with the fork (`bl-b225`, §16).
 //!
 //! The config is consumed by [`super::transport`], whose own connector runs the
 //! handshake so one client speaks both h2 and http/1.1 by ALPN. No rustls
@@ -26,6 +27,9 @@ use rustls::{ClientConfig, RootCertStore, SupportedCipherSuite};
 
 use super::profile::FIREFOX_153_ESR;
 
+mod decompress;
+mod p521;
+
 /// The Mozilla webpki root set (the roots ureq/rustls default to). The tests
 /// inject a throwaway CA instead so a local server is reachable with real
 /// verification.
@@ -36,11 +40,11 @@ pub(crate) fn webpki_roots() -> RootCertStore {
 }
 
 /// Key-exchange groups in the persona's order, mapped from the profile's IANA
-/// ids to the aws-lc-rs groups. aws-lc-rs (rustls 0.23) offers X25519MLKEM768,
-/// x25519, secp256r1 and secp384r1 — so those four map through in the persona's
-/// order (PQ hybrid first). secp521r1 (25) and the two FFDHE groups (256, 257)
-/// the persona also lists are not offered by aws-lc-rs, a declared residual
-/// (§6.4), so they map to nothing.
+/// ids to the groups frot can negotiate: rustls's aws-lc-rs provider has
+/// X25519MLKEM768, x25519, secp256r1 and secp384r1, and secp521r1 (25) is
+/// frot's own over the same library ([`p521`], `bl-beec`) — five, in the
+/// persona's order (PQ hybrid first). The two FFDHE groups (256, 257) have no
+/// implementation, a declared residual (§16.5), so they map to nothing.
 fn firefox_kx_groups() -> Vec<&'static dyn SupportedKxGroup> {
     FIREFOX_153_ESR
         .tls
@@ -51,6 +55,7 @@ fn firefox_kx_groups() -> Vec<&'static dyn SupportedKxGroup> {
             29 => Some(kx_group::X25519),
             23 => Some(kx_group::SECP256R1),
             24 => Some(kx_group::SECP384R1),
+            25 => Some(p521::SECP521R1),
             _ => None,
         })
         .collect()
@@ -76,7 +81,8 @@ fn firefox_cipher_suites() -> Vec<SupportedCipherSuite> {
 
 /// The persona client config over `roots`: a custom aws-lc-rs provider carrying
 /// the persona's cipher and group order, TLS 1.2+1.3, real certificate
-/// verification, and the persona's ALPN offer (profile `alpn`: `h2, http/1.1`).
+/// verification, certificate decompression in the persona's algorithm order,
+/// and the persona's ALPN offer (profile `alpn`: `h2, http/1.1`).
 /// Until `bl-51a6` hyper-rustls owned the ALPN offer and wrote the same two
 /// protocols itself; frot's own connector sends whatever this config carries.
 pub(crate) fn firefox_client_config(roots: RootCertStore) -> ClientConfig {
@@ -90,6 +96,7 @@ pub(crate) fn firefox_client_config(roots: RootCertStore) -> ClientConfig {
         .expect("aws-lc-rs provider supports TLS 1.2 and 1.3")
         .with_root_certificates(roots)
         .with_no_client_auth();
+    config.cert_decompressors = decompress::FIREFOX.to_vec();
     config.alpn_protocols = FIREFOX_153_ESR
         .alpn
         .iter()
@@ -98,5 +105,7 @@ pub(crate) fn firefox_client_config(roots: RootCertStore) -> ClientConfig {
     config
 }
 
+#[cfg(test)]
+mod handshake_tests;
 #[cfg(test)]
 mod tests;
