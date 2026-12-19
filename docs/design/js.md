@@ -876,6 +876,12 @@ the four golden bundles runs through `run_guarded`, which measures the run on a
 `Clock::cpu` and fails — naming the fixture — if it costs `EXEC_CPU_MS / 2` or
 more. The fraction is computed from the constant, so there is no second number
 to drift, and the assertion is exactly as load-sensitive as `settled` is.
+The two heavy field-trial apps (`golden_field_tests`: TodoMVC React and the
+whole Vite/React-Router app) are the exception (`bl-6c4f`): under `llvm-cov`
+with several builder gates at once they cost 0.5–1 s of thread CPU, so they
+run under a real `Clock::cpu` deadline of `4 × EXEC_CPU_MS` and no margin
+guard — a spin still ends `stopped: "budget"`, but the verdict no longer
+depends on builder load.
 
 ## 6. Network policy — once-then-frozen
 

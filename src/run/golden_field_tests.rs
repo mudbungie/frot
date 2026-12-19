@@ -5,7 +5,28 @@
 //! regression it pins is exactly the one the field trial observed. Served from
 //! the in-process mock server; tests never touch the live network.
 
-use super::golden_tests::{env, run_capture, run_guarded, serve};
+use super::golden_tests::{capture_bounded, env, golden_bounds, run_guarded, serve};
+use crate::js::engine::{Clock, Deadline, EXEC_CPU_MS};
+use std::time::Duration;
+
+/// The field trial's two heavy apps (StrictMode React bundles, 4–10x the
+/// vendored goldens) run under a compute bound of four shipping budgets
+/// (bl-6c4f). Their cost under `llvm-cov` sits within 2x of `EXEC_CPU_MS` once
+/// the builder runs several gates at once — per-thread CPU time inflates on
+/// shared cores — so the shipping bound and the §5 margin guard both made the
+/// verdict a function of builder load. The bound stays a real [`Clock::cpu`]
+/// deadline, so a spinning regression still ends `stopped: "budget"` and fails
+/// `settled`; the cheap goldens keep metering the shipping margin.
+fn run_heavy(args: &[&str]) -> (u8, String) {
+    let cpu = Deadline::on(Clock::cpu(), Duration::from_millis(4 * EXEC_CPU_MS));
+    capture_bounded(
+        args,
+        crate::js::Bounds {
+            cpu,
+            ..golden_bounds()
+        },
+    )
+}
 
 // TodoMVC "React" (bl-3a36), pinned 2026-08-10 from
 // https://todomvc.com/examples/react/dist/. A React 18-era CSR shell whose
@@ -36,7 +57,7 @@ fn react_todomvc_autofocus_commit_renders_and_clears_needs_js() {
         REACT_PAGE,
         &[("/app.bundle.js", REACT_BUNDLE), ("/base.js", REACT_BASE)],
     );
-    let (code, out) = run_guarded("react-todomvc", &[&url, "--js", "--out", "text"]);
+    let (code, out) = run_heavy(&[&url, "--js", "--out", "text"]);
     assert_eq!(code, 0);
     let v = env(&out);
     assert_eq!(v["status"], "ok");
@@ -81,17 +102,10 @@ fn vite_react_tailwind_full_app_renders_its_one_router() {
             ("/assets/framer-lazy-feature-Cs1hsT7r.js", VRT_FRAMER),
         ],
     );
-    // Deliberately NOT run_guarded: this is the heaviest golden by far (~4x the
-    // todomvc class — 578 KB of StrictMode React 19 + router + framer), and the
-    // §5 margin guard's own contract is "cannot fail on load", which this page
-    // breaks under llvm-cov + contention (measured 540-578 ms at 2x CPU
-    // oversubscription, over CPU_GUARD_MS = 500). Budget sensitivity is kept by
-    // `settled: true` below — asserted at the real EXEC_CPU_MS boundary — and a
-    // spinning regression still fails there; the cheap fixtures keep metering
-    // the prelude-bloat margin. The *network* window is frozen for every golden
-    // (`golden_tests::golden_bounds`, bl-c81a): this page's own compute, not any
-    // network wait, was spending that wall budget under load.
-    let (code, out) = run_capture(&[&url, "--js", "--out", "text"]);
+    // The heaviest golden by far (578 KB of StrictMode React 19 + router +
+    // framer): run_heavy, not the shipping bound. The *network* window is
+    // frozen for every golden (`golden_tests::golden_bounds`, bl-c81a).
+    let (code, out) = run_heavy(&[&url, "--js", "--out", "text"]);
     assert_eq!(code, 0);
     let v = env(&out);
     assert_eq!(v["status"], "ok");
