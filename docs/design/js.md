@@ -1217,6 +1217,15 @@ that, a page walking any of them read frot's implementation instead.
   > nothing was focused, or that element can no longer take focus — nothing
   > moves and nothing fires, though the focused element is now hidden.
   > Chrome blurs in that case; frot did too until this ball.)*
+  > *(2026-12-18, `bl-3cd1`: a shown popover whose `popover` attribute
+  > changes state — removed, or auto/hint/manual to another (an unknown
+  > value is manual; `''` and `AUTO` are auto) — is hidden, measured
+  > (`js/tests/popattr/`): hidden first (a `beforetoggle` listener already
+  > sees it closed), then `beforetoggle` open→closed, then focus back through
+  > the same routine (`focus.js` `giveBack`), and a `toggle` queued only if
+  > it is still a popover. toggle.js's attribute seam, which already watched
+  > `<details open>`, does it. Not built: `HTMLElement.popover` (`bl-52e4`);
+  > a manual popover hands focus back where Firefox does not (`bl-7f29`).)*
 - **EventTarget is one interface, not a per-object stamp (`bl-6438`).** Its three
   methods live on `EventTarget.prototype` over the one listener registry
   (`events.js`, split out of `loop.js`, which keeps only WHEN the host fires), and
@@ -2685,9 +2694,8 @@ Measured on Firefox 153.0esr (identity.md §3.19 rig, `js/tests/delegates/`,
   holds for a page's own `MouseEvent` too. A focused element that is
   removed fires nothing, and Firefox has no `onfocusin` handler.
 
-Not built: `autofocus` inside a shadow tree is not looked for at load;
-`hidePopover()` returns no focus, and closing a dialog opened with nothing
-focused blurs, where Firefox keeps focus where it is (`bl-e5fa`).
+Not built: `autofocus` inside a shadow tree is not looked for at load.
+(`hidePopover()` and `close()` give focus back since `bl-e5fa`.)
 
 ## 16. Streams (`bl-96f7`, 2026-11-24)
 

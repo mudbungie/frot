@@ -63,6 +63,7 @@ mod nodeiter;
 mod ns;
 mod perf;
 mod persona_gold;
+mod popattr;
 mod range;
 mod receiver;
 mod reflect;

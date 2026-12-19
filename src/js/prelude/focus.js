@@ -48,6 +48,8 @@
     if (back === null || back === undefined || (el !== inside && !el.contains(inside))) return;
     moved(prev, g.__frot_focus(back));
   }
+  // toggle.js hides a shown popover whose attribute changes state (bl-3cd1).
+  Object.defineProperty(g, '__frot_give_back', { value: giveBack, configurable: true });
   // Focus has moved from `prev` to `to` (ids; `to` focused, else undefined):
   // the one path every mover takes — focus(), a dialog, a popover (bl-5913).
   // The loser hears it first, with focus gone from it (the body is active),

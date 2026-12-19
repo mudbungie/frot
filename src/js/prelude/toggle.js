@@ -111,26 +111,48 @@
     },
   });
 
-  // `<details open>`: its attribute coming or going queues `toggle`.
+  // A popover's state, read off its attribute: none, auto, hint, or manual
+  // for any other value.
+  function kind(id) {
+    var v = g.__frot_attr(id, 'popover');
+    if (v === null || v === undefined) return null;
+    return { '': 'auto', auto: 'auto', hint: 'hint' }[v.toLowerCase()] || 'manual';
+  }
+  // Attribute changes. `<details open>`: its attribute coming or going
+  // queues `toggle`. A shown popover whose attribute changes state (removed,
+  // or auto to manual…) is hidden: hidden first, then `beforetoggle`, not
+  // cancelable, then focus goes back — and `toggle` is queued only while it
+  // is still a popover (Firefox 153.0esr, bl-3cd1).
   var rawSet = g.__frot_set_attr;
   var rawRemove = g.__frot_remove_attr;
-  function details(id, name, change) {
-    var watched = g.__frot_tag(id) === 'details' && String(name).toLowerCase() === 'open';
-    var was = watched && g.__frot_attr(id, 'open') != null;
+  function changed(id, name, change) {
+    name = String(name).toLowerCase();
+    var open = g.__frot_tag(id) === 'details' && name === 'open', pop = name === 'popover';
+    var now = function () {
+      return open ? g.__frot_attr(id, 'open') != null : pop && kind(id);
+    };
+    var was = now();
     change();
-    var is = watched && g.__frot_attr(id, 'open') != null;
-    if (was !== is) toggle(g.__frot_wrap(id), was ? 'open' : 'closed', is ? 'open' : 'closed');
+    var is = now(), el = g.__frot_wrap(id);
+    if (was === is) return;
+    if (open) toggle(el, was ? 'open' : 'closed', is ? 'open' : 'closed');
+    if (pop && g.__frot_popover(id, null)) {
+      g.__frot_popover(id, false);
+      before(el, 'open', 'closed');
+      g.__frot_give_back(el);
+      if (is !== null) toggle(el, 'open', 'closed');
+    }
   }
   function seam(name, fn) {
     Object.defineProperty(g, name, { value: g.__frot_brand(fn, name), configurable: true, writable: true });
   }
   seam('__frot_set_attr', function (id, name, value, ns) {
-    details(id, name, function () {
+    changed(id, name, function () {
       rawSet(id, name, value, ns);
     });
   });
   seam('__frot_remove_attr', function (id, name) {
-    details(id, name, function () {
+    changed(id, name, function () {
       rawRemove(id, name);
     });
   });
