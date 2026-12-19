@@ -82,8 +82,9 @@ pub(crate) fn derive_headers(
     push(&mut h, "Sec-Fetch-Mode", meta.mode.to_string());
     push(&mut h, "Sec-Fetch-Site", lineage.site(target).to_string());
     // Only the user's own navigation is user-activated: a hop the document
-    // directed (a followed refresh) sends no `Sec-Fetch-User` (`bl-b298`).
-    if let Some(user) = meta.user.filter(|_| lineage.initiator().is_none()) {
+    // directed (a followed refresh) sends no `Sec-Fetch-User` (`bl-b298`), and
+    // nor does a reload (`bl-819a`).
+    if let Some(user) = meta.user.filter(|_| lineage.activated) {
         push(&mut h, "Sec-Fetch-User", user.to_string());
     }
     push(&mut h, "Priority", meta.priority.to_string());
@@ -105,11 +106,14 @@ fn push(h: &mut Vec<(String, String)>, name: &str, value: String) {
 /// request keeps its own, re-trimmed hop by hop (once cut to an origin it stays
 /// cut), while the chain taints the site: one cross-site URL anywhere on it
 /// makes every later hop cross-site, for `Sec-Fetch-Site` and SameSite alike.
+#[derive(Clone)]
 pub(crate) struct Lineage {
     /// The initiating document (when there is one), then each requested hop.
     chain: Vec<String>,
     initiated: bool,
     referrer: Option<String>,
+    /// Whether the user activated it: only the user's own navigation is.
+    activated: bool,
 }
 
 impl Lineage {
@@ -119,6 +123,17 @@ impl Lineage {
             chain: initiator.into_iter().map(str::to_string).collect(),
             initiated: initiator.is_some(),
             referrer: initiator.map(str::to_string),
+            activated: initiator.is_none(),
+        }
+    }
+
+    /// A reload of the document (`location.reload()`, `bl-819a`): no document
+    /// initiates it, so it is `Sec-Fetch-Site: none` with no `Referer`, like
+    /// the user's navigation — but the user did not activate it.
+    pub(crate) fn reload() -> Self {
+        Lineage {
+            activated: false,
+            ..Lineage::new(None)
         }
     }
 

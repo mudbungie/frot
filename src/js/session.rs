@@ -223,9 +223,10 @@ impl Session {
         *self.counters.denials.borrow()
     }
 
-    /// Whether the page's script asked to reload this document (`challenge.md`
-    /// §12) — one of the [`denials`](Self::denials), the one `run.rs` may honour.
-    pub fn reload_asked(&self) -> bool {
+    /// How the page's script first asked to reload this document, if it did
+    /// (`challenge.md` §12) — one of the [`denials`](Self::denials), the one
+    /// `run.rs` may honour.
+    pub fn reload_asked(&self) -> Option<crate::fetch::Reissue> {
         self.counters.reload.get()
     }
 

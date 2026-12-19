@@ -158,9 +158,9 @@
   });
   // Navigation is the denial (js.md §7/§11): assigning `href` or calling
   // assign/replace/reload is observable, so each is counted, never silent. The
-  // URL asked for goes with it — `reload()` asks for `''`, the page itself — so
-  // the host can tell a reload of this document (challenge.md §12); a part
-  // setter (`search`, `hash`, …) names no URL.
+  // URL asked for goes with it, so the host can tell a navigation to this
+  // document (challenge.md §12); `reload()` says it is one; a part setter
+  // (`search`, `hash`, …) names no URL.
   function navigate(url) {
     g.__frot_denied(String(url));
   }
@@ -168,7 +168,7 @@
     g.__frot_denied();
   }
   function reload() {
-    g.__frot_denied('');
+    g.__frot_denied('', true);
   }
   ['href', 'origin', 'protocol', 'host', 'hostname', 'port', 'pathname', 'search', 'hash'].forEach(
     function (k) {

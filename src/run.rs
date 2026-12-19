@@ -6,7 +6,7 @@
 use crate::cli;
 use crate::dom::Document;
 use crate::envelope::{kinds, ChallengeInfo, Envelope, ErrorInfo, HttpInfo, NeedsKind, UrlBlock};
-use crate::fetch::{self, FetchResult};
+use crate::fetch::{self, FetchResult, Reissue};
 use crate::js::Bounds;
 use crate::needs;
 #[cfg(test)]
@@ -128,21 +128,24 @@ fn navigate(args: &cli::Args, bounds: Bounds, challenge: &mut Option<ChallengeIn
             continue;
         }
         // frot does what a browser does unattended: it runs the page's own
-        // scripts, and re-issues the caller's URL — once — iff it was asked
+        // scripts, and re-issues this document's URL — once — iff it was asked
         // to (the server declared a challenge, or the script asked to reload
         // its own document) and the script changed the request frot would
         // send (§12). It originates nothing and never navigates elsewhere.
-        let before = nav.request();
+        let here = &fetched.final_url;
+        let before = nav.request(here);
         let (ran, reload) = run_scripts(args, doc, &fetched, &session, bounds.clone());
-        let open = (asked || reload) && rounds < CHALLENGE_ROUNDS;
-        if open && nav.request().earned_since(&before) {
+        let open = (asked || reload.is_some()) && rounds < CHALLENGE_ROUNDS;
+        if open && nav.request(here).earned_since(&before) {
             rounds += 1;
             // A round opens the block whatever asked for it (§5.1): no header
             // may have declared anything, and the caller still learns that the
             // delivered page is not what the URL first answered.
             challenge.get_or_insert_with(ChallengeInfo::default).rounds = rounds;
             answered = ran.1;
-            loaded = nav.load();
+            // A declared challenge the script answered without asking to
+            // reload is re-issued as a reload: what a browser left on it does.
+            loaded = nav.reissue(here, reload.unwrap_or(Reissue::Reload));
             continue;
         }
         // A challenge whose scripts did not change the request — failed, ran

@@ -15,14 +15,15 @@ use crate::envelope::kinds;
 use crate::js::ScriptBody;
 
 /// One request as a call site describes it. `initiator` is the caller-`-H`
-/// origin anchor; `referrer` is the URL that caused the request — `None` for
-/// the caller's own navigation, the document for a subresource or for a hop the
-/// document itself directed (`src/refresh.rs`) — and stays so across redirects.
+/// origin anchor; `lineage` is how the request came to be
+/// ([`request::Lineage`]) — the caller's own navigation, a reload, or the
+/// document for a subresource or a hop it directed (`src/refresh.rs`) — and
+/// grows hop by hop across redirects.
 pub(crate) struct Request<'a> {
     pub url: &'a str,
     pub intent: Intent,
     pub initiator: &'a str,
-    pub referrer: Option<&'a str>,
+    pub lineage: request::Lineage,
     pub timeout: Duration,
     /// The page script's own request body: present, the request is the POST the
     /// script issued; absent — every Rust-side caller — it is a GET.
@@ -72,7 +73,7 @@ pub(crate) fn dispatch(
     let mut current = parsed.to_string();
     // How each hop came to be: the redirect chain grows, the referrer never
     // becomes a hop (`bl-b298` — a typed navigation sends none at any hop).
-    let mut lineage = request::Lineage::new(req.referrer);
+    let mut lineage = req.lineage.clone();
     let mut body = req.body;
     loop {
         // The jar's applicable Cookie for this hop; `apply_caller` still layers a

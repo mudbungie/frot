@@ -2000,11 +2000,13 @@ cookie jar judges SameSite (and fetch's same-origin credentials) against the
 same chain. `Sec-Fetch-User` rides only the user's navigation, never a hop the
 document directed.
 
-**Not fixed — filed.** frot's re-issue (a challenge round or a script-asked
-reload, `challenge.md` §12) is a second *typed* navigation of the caller's
-URL: it walks the caller's redirects again and sends `Sec-Fetch-User: ?1`.
-Firefox's `location.reload()` GETs the document's own URL with neither, and
-`location.replace(self)` adds `Referer` = the document and `same-origin`.
+**Fixed 2026-12-18 (`bl-819a`).** frot's re-issue (a challenge round or a
+script-asked reload, `challenge.md` §12) was a second *typed* navigation of
+the caller's URL: it walked the caller's redirects again and sent
+`Sec-Fetch-User: ?1`. It now GETs the document's own URL as the two rows
+above: `Lineage::reload()` (no initiator, not user-activated) for
+`location.reload()` and for a declared challenge whose script asked nothing,
+the document as initiator for `location.replace`/`assign`/`href =` of itself.
 
 ### 3.23 Which first-request signal earns Cloudflare's challenge (`bl-b53e`, 2026-11-29)
 

@@ -43,7 +43,7 @@ pub(crate) use dispatch::{dispatch, Request};
 pub use intent::Intent;
 pub(crate) use media::non_document;
 pub use profile::{BrowserProfile, H2Profile, TlsProfile, FIREFOX_153_ESR};
-pub use session::{FetchSession, Navigation, Reading};
+pub use session::{FetchSession, Navigation, Reading, Reissue};
 pub(crate) use transport::Transport;
 pub(crate) use webgl::facts as webgl_facts;
 

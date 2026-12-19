@@ -57,7 +57,7 @@ pub(super) fn impression(
 /// `--js-errors` the block also carries the bounded `js.messages` detail (§10).
 /// `bounds` are the run's two §5 budgets, taken through the call signature so
 /// the golden suite can meter its mock-served fixtures on a clock it owns.
-/// The `bool` is whether the page's script asked to reload this document
+/// The second value is how the page's script asked to reload this document
 /// (`challenge.md` §12) — never, without `--js`.
 pub(super) fn run_scripts(
     args: &cli::Args,
@@ -65,11 +65,11 @@ pub(super) fn run_scripts(
     fetched: &FetchResult,
     session: &fetch::FetchSession,
     bounds: Bounds,
-) -> ((Document, Option<JsInfo>), bool) {
+) -> ((Document, Option<JsInfo>), Option<fetch::Reissue>) {
     // The URL's fragment names the target element (`:target`, autofocus).
     doc.set_url(&fetched.final_url);
     if !args.js {
-        return ((doc, None), false);
+        return ((doc, None), None);
     }
     let styles = if args.css {
         StyleSource::Authored(external_css(&doc, &fetched.final_url, session))

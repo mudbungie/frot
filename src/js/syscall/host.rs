@@ -66,10 +66,11 @@ pub struct Counters {
     pub denials: Denials,
     pub reported: ReportedErrors,
     pub messages: Messages,
-    /// Set when the page's script asked to reload the document it runs in
-    /// (`location.reload()`, or `assign`/`replace`/`href=` with its own URL):
-    /// the one navigation request `run.rs` may honour (`challenge.md` §12).
-    pub reload: Rc<Cell<bool>>,
+    /// Set when the page's script first asked to reload the document it runs
+    /// in (`location.reload()`, or `assign`/`replace`/`href=` with its own
+    /// URL), and how: the one navigation request `run.rs` may honour
+    /// (`challenge.md` §12).
+    pub reload: Rc<Cell<Option<crate::fetch::Reissue>>>,
     /// Inserted inline scripts the insertion hook ran synchronously, and how
     /// many of them threw (js.md §4, `bl-a86b`) — folded into `js.scripts` and
     /// `js.errors` beside the ones the run driver ran.

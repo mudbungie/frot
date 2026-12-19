@@ -54,9 +54,9 @@ pub struct Report {
     /// termination fact: [`settled`](Report::settled) is exactly its absence, so
     /// there is nothing to keep in step.
     pub stopped: Option<JsStop>,
-    /// Whether the page's script asked to reload its own document — a refused
-    /// navigation `run.rs` may honour as a re-issue (`challenge.md` §12).
-    pub reload: bool,
+    /// How the page's script asked to reload its own document, if it did — a
+    /// refused navigation `run.rs` may honour as a re-issue (`challenge.md` §12).
+    pub reload: Option<crate::fetch::Reissue>,
     /// The bounded §10 error-message detail behind `errors` (js.md §10): the
     /// first `MESSAGES_MAX` captured `throw` / `report` / `subfetch` messages, in
     /// occurrence order. Captured unconditionally; the pipeline surfaces it only
@@ -141,7 +141,7 @@ pub(crate) fn run_session(session: &Session) -> Report {
         scripts: 0,
         errors: 0,
         stopped: None,
-        reload: false,
+        reload: None,
         messages: Vec::new(),
     };
     // Preload-scan (bl-08f6): warm the §6 cache concurrently with the initial

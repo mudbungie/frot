@@ -119,7 +119,7 @@ impl FetchSession {
             url,
             intent,
             initiator,
-            referrer: Some(initiator),
+            lineage: Lineage::new(Some(initiator)),
             timeout,
             body: None,
         };
@@ -151,7 +151,7 @@ impl FetchSession {
             url,
             intent: Intent::FetchXhr,
             initiator,
-            referrer: Some(initiator),
+            lineage: Lineage::new(Some(initiator)),
             timeout,
             body: Some(body),
         };
@@ -181,47 +181,58 @@ pub struct Navigation {
 }
 
 impl Navigation {
-    /// GET the caller's URL as a user navigation (no referrer). Calling it again
-    /// re-issues that same URL on the same session and budget.
+    /// GET the caller's URL as a user navigation (no referrer).
     pub fn load(&mut self) -> Result<FetchResult, FetchError> {
         let anchor = self.anchor.clone();
-        self.go(&anchor, None)
+        self.go(&anchor, Lineage::new(None))
     }
 
     /// GET `target` because the document at `from` directed the navigation
     /// there (a zero-delay meta refresh): `from` is the referrer, at every hop.
     pub fn follow(&mut self, target: &str, from: &str) -> Result<FetchResult, FetchError> {
-        self.go(target, Some(from))
+        self.go(target, Lineage::new(Some(from)))
     }
 
-    /// A [`Reading`] of the request [`load`](Self::load) would send right now
-    /// — the caller's URL, the jar's applicable cookies, the caller `-H`
-    /// overrides — sorted, because it is a reading to compare, not a wire
+    /// GET the document at `url` again, as `how` asks (`challenge.md` §12,
+    /// `bl-819a`): a [`Reissue::Reload`] as Firefox reloads — no referrer,
+    /// `Sec-Fetch-Site: none`, not user-activated — and a
+    /// [`Reissue::Navigate`] (`location.replace(location.href)`) as the
+    /// document navigating to itself. Same session, jar and hop budget.
+    pub fn reissue(&mut self, url: &str, how: Reissue) -> Result<FetchResult, FetchError> {
+        match how {
+            Reissue::Reload => self.go(url, Lineage::reload()),
+            Reissue::Navigate => self.follow(url, url),
+        }
+    }
+
+    /// A [`Reading`] of the request a reload of `url` would send right now —
+    /// the jar's applicable cookies, the caller `-H` overrides (scoped to the
+    /// caller's URL) — sorted, because it is a reading to compare, not a wire
     /// order, beside the page script's share of its cookies.
-    pub fn request(&self) -> Reading {
-        let (jar, anchor) = (self.session.jar.lock().unwrap(), &self.anchor);
-        let cookie = jar.header_for(anchor, &[], Intent::Navigation);
+    pub fn request(&self, url: &str) -> Reading {
+        let jar = self.session.jar.lock().unwrap();
+        let cookie = jar.header_for(url, &[], Intent::Navigation);
         let caller = &self.session.headers;
         let mut headers = derive_headers(
             Intent::Navigation,
-            anchor,
-            anchor,
-            &Lineage::new(None),
+            url,
+            &self.anchor,
+            &Lineage::reload(),
             caller,
             cookie.as_deref(),
             None,
         );
         headers.sort();
-        let scripted = jar.scripted_for(anchor);
+        let scripted = jar.scripted_for(url);
         Reading { headers, scripted }
     }
 
-    fn go(&mut self, url: &str, referrer: Option<&str>) -> Result<FetchResult, FetchError> {
+    fn go(&mut self, url: &str, lineage: Lineage) -> Result<FetchResult, FetchError> {
         let req = Request {
             url,
             intent: Intent::Navigation,
             initiator: &self.anchor,
-            referrer,
+            lineage,
             timeout: Duration::from_secs(TIMEOUT_SECS),
             body: None,
         };
@@ -229,7 +240,16 @@ impl Navigation {
     }
 }
 
-/// The request a re-issue of the caller's URL would send, read at one moment
+/// How the page's script asked for its document again (`challenge.md` §12):
+/// `location.reload()`, or a navigation to its own URL (`location.replace`,
+/// `assign`, `href =`), which Firefox sends as the document's own navigation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reissue {
+    Reload,
+    Navigate,
+}
+
+/// The request a re-issue of the document would send, read at one moment
 /// (`docs/design/challenge.md` §12).
 #[derive(Debug)]
 pub struct Reading {

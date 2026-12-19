@@ -312,6 +312,14 @@ first, at any status; see the note below and §11.5.)*
 >   session, pool, jar and the one ten-request hop budget, no referrer, exactly
 >   as the first. A challenge reached through a redirect or a refresh is
 >   answered the same way, and the re-issue walks the same hops again.
+>   **Superseded 2026-12-18 (`bl-819a`):** the re-issue is
+>   `Navigation::reissue` of the **document's own URL** (the post-redirect
+>   one), on the same session, jar and hop budget, sent as Firefox 153 sends
+>   it (`identity.md` §3.22): `location.reload()` — and a declared challenge
+>   whose script asked nothing — as a reload (no `Referer`, `Sec-Fetch-Site:
+>   none`, no `Sec-Fetch-User`); `location.replace`/`assign`/`href =` of the
+>   document's URL as the document navigating to itself (`Referer` the
+>   document, `same-origin`). It never walks the caller's redirects again.
 > - **What the re-issue returns is reported as it is** — see §5.1's note.
 
 > **Code names updated 2026-11-17 (`bl-08d8`).** `FetchSession::navigate()` and
@@ -1183,12 +1191,15 @@ expression is the document's own URL. A `location` part setter (`search`,
 `hash`, …) is never a reload; `history.go(0)` stays a no-op. Every one of
 these is still a refused navigation, counted in `js.errors` (`js.md` §7).
 
-What is re-issued is always the **caller's** URL, exactly as for a declared
-challenge — never the URL the script named.
+What is re-issued is always the **document's own** URL (`bl-819a`; the
+caller's URL until then), exactly as for a declared challenge — never a URL
+the script named elsewhere. `location.reload()` is sent as a reload, the
+other spellings as the document's own navigation; the first spelling asked
+is the one honoured (§2 "Hops").
 
 Built in `src/js/syscall/env.rs` (`reloads`, and the `__frot_denied` sink,
-which now receives the URL asked for; `location.reload()` passes `""`, the
-document itself) → `js::Report::reload` → `run.rs`. The XHR events the
+which now receives the URL asked for; `location.reload()` passes `""` and a
+flag saying it is a reload) → `js::Report::reload` → `run.rs`. The XHR events the
 measured script needs (`loadend` to a listener) were built with it (`js.md`
 §6 note).
 
@@ -1203,7 +1214,8 @@ measured script needs (`loadend` to a listener) were built with it (`js.md`
 4. Read the request a re-issue would send; run the page's scripts; read it
    again.
 5. Asked (declared, or a script reload), a round left, and earned: GET the
-   caller's URL again, back to step 2 with the new response.
+   document's URL again as the script asked (a reload when it asked
+   nothing), back to step 2 with the new response.
 6. Otherwise: a declared challenge stops at `needs:["human"]`; any other
    page is the impression of this document, as it always was.
 

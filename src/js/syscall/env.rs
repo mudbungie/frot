@@ -9,7 +9,7 @@ use rquickjs::{prelude::Opt, Ctx, Function, Object};
 use url::Url;
 
 use super::Host;
-use crate::fetch::FIREFOX_153_ESR;
+use crate::fetch::{Reissue, FIREFOX_153_ESR};
 use crate::layout::{VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
 
 /// Bind one named host function, keeping the `?` error paths on the call line so
@@ -84,17 +84,29 @@ pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, host: &Host) -> rquickjs::R
         host.counters.reload.clone(),
         host.env.url.clone(),
     );
-    bind!(ctx, g, "__frot_denied", move |to: Opt<String>| {
-        *d.borrow_mut() += 1;
-        reload.set(reload.get() || to.0.is_some_and(|to| reloads(&page, &to)));
-    });
+    // `location.reload()` passes `''` and `true`; a navigation, its URL.
+    bind!(
+        ctx,
+        g,
+        "__frot_denied",
+        move |to: Opt<String>, own: Opt<bool>| {
+            *d.borrow_mut() += 1;
+            let how = match (own.0, to.0) {
+                (Some(true), _) => Some(Reissue::Reload),
+                (_, to) => to
+                    .filter(|to| reloads(&page, to))
+                    .map(|_| Reissue::Navigate),
+            };
+            reload.set(reload.get().or(how));
+        }
+    );
     Ok(())
 }
 
 /// Whether navigating the document at `page` to `to` reloads it (HTML
 /// "navigate": a URL equal to the document's own with fragments excluded is a
 /// fragment navigation only when it *has* a fragment). `to` resolves against
-/// `page`, so `""` — what `location.reload()` passes — is the page itself.
+/// `page`, so `""` is the page itself.
 fn reloads(page: &str, to: &str) -> bool {
     let Ok(page) = Url::parse(page) else {
         return false;

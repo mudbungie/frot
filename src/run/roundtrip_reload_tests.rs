@@ -61,10 +61,16 @@ fn an_interstitial_that_asks_to_reload_after_its_verify_gets_the_page() {
     let mut server = mockito::Server::new();
     let gate = interstitial(&mut server, VERIFY);
     let v = verify(&mut server, "ak=2; Path=/");
+    // `location.replace` of its own URL is the document navigating to itself,
+    // as Firefox 153 sends it (bl-819a): the document is the referrer, the
+    // site same-origin, and no user activated it.
+    let doc = format!("{}/", server.url());
     let real = server
         .mock("GET", "/")
         .match_header("cookie", "ak=2")
-        .match_header("referer", Missing)
+        .match_header("referer", doc.as_str())
+        .match_header("sec-fetch-site", "same-origin")
+        .match_header("sec-fetch-user", Missing)
         .with_body("<p>the real page</p>")
         .expect(1)
         .create();
@@ -189,4 +195,56 @@ fn without_js_the_interstitial_is_never_run_or_reloaded() {
     let env = run_capture(&[&server.url(), "--out", "text"]);
     gate.assert();
     assert!(env.get("js").is_none(), "{env}");
+}
+
+/// The page a typed `/rr` redirects to: before the script's cookie, a page
+/// whose script sets it (`extra` beside); after, the real page — asked for as
+/// Firefox 153 reloads (bl-819a): the post-redirect URL itself, no `Referer`,
+/// `Sec-Fetch-Site: none` and no `Sec-Fetch-User`.
+fn redirected(server: &mut mockito::Server, first: mockito::Mock) -> [mockito::Mock; 3] {
+    let hop = server
+        .mock("GET", "/rr")
+        .with_status(302)
+        .with_header("location", "/reload")
+        .expect(1)
+        .create();
+    let real = server
+        .mock("GET", "/reload")
+        .match_header("cookie", "ak=2")
+        .match_header("referer", Missing)
+        .match_header("sec-fetch-site", "none")
+        .match_header("sec-fetch-user", Missing)
+        .with_body("<p>the real page</p>")
+        .expect(1)
+        .create();
+    [hop, first, real]
+}
+
+#[test]
+fn a_reload_or_a_challenge_reissues_the_landed_url_as_a_reload() {
+    let script = "<script>document.cookie = 'ak=2; path=/'; location.reload();</script>";
+    let mut server = mockito::Server::new();
+    let first = server
+        .mock("GET", "/reload")
+        .match_header("cookie", Missing)
+        .with_body(script)
+        .create();
+    let mocks = redirected(&mut server, first);
+    let env = run_capture(&[&format!("{}/rr", server.url()), "--js", "--out", "text"]);
+    mocks.iter().for_each(mockito::Mock::assert);
+    assert_eq!(env["out"], "the real page", "{env}");
+    // A declared challenge whose script only sets the cookie is re-issued the
+    // same way: a browser left on it would reload.
+    let mut server = mockito::Server::new();
+    let first = server
+        .mock("GET", "/reload")
+        .match_header("cookie", Missing)
+        .with_status(403)
+        .with_header("cf-mitigated", "challenge")
+        .with_body("<script>document.cookie = 'ak=2; path=/';</script>")
+        .create();
+    let mocks = redirected(&mut server, first);
+    let env = run_capture(&[&format!("{}/rr", server.url()), "--js", "--out", "text"]);
+    mocks.iter().for_each(mockito::Mock::assert);
+    assert_eq!(env["out"], "the real page", "{env}");
 }
