@@ -3263,6 +3263,14 @@ anything without a space, `/`, `=` or `>` (`-a`, `a:1`, `1a` pass; an
 element's may not) — and makes an Attr no element carries;
 `setAttributeNodeNS` is DOM's "set an attribute" (`InUseAttributeError` for
 another element's Attr; the one it replaces is returned, loose).
+`setAttributeNode` is the same "set an attribute" — it matches by namespace
+and local name and folds nothing, so `setAttributeNode(createAttributeNS(null,
+'Foo'))` on an HTML `div` stores `Foo`, which `getAttribute('Foo')` (folded to
+`foo`) then misses, as in Firefox (`bl-f843`). `createAttribute` names its
+Attr as given, lower-cased in an HTML document, under the attribute-name rule
+`createAttributeNS` applies to a local name; `getAttributeNode` folds as
+`getAttribute` does; `removeAttributeNode` takes only an Attr the element
+carries (`NotFoundError`) and returns it, loose.
 
 ### 22.2 The build, in four steps
 
@@ -3323,7 +3331,6 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
   wrap `__frot_set_attr` would each need a fifth argument for a corner no
   page was seen to reach.
 - **A removed Attr forgets its namespace and value** (`bl-48a9`); only the
-  one `setAttributeNodeNS` puts out keeps them. `createAttribute` and the
-  non-NS `…AttributeNode` methods are not built (`bl-f843`).
+  ones `setAttributeNode(NS)` and `removeAttributeNode` put out keep them.
 - **A page served as XML is still parsed as HTML.** Only a second document
   (js.md §17) is ever an XML document.

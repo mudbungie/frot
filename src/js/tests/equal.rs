@@ -11,11 +11,6 @@ const PAGE: &str = include_str!("equal/page.html");
 const PROBE: &str = include_str!("equal/probe.js");
 const CAPTURE: &str = include_str!("equal/firefox153.json");
 
-/// The key frot answers differently, a declared residual, with what frot
-/// answers: `document.createAttribute` is not built (identity.md §3.21;
-/// `attrHandle` covers the same comparisons).
-const DECLARED: [(&str, &str); 1] = [("attrNode", "THROW TypeError:not a function")];
-
 #[test]
 fn every_captured_equality_matches_firefox_153() {
     let page = PAGE.replace(
@@ -36,13 +31,7 @@ fn every_captured_equality_matches_firefox_153() {
         .as_object()
         .unwrap()
         .iter()
-        .filter(|(k, v)| {
-            let frot = DECLARED
-                .iter()
-                .find(|d| d.0 == k.as_str())
-                .map(|d| Value::from(d.1));
-            got[k.as_str()] != frot.unwrap_or_else(|| (*v).clone())
-        })
+        .filter(|(k, v)| got[k.as_str()] != **v)
         .map(|(k, v)| format!("{k}: got {} want {v}", got[k.as_str()]))
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

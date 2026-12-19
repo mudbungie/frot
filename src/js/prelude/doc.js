@@ -28,12 +28,13 @@
   // [namespace, prefix, local name] of a qualified name, or its DOMException.
   // An attribute's local name may be anything without a space, `/`, `=` or `>`.
   var XHTML = 'http://www.w3.org/1999/xhtml';
+  var ATTR = /^[^\t\n\f\r \0\/=>]+$/;
   var XML = 'http://www.w3.org/XML/1998/namespace', XMLNS = 'http://www.w3.org/2000/xmlns/';
   function qualify(ns, qname, attr) {
     ns = ns === null || ns === undefined || ns === '' ? null : String(ns);
     qname = String(qname);
     var at = qname.indexOf(':'), prefix = at < 0 ? null : qname.slice(0, at), local = qname.slice(at + 1);
-    var name = attr ? /^[^\t\n\f\r \0\/=>]+$/
+    var name = attr ? ATTR
       : /^[A-Za-z][^\t\n\f\r \0\/>]*$|^[:_\u0080-\uffff][\w.:\u0080-\uffff-]*$/;
     if (!name.test(local) ||
       !/^[^\t\n\f\r \0\/>]+$/.test(prefix === null ? 'a' : prefix)) {
@@ -47,6 +48,7 @@
     return [ns, prefix, local];
   }
   Object.defineProperty(g, '__frot_qualify', { value: qualify, configurable: true });
+  Object.defineProperty(g, '__frot_attr_name', { value: ATTR, configurable: true });
 
   // A node made by `doc` is `doc`'s (js.md §17): the arena makes it the
   // page's, and a second document adopts it.
