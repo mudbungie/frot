@@ -64,7 +64,7 @@ fn and_requires_every_condition() {
     assert!(!matches("screen and (min-width: 9999px)"));
     assert!(!matches("print and (min-width: 768px)"));
     // An unknown condition poisons the whole query even after a false type.
-    assert!(!matches("print and (orientation: landscape)"));
+    assert!(!matches("print and (scan: interlace)"));
 }
 
 #[test]
@@ -76,8 +76,10 @@ fn comma_is_or_over_the_query_list() {
 
 #[test]
 fn unknown_features_units_and_values_never_match() {
-    assert!(!matches("(orientation: landscape)")); // unknown feature, unitless value
+    assert!(!matches("(scan: interlace)")); // unknown feature, unitless value
     assert!(!matches("(min-device-width: 700px)")); // unknown feature, valid length
+    assert!(!matches("(max-device-width: 9999px)"));
+    assert!(!matches("(device-width: 1280px)"));
     assert!(!matches("(hover)")); // boolean form: no value to compare
     assert!(!matches("(min-width: 768)")); // missing unit
     assert!(!matches("(min-width: 50vw)")); // unknown unit
@@ -94,4 +96,53 @@ fn malformed_grammar_never_matches() {
     assert!(!matches("screen and and (min-width: 768px)")); // ident after `and`
     assert!(!matches("(min-width: 768px) or (min-width: 9999px)")); // `or` unsupported
     assert!(!matches("only")); // keyword with nothing after it
+}
+
+#[test]
+fn orientation_is_landscape_at_1280x720() {
+    // Firefox 153.0esr at 1280x720: `(orientation: landscape) 150px` wins.
+    assert!(matches("(orientation: landscape)"));
+    assert!(matches("(ORIENTATION: Landscape)"));
+    assert!(!matches("(orientation: portrait)"));
+    assert!(matches("not (orientation: portrait)"));
+    assert!(!matches("not (orientation: sideways)")); // unknown value: malformed
+}
+
+#[test]
+fn range_syntax_compares_width_and_height() {
+    // Firefox 153.0esr at 1280x720: `(width >= 1000px) 150px` wins.
+    assert!(matches("(width >= 1000px)"));
+    assert!(matches("(width >= 1280px)"));
+    assert!(!matches("(width > 1280px)"));
+    assert!(matches("(width <= 1280px)"));
+    assert!(!matches("(width < 1280px)"));
+    assert!(matches("(width < 1281px)"));
+    assert!(matches("(height = 720px)"));
+    assert!(matches("(HEIGHT = 45em)"));
+    assert!(matches("(1000px <= width)")); // value first: the feature is on the right
+    assert!(!matches("(1300px <= width)"));
+    assert!(matches("screen and (width >= 768px)"));
+}
+
+#[test]
+fn range_syntax_takes_a_feature_between_two_values() {
+    assert!(matches("(400px < width <= 1280px)"));
+    assert!(!matches("(400px < width < 1280px)"));
+    assert!(!matches("(1300px < width < 2000px)")); // lower bound fails first
+    assert!(matches("(2000px > width >= 1280px)"));
+    assert!(matches("(800px >= height > 700px)"));
+}
+
+#[test]
+fn malformed_range_syntax_never_matches() {
+    assert!(!matches("(width >= 10)")); // missing unit
+    assert!(!matches("(10 <= width)"));
+    assert!(!matches("(10px <= aspect)")); // unknown feature on either side
+    assert!(!matches("(aspect <= 10px)"));
+    assert!(!matches("(400px < width > 100px)")); // ops point both ways
+    assert!(!matches("(400px = width = 400px)")); // `=` cannot bound a range
+    assert!(!matches("(400px < aspect < 900px)"));
+    assert!(!matches("(4 < width < 900px)"));
+    assert!(!matches("(400px < width < 9)"));
+    assert!(!matches("(1px < width < 2px < 3px)")); // three ops
 }
