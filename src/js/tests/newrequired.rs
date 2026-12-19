@@ -7,7 +7,8 @@ use super::sess;
 
 /// Every constructable interface frot publishes whose message was read off
 /// the binary.
-const CONSTRUCTABLE: &str = "Event CustomEvent FileReader ProgressEvent Blob Headers Response \
+const CONSTRUCTABLE: &str =
+    "Event CustomEvent FileReader ProgressEvent Blob File Headers Response \
     Request XMLHttpRequest AbortController TextEncoder TextDecoder Text Comment DocumentFragment \
     MutationObserver IntersectionObserver ResizeObserver EventTarget URL URLSearchParams Worker \
     SharedWorker Notification FormData Image AudioContext OfflineAudioContext OscillatorNode \

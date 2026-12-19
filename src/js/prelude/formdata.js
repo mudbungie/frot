@@ -7,15 +7,15 @@
 //
 // Declared short of Firefox (identity.md §11): `new FormData(form)` — collecting
 // a <form>'s controls — is refused, since frot originates no form submission
-// (challenge.md §2); a `Blob` value is kept as that Blob (it becomes a `File`
-// on the binary) and a FormData holding one cannot be POSTed, because the
-// request path carries text only (challenge.md §3); and the iterators are array
+// (challenge.md §2); a FormData holding a `File` (what a `Blob` value becomes,
+// as on the binary) cannot be POSTed, because the request path carries text
+// only (challenge.md §3); and the iterators are array
 // iterators, not `FormData Iterator`s. Runs after blob.js; net.js takes the
 // serializer.
 (function (g) {
   'use strict';
   var slots = g.__frot_slots;
-  var Blob = g.Blob;
+  var Blob = g.Blob, File = g.File;
 
   function need(count, args, name) {
     if (args.length < count) {
@@ -31,11 +31,16 @@
         + ' is not a valid argument count for any overload.');
     }
   }
-  // An entry's value: a Blob as itself, anything else as its string. The
-  // three-argument form names a file, so its value must be a Blob.
+  // An entry's value: a File as itself, any other Blob as a File named `blob`,
+  // anything else as its string. A third argument names the file — a renamed
+  // copy of a File, modification time kept — so the value must be a Blob.
   function entryValue(args, name) {
-    var value = args[1];
-    if (value instanceof Blob) return value;
+    var value = args[1], filename = args[2];
+    if (value instanceof Blob) {
+      if (value instanceof File && filename === undefined) return value;
+      return new File([value], filename === undefined ? 'blob' : filename,
+        { type: value.type, lastModified: slots(value).lastModified });
+    }
     if (args.length > 2) throw new TypeError('FormData.' + name + ': Argument 2 is not an object.');
     return String(value);
   }

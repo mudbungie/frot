@@ -33,6 +33,7 @@ mod equal;
 mod evloop;
 mod evparse;
 mod facade;
+mod file;
 mod filereader;
 mod focus;
 mod form;
