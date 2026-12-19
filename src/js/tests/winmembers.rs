@@ -13,14 +13,10 @@ const CAPTURE: &str = include_str!("winmembers/firefox153.json");
 
 /// Keys frot answers differently, each a declared residual, with what frot
 /// answers: a popup is blocked (the rig's Marionette session allows them, so
-/// Firefox opened one); `scrollX`/`scrollY`/`pageXOffset` are data properties
-/// where Firefox's are accessors (`bl-065f`); and Selection carries only the
-/// members an always-empty selection can answer (no Range is built).
-const DECLARED: [(&str, &str); 5] = [
+/// Firefox opened one); and Selection carries only the members an
+/// always-empty selection can answer (no Range is built).
+const DECLARED: [(&str, &str); 2] = [
     ("openNoGesture", "null"),
-    ("d_scrollX", "vecw"),
-    ("d_scrollY", "vecw"),
-    ("d_pageXOffset", "vecw"),
     (
         "selProto",
         "getRangeAt removeAllRanges empty containsNode toString anchorNode anchorOffset focusNode \

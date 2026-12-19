@@ -206,10 +206,12 @@
     });
   });
   // `location = url` / `window.location = url` are navigation too (js.md §11),
-  // and `document.location` is the SAME object on the binary, not a copy.
+  // and `document.location` is the SAME object on the binary, not a copy. Both
+  // are [LegacyUnforgeable]: enumerable, not configurable (bl-065f).
   [g, g.document].forEach(function (o) {
     Object.defineProperty(o, 'location', {
-      configurable: true,
+      enumerable: true,
+      configurable: false,
       get: brand(function () {
         return loc;
       }, 'get location'),

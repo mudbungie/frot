@@ -74,18 +74,15 @@
   });
 
   // devicePixelRatio + scroll/screen offsets: a borderless top-left viewport with
-  // no zoom. Configurable so the probe instrument (bl-bd4e) can wrap it.
+  // no zoom. Each is [Replaceable], as on Firefox 153.0esr (bl-065f): an
+  // accessor an assignment replaces — configurable, so the probe instrument
+  // (bl-bd4e) can wrap it.
   [
     ['devicePixelRatio', P.devicePixelRatio],
     ['screenX', 0], ['screenY', 0], ['screenLeft', 0], ['screenTop', 0],
     ['scrollX', 0], ['scrollY', 0], ['pageXOffset', 0], ['pageYOffset', 0],
   ].forEach(function (pair) {
-    Object.defineProperty(g, pair[0], {
-      value: pair[1],
-      configurable: true,
-      enumerable: true,
-      writable: true,
-    });
+    g.__frot_replaceable(pair[0], function () { return pair[1]; });
   });
 
   // Visibility/focus: frot takes one impression of a foreground tab, so the

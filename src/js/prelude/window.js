@@ -48,6 +48,15 @@
       Object.defineProperty(g, k, { value: v, writable: true, enumerable: true, configurable: true });
     } });
   }
+  // The window's identity (bl-065f): `window` and `document` are
+  // [LegacyUnforgeable] getters — no setter, not configurable — and `self` is
+  // [Replaceable]. UMD bundles probe `self`, framework code reads `window.*`.
+  [['window', g], ['document', g.document]].forEach(function (p) {
+    var get = brand(function () { return p[1]; }, 'get ' + p[0]);
+    Object.defineProperty(g, p[0], { get: get, enumerable: true, configurable: false });
+  });
+  replaceable('self', function () { return g; });
+  Object.defineProperty(g, '__frot_replaceable', { value: replaceable, configurable: true });
   replaceable('origin', function () { return g.location.origin; });
   replaceable('opener', function () { return null; });
   replaceable('event', g.__frot_current_event);
