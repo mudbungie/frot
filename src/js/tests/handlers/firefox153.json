@@ -18,6 +18,7 @@
  "syntaxErrDispatch": "1;ErrorEvent:SyntaxError: expected expression, got '}':SyntaxError:2;2;",
  "throwing": "ErrorEvent:RangeError: rr:RangeError:1",
  "throwingNonError": "ErrorEvent:uncaught exception: ss:undefined:1",
+ "throwingUnconvertible": "1;ErrorEvent:uncaught exception: unknown (can't convert to string):undefined:59",
  "bodyFwd": "true,null,true,true,,true,true,true,none,none",
  "bodyAttr": "function,true,function onmessage(event) {\nLOGB.push(event.type, this === window)\n},message,true",
  "bodyOnclickAttr": "trueobjectnull",

@@ -24,11 +24,15 @@ const CAPTURE: &str = include_str!("handlers/firefox153.json");
 /// `bl-09c8` built the rest); and the two images'
 /// tasks end in document order, where Firefox's network ended the `data:` one
 /// first.
-const DECLARED: [(&str, &str); 9] = [
+const DECLARED: [(&str, &str); 10] = [
     ("syntaxErr", "null;ErrorEvent:ReferenceError: log is not defined:ReferenceError:0 ErrorEvent:SyntaxError: unexpected token in expression: '}':SyntaxError:0;"),
     ("syntaxErrDispatch", "1;ErrorEvent:SyntaxError: unexpected token in expression: '}':SyntaxError:0;2;"),
     ("throwing", "ErrorEvent:RangeError: rr:RangeError:0"),
     ("throwingNonError", "ErrorEvent:uncaught exception: ss:undefined:0"),
+    (
+        "throwingUnconvertible",
+        "1;ErrorEvent:uncaught exception: unknown (can't convert to string):undefined:0",
+    ),
     ("scope", "undefined,object,string,string,q,function,object,undefined,true,undefined"),
     ("winOnerror", "on:string/Error: w1/string/0/0/w1/true/5 L:true on:object/[object Event]/undefined////true/1 L:false plain:true1 L:true true ee:mm5 L:true true"),
     ("winOnerrorAttr", "function;5;\"function onerror(event, source, lineno, colno, error) {\\nwindow.OE = [event, source, lineno, colno, error && error.message, typeof arguments[0]].join(\\\"/\\\"); return true\\n}\";Error: w2//0/0/w2/string;ErrorEvent:Error: w2:Error:0"),

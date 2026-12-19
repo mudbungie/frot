@@ -132,7 +132,7 @@
   // bare, never reported again (measured: no second `error` event).
   var reporting = false;
   function report(e) {
-    var message = e instanceof Error ? String(e) : 'uncaught exception: ' + String(e);
+    var message = e instanceof Error ? String(e) : g.__frot_uncaught(e);
     if (reporting) return g.__frot_report_error(message);
     var ev = new g.ErrorEvent('error', { cancelable: true, message: message, error: e });
     slots(ev).trusted = true;

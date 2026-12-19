@@ -74,6 +74,11 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, h: &Host) -> rquickj
             push(&m, "report", &text);
         }
     });
+    // The words a thrown value that is not an `Error` is reported with
+    // (`engine::caught`), for `events.js`'s `report`.
+    bind!(ctx, g, "__frot_uncaught", |v: rquickjs::Value<'js>| {
+        crate::js::engine::uncaught(&v)
+    });
     Ok(())
 }
 
