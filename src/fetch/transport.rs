@@ -251,22 +251,23 @@ fn map_legacy_error(e: LegacyError) -> FetchError {
 
 /// Map (deepest io cause, connect-phase?, message) to a taxonomy kind. Pure, so
 /// every arm is unit-tested without a live network: a name lookup that fails is
-/// DNS; a refused/reset/timed-out peer is connect; any *other* io error during
+/// DNS — read off hyper-util's own `dns error` label, because the resolver's io
+/// error is an uncategorized `Other` that the io arms would call TLS (bl-fbe9);
+/// a refused/reset/timed-out peer is connect; any *other* io error during
 /// the handshake is TLS (rustls flattens cert/protocol failures to an `Other` io
 /// error at connect time); a connect-phase failure with no io detail is still
 /// connect; anything else — a send/parse-phase error — is a malformed body.
 fn classify(io: Option<std::io::ErrorKind>, is_connect: bool, msg: &str) -> &'static str {
     use std::io::ErrorKind::{
-        AddrNotAvailable, ConnectionAborted, ConnectionRefused, ConnectionReset, NotFound, TimedOut,
+        AddrNotAvailable, ConnectionAborted, ConnectionRefused, ConnectionReset, TimedOut,
     };
     match io {
-        Some(NotFound) => kinds::FETCH_DNS,
+        _ if msg.contains("dns error") => kinds::FETCH_DNS,
         Some(
             ConnectionRefused | ConnectionReset | ConnectionAborted | AddrNotAvailable | TimedOut,
         ) => kinds::FETCH_CONNECT,
         Some(_) if is_connect => kinds::FETCH_TLS,
         Some(_) => kinds::FETCH_CONNECT,
-        None if msg.contains("failed to lookup") => kinds::FETCH_DNS,
         None if is_connect => kinds::FETCH_CONNECT,
         None => kinds::FETCH_BODY,
     }

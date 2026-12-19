@@ -229,18 +229,18 @@ fn an_invalid_header_value_is_a_url_error() {
 
 #[test]
 fn classify_covers_every_taxonomy_arm() {
-    use std::io::ErrorKind::{ConnectionRefused, NotFound, Other};
-    assert_eq!(classify(Some(NotFound), true, ""), kinds::FETCH_DNS);
+    use std::io::ErrorKind::{ConnectionRefused, Other};
+    // The message an unresolvable host produces, verbatim (`.invalid`, bl-fbe9);
+    // no test resolves a live name — the builder has no resolver to ask.
+    let dns = "client error (Connect): dns error: failed to lookup address information: \
+               Name or service not known";
+    assert_eq!(classify(Some(Other), true, dns), kinds::FETCH_DNS);
     assert_eq!(
         classify(Some(ConnectionRefused), true, ""),
         kinds::FETCH_CONNECT
     );
     assert_eq!(classify(Some(Other), true, ""), kinds::FETCH_TLS);
     assert_eq!(classify(Some(Other), false, ""), kinds::FETCH_CONNECT);
-    assert_eq!(
-        classify(None, false, "failed to lookup address information"),
-        kinds::FETCH_DNS
-    );
     assert_eq!(classify(None, true, ""), kinds::FETCH_CONNECT);
     assert_eq!(classify(None, false, ""), kinds::FETCH_BODY);
 }
