@@ -24,6 +24,7 @@ macro_rules! bind {
 
 mod cookie;
 mod crypto;
+mod css;
 mod docs;
 mod env;
 mod frame;
@@ -65,6 +66,7 @@ const GROUPS: &[Group] = &[
     tree::install,
     docs::install,
     internals::install,
+    css::install,
 ];
 
 /// Register the whole syscall table on `engine`'s realm, then evaluate the

@@ -36,6 +36,7 @@ mod selector;
 mod selparse;
 mod shadow;
 mod state;
+pub mod supports;
 mod transform;
 mod trees;
 mod validity;

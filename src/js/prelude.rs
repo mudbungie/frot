@@ -106,6 +106,11 @@ pub const SOURCE: &str = concat!(
     // the Document and the ShadowRoot shadow.js builds.
     include_str!("prelude/cssom.js"),
     "\n",
+    // The Highlight API, then the CSS object publishing it (bl-07bb); after range.js.
+    include_str!("prelude/highlight.js"),
+    "\n",
+    include_str!("prelude/cssns.js"),
+    "\n",
     // The identity surface (bl-3972), derived from __frot_env_profile: after
     // dom.js (extends document/Node), any order among themselves.
     include_str!("prelude/navigator.js"),
@@ -258,24 +263,18 @@ pub const SOURCE: &str = concat!(
     // imageload.js fires an image's.
     include_str!("prelude/scriptload.js"),
     "\n",
-    // WebGL fingerprint (bl-f624): a coherent, deterministic simulation. webglpix.js
-    // (the shared FNV digest + xorshift bitmap expansion) first, then webgl.js (the
-    // branded WebGL/WebGL2 contexts, masked VENDOR/RENDERER, coherent Mesa/llvmpipe
-    // UNMASKED via WEBGL_debug_renderer_info, limits/extensions/precision, and the
-    // deterministic readPixels/toDataURL). After canvaselem.js (which routes
+    // WebGL fingerprint (bl-f624), deterministic: webglpix.js (FNV digest + xorshift bitmap)
+    // then webgl.js (WebGL/WebGL2 contexts, masked VENDOR/RENDERER, Mesa/llvmpipe UNMASKED,
+    // limits/extensions/precision, readPixels/toDataURL). After canvaselem.js (routes
     // getContext('webgl'…) here) and canvaspng.js (reuses its PNG serialiser).
     include_str!("prelude/webglpix.js"),
     "\n",
     include_str!("prelude/webgl.js"),
     "\n",
-    // Web Audio fingerprint (bl-8733): a coherent, deterministic simulation.
-    // audiobuf.js (the FNV digest + xorshift FLOAT expansion + the branded-class
-    // helper) first, then audionode.js (AudioParam, the AudioNode zoo, AudioBuffer,
-    // and the node/buffer factories), then audio.js (BaseAudioContext /
-    // AudioContext / OfflineAudioContext, the create* API, and startRendering whose
-    // rendered buffer is a deterministic function of the graph digest). After
-    // events.js because OfflineAudioCompletionEvent subclasses its Event; it reads the
-    // always-bound profile syscall for the `audio` SSOT facts.
+    // Web Audio fingerprint (bl-8733), deterministic: audiobuf.js (FNV digest, xorshift
+    // FLOAT expansion, branded-class helper), audionode.js (AudioParam, the node zoo,
+    // AudioBuffer, factories), audio.js (the contexts; startRendering's buffer is a function
+    // of the graph digest). After events.js (OfflineAudioCompletionEvent extends Event).
     include_str!("prelude/audiobuf.js"),
     "\n",
     include_str!("prelude/audionode.js"),

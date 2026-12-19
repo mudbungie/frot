@@ -18,6 +18,7 @@ mod blob;
 mod brandck;
 mod clock;
 mod composed;
+mod cssns;
 mod cssom;
 mod currentscript;
 mod customel;

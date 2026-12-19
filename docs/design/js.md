@@ -2506,8 +2506,9 @@ is refused the same way; `checkValidity`/`reportValidity` are the same
 validation without the submit)*; `formStateRestoreCallback` never runs (nothing is restored); the
 ARIA element-reference members are held but reach no view
 (`ariaLabelledByElements` does not name); a FACE's owner is not re-computed
-when a form with a matching `id` is inserted or renamed; `CSS.supports` does
-not exist in frot, so the probe does not ask it.
+when a form with a matching `id` is inserted or renamed; the probe predates
+`CSS.supports` (§21, which answers `selector(:state(x))` true) and does not
+ask it.
 
 ### 15.7 Events across shadow boundaries (`bl-9872`, 2026-11-25)
 
@@ -2983,3 +2984,87 @@ constructor left untagged (so unchecked) each fail it.
   test per call. A `--js` run of a one-script page takes ~50 ms with the check
   on the node interfaces only and with it on all of them (40 runs each; the
   difference is inside the noise).
+
+## 21. The CSS namespace (`bl-07bb`, 2026-12-18)
+
+`CSS` was the global most often missing on real sites (7 of 8 in `bl-b47e`'s
+ranking): `CSS.supports()` for feature tests, `CSS.escape()` for building
+selectors. It is built in `prelude/cssns.js`, with the Highlight API it
+publishes in `prelude/highlight.js`.
+
+**Measured** on Firefox 153.0esr (identity.md §3.19 rig, `js/tests/cssns/`,
+357 answers): `CSS` is a plain object (prototype `Object.prototype`, not
+constructable or callable), a non-enumerable writable configurable window
+property owning, in order, `supports`, `escape`, `registerProperty` (methods
+of length 1 that refuse `new`) and an enumerable `highlights` getter, tagged
+`CSS`; there are no unit factories (`CSS.px` is undefined). `escape` is CSSOM's
+serialize-an-identifier, built exactly. `supports()` with no argument throws
+`CSS.supports: 0 is not a valid argument count for any overload.`; one
+argument is a condition, two or more a property and a value, each
+stringified.
+
+**How `supports()` answers, in order.** The prelude hands the strings to one
+syscall, `__frot_css_supports`, and `css/supports.rs` answers:
+
+1. Comments are removed (strings kept whole).
+2. A condition is parsed by the `<supports-condition>` grammar — `not X`, or
+   `X` joined by only `and`s or only `or`s; keywords case-insensitive; an
+   identifier directly followed by `(` is a function, so `not(x)` is not a
+   negation; an unclosed bracket is closed by the end of the text. If it does
+   not parse, it is tried once more wrapped in brackets (how `display: grid`
+   passes). Anything balanced that is not a condition, a declaration or a
+   known function is false (`<general-enclosed>`), and `not` of it is true.
+3. A declaration (`prop: value`, or the two-argument form) is looked up in
+   `css/supports/firefox153.txt`: Firefox's 571 property names (ASCII
+   case-insensitive) and, per property, the keywords it accepts. A
+   custom property (`--x`) takes any balanced value. A value that is one
+   identifier is answered from the property's keyword set (plus the CSS-wide
+   keywords; `*` marks a property taking any identifier, `--` one taking a
+   dashed identifier). Any other value is only checked for form: brackets
+   balanced, no `;` or `!` outside them, no `{}`. Inside a condition a
+   trailing `!important` is allowed; in the two-argument form it is not.
+4. `selector(X)` holds when X is one complex selector (no list, no leading or
+   trailing combinator) that frot's selector parser reads, with a
+   pseudo-element only in its last compound, every `#`/`.` name a real
+   identifier, and every pseudo-class and pseudo-element, at any depth, one
+   Firefox accepts. `font-format()` and `font-tech()` take the measured
+   names.
+
+**The table is generated, never edited.** `css/supports/measure.py` drives
+the rig over Marionette: it takes every property name and the keywords each
+advertises from `InspectorUtils` (chrome context), adds the named and system
+colours and a list of pseudo-class, pseudo-element and font names, then
+keeps only what `CSS.supports()` in a page served from 127.0.0.1 answers
+true — brute force, about 500,000 calls. Re-run it for the next ESR. The
+encoding shares one line among properties with the same keyword set and
+names the colour keywords once (`@color`): 24 KB, 197 lines.
+
+**`registerProperty`** checks its argument as Firefox does — the argument
+count, a dictionary, the required `inherits` then `name`, a custom-property
+name, the `syntax` descriptor's grammar (data type names, identifiers, `+`/`#`,
+`|`), an initial value required unless the syntax is `*`, and a second
+registration of a name (`InvalidModificationError`).
+
+**`Highlight` and `HighlightRegistry`** are built to the measured shape: a
+`Highlight` is a setlike of ranges (an `AbstractRange` is required),
+`priority` a long, `type` one of three values; `CSS.highlights` is one
+maplike registry per window. Both are backed by a real `Set`/`Map`, so their
+iterators are `Set Iterator`/`Map Iterator` exactly as Gecko's.
+
+**Residuals** (declared in the probe and in `css/supports/tests.rs`):
+
+- A value that is not a single keyword — a number, a dimension, a function, a
+  string, several components — is only checked for form, so `display: 5`,
+  `width: url(x)`, `color: "red"`, `color: red,` and a five-value `margin`
+  answer true where Firefox answers false. A keyword no candidate source
+  named is absent from the table and answers false.
+- `selector()` leaves a functional pseudo's argument to frot's parser
+  (`:nth-child(bogus)` is true) and reads no namespace prefix (`*|a` is
+  false). A pseudo the generator's candidate list does not name is false.
+- `registerProperty` holds the initial value to well-formedness, not to the
+  syntax (`<length>` with `red` or `1em` is accepted), and a registration
+  reaches neither the cascade nor `getComputedStyle`.
+- A highlight is never painted, and `highlightsFromPoint` always answers
+  `[]`: frot has no hit testing.
+- A bad `new`, call or Symbol argument throws in the engine's own words
+  (identity.md §11, "Engine error messages").
