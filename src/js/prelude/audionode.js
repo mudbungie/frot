@@ -30,11 +30,7 @@
     for (var i = 0; i < a.length; i++) parts.push(String(a[i]));
     return parts.join(',');
   }
-  function domError(name, message) {
-    var e = new Error(message);
-    e.name = name;
-    return e;
-  }
+  var domError = g.__frot_domerror;
 
   // --- AudioParam ------------------------------------------------------------
   // Not constructable (Firefox: Illegal). `value` is read/write and folds each

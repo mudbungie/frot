@@ -57,7 +57,7 @@ impl Engine {
                 // specifier, or a failed module fetch (the loader threw) — reaches
                 // here before a promise exists; counted once (js.md §4.1/§10).
                 .catch(&ctx)
-                .map_err(|e| e.to_string())?;
+                .map_err(super::caught_text)?;
             self.watch_rejection(&ctx, &promise);
             // A module that throws *synchronously* at top level is already rejected
             // here, and quickjs may report that rejection to the tracker more than

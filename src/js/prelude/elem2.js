@@ -12,8 +12,18 @@
   var proto = g.Element.prototype;
   var tagdef = g.__frot_tagdef;
 
-  function query(el, sel) {
-    return g.__frot_query(slots(el).id, sel);
+  // A selector frot cannot parse answers undefined, thrown as Firefox's SyntaxError
+  // naming the member it reached (measured, js/tests/domex/).
+  function checked(node, op, sel, got) {
+    if (got !== undefined) return got;
+    var on = node.nodeType === 9 ? 'Document' : node.nodeType === 11 ? 'DocumentFragment' : 'Element';
+    throw g.__frot_domerror('SyntaxError', on + '.' + op + ": '" + sel + "' is not a valid selector");
+  }
+  function query(el, sel, op) {
+    return checked(el, op, sel, g.__frot_query(slots(el).id, sel));
+  }
+  function test(el, sel, op) {
+    return checked(el, op, sel, g.__frot_matches(slots(el).id, sel));
   }
   // The ParentNode/ChildNode convenience mixin (bl-3a36): append/prepend take
   // nodes or strings (a string becomes a text node, per spec); remove detaches
@@ -84,11 +94,11 @@
       return this.getAttribute(name) !== null;
     },
     closest: function closest(sel) {
-      for (var n = this; n && n.nodeType === 1; n = n.parentNode) if (n.matches(sel)) return n;
+      for (var n = this; n && n.nodeType === 1; n = n.parentNode) if (test(n, sel, 'closest')) return n;
       return null;
     },
     matches: function matches(sel) {
-      return g.__frot_matches(slots(this).id, sel);
+      return test(this, sel, 'matches');
     },
     remove: remove,
   });
@@ -124,7 +134,7 @@
         return g.__frot_elems(g.__frot_by_tag_ns(slots(this).id, ns, String(local)));
       },
       getElementsByClassName: function getElementsByClassName(cls) {
-        return g.__frot_elems(query(this, '.' + String(cls).trim().split(/\s+/).join('.')));
+        return g.__frot_elems(query(this, '.' + String(cls).trim().split(/\s+/).join('.'), 'getElementsByClassName'));
       },
     });
   });
@@ -147,11 +157,11 @@
         for (var i = 0; i < arguments.length; i++) this.appendChild(toNode(arguments[i]));
       },
       querySelector: function querySelector(sel) {
-        var hits = query(this, sel);
+        var hits = query(this, sel, 'querySelector');
         return hits.length ? wrap(hits[0]) : null;
       },
       querySelectorAll: function querySelectorAll(sel) {
-        return g.__frot_nodelist(query(this, sel));
+        return g.__frot_nodelist(query(this, sel, 'querySelectorAll'));
       },
     });
     function elements(n) {

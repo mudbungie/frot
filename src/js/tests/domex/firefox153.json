@@ -1,0 +1,23 @@
+{
+ "ctor": "function|0|DOMException|true|true|[object DOMException]",
+ "ctorKeys": "length,name,prototype,INDEX_SIZE_ERR,DOMSTRING_SIZE_ERR,HIERARCHY_REQUEST_ERR,WRONG_DOCUMENT_ERR,INVALID_CHARACTER_ERR,NO_DATA_ALLOWED_ERR,NO_MODIFICATION_ALLOWED_ERR,NOT_FOUND_ERR,NOT_SUPPORTED_ERR,INUSE_ATTRIBUTE_ERR,INVALID_STATE_ERR,SYNTAX_ERR,INVALID_MODIFICATION_ERR,NAMESPACE_ERR,INVALID_ACCESS_ERR,VALIDATION_ERR,TYPE_MISMATCH_ERR,SECURITY_ERR,NETWORK_ERR,ABORT_ERR,URL_MISMATCH_ERR,QUOTA_EXCEEDED_ERR,TIMEOUT_ERR,INVALID_NODE_TYPE_ERR,DATA_CLONE_ERR",
+ "protoKeys": "name,message,code,result,filename,lineNumber,columnNumber,data,stack,INDEX_SIZE_ERR,DOMSTRING_SIZE_ERR,HIERARCHY_REQUEST_ERR,WRONG_DOCUMENT_ERR,INVALID_CHARACTER_ERR,NO_DATA_ALLOWED_ERR,NO_MODIFICATION_ALLOWED_ERR,NOT_FOUND_ERR,NOT_SUPPORTED_ERR,INUSE_ATTRIBUTE_ERR,INVALID_STATE_ERR,SYNTAX_ERR,INVALID_MODIFICATION_ERR,NAMESPACE_ERR,INVALID_ACCESS_ERR,VALIDATION_ERR,TYPE_MISMATCH_ERR,SECURITY_ERR,NETWORK_ERR,ABORT_ERR,URL_MISMATCH_ERR,QUOTA_EXCEEDED_ERR,TIMEOUT_ERR,INVALID_NODE_TYPE_ERR,DATA_CLONE_ERR,constructor",
+ "made": "InvalidCharacterError|5|m|true|true|[object DOMException]|InvalidCharacterError: m|true|[]",
+ "madeBare": "Error|0||true|true|[object DOMException]|Error|true|[]",
+ "madeOdd": "Whatever|0|m|true|true|[object DOMException]|Whatever: m|true|[]",
+ "codes": "1,3,8,12,14,25,20,23,0,0,0,0",
+ "constants": "5,12,25",
+ "setAttr": "THROW InvalidCharacterError|5|Element.setAttribute: Invalid attribute name|true|true|[object DOMException]|InvalidCharacterError: Element.setAttribute: Invalid attribute name|true|[]",
+ "cycle": "THROW HierarchyRequestError|3|Node.appendChild: The new child is an ancestor of the parent|true|true|[object DOMException]|HierarchyRequestError: Node.appendChild: The new child is an ancestor of the parent|true|[]",
+ "notChild": "THROW NotFoundError|8|Node.removeChild: The node to be removed is not a child of this node|true|true|[object DOMException]|NotFoundError: Node.removeChild: The node to be removed is not a child of this node|true|[]",
+ "nsBad": "THROW NamespaceError|14|An attempt was made to create or change an object in a way which is incorrect with regard to namespaces|true|true|[object DOMException]|NamespaceError: An attempt was made to create or change an object in a way which is incorrect with regard to namespaces|true|[]",
+ "range": "THROW IndexSizeError|1|Index or size is negative or greater than the allowed amount|true|true|[object DOMException]|IndexSizeError: Index or size is negative or greater than the allowed amount|true|[]",
+ "atob": "THROW InvalidCharacterError|5|String contains an invalid character|true|true|[object DOMException]|InvalidCharacterError: String contains an invalid character|true|[]",
+ "qsDoc": "THROW SyntaxError|12|Document.querySelector: '::' is not a valid selector|true|true|[object DOMException]|SyntaxError: Document.querySelector: '::' is not a valid selector|true|[]",
+ "qsaEl": "0",
+ "qsaDoc": "THROW SyntaxError|12|Document.querySelectorAll: '#' is not a valid selector|true|true|[object DOMException]|SyntaxError: Document.querySelectorAll: '#' is not a valid selector|true|[]",
+ "qsEl": "null",
+ "matches": "THROW SyntaxError|12|Element.matches: '>>' is not a valid selector|true|true|[object DOMException]|SyntaxError: Element.matches: '>>' is not a valid selector|true|[]",
+ "closest": "THROW SyntaxError|12|Element.closest: '' is not a valid selector|true|true|[object DOMException]|SyntaxError: Element.closest: '' is not a valid selector|true|[]",
+ "qsFrag": "THROW SyntaxError|12|DocumentFragment.querySelector: '%' is not a valid selector|true|true|[object DOMException]|SyntaxError: DocumentFragment.querySelector: '%' is not a valid selector|true|[]"
+}

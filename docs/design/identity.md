@@ -1741,9 +1741,8 @@ reads, so the window and the `[SecureContext]` members cannot disagree.
 **Not built, declared.** `isSecureContext` sits between `crossOriginIsolated`
 and `indexedDB` in the window's own-property order on the binary; frot has no
 `crossOriginIsolated` and does not reproduce the window's key order at all, so
-the position is unclaimed. frot's errors are still plain `Error`s carrying the
-DOMException `name` and `message` — there is no `DOMException` interface in the
-engine (`e instanceof DOMException`, `e.code` differ), a pre-existing residual.
+the position is unclaimed. *(Superseded 2026-12-18, `bl-7658`: the engine has
+a `DOMException` after all, and every DOM error is now one — js.md §23.)*
 
 ---
 

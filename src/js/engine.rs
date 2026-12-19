@@ -16,10 +16,12 @@ use rquickjs::context::EvalOptions;
 use rquickjs::loader::{Loader, Resolver};
 use rquickjs::{CatchResultExt, Coerced, Context, Ctx, FromJs, Runtime, Value};
 
+mod caught;
 mod clock;
 mod module;
 mod pattern;
 mod realm;
+pub(crate) use caught::caught_text;
 pub use clock::{Clock, Deadline, NetBudget, EXEC_CPU_MS, NET_BUDGET_MS};
 pub(crate) use module::declare;
 pub use pattern::pattern_matches;
@@ -247,7 +249,7 @@ impl Engine {
             ctx.eval_with_options::<Value, _>(src, opts)
                 .catch(&ctx)
                 .map(|v| coerce_string(&ctx, v))
-                .map_err(|e| e.to_string())
+                .map_err(caught_text)
         });
         self.drain_jobs();
         if self.tripped.load(Ordering::Relaxed) {

@@ -12,8 +12,7 @@
 (function (g) {
   'use strict';
 
-  // DOMException-shaped errors (quickjs lacks DOMException) — brand.js's one
-  // maker (bl-273b).
+  // DOMExceptions — brand.js's one maker (bl-273b, bl-7658).
   var named = g.__frot_domerror;
   var attrs = g.__frot_ifaceattrs;
   // `aborted`/`reason`/`onabort` were instance DATA — three own properties on

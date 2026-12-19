@@ -9,7 +9,7 @@
 //! range — the table trusts them exactly as every other arena consumer does
 //! (`cascade`, the views), never bounds-checking a `NodeId`.
 
-use rquickjs::{Ctx, Exception, Function};
+use rquickjs::{Ctx, Function};
 
 use super::engine::Engine;
 use crate::css::{matches_any, query_all};
@@ -233,8 +233,9 @@ fn mutations<'js>(ctx: &Ctx<'js>, g: &rquickjs::Object<'js>, h: &Host) -> rquick
     Ok(())
 }
 
-/// `querySelector(All)` and `matches` (routed through `css::query`,
-/// unsupported selectors throw) and console capture.
+/// `querySelector(All)` and `matches` (routed through `css::query`; an
+/// unsupported selector answers `undefined`, which the prelude throws as Firefox's
+/// SyntaxError naming the member) and console capture.
 fn query_and_console<'js>(
     ctx: &Ctx<'js>,
     g: &rquickjs::Object<'js>,
@@ -243,15 +244,11 @@ fn query_and_console<'js>(
     let (doc, console) = (&h.doc, &h.console);
     bind!(ctx, g, "__frot_query", {
         let d = doc.clone();
-        move |ctx: Ctx<'js>, id: u32, sel: String| -> rquickjs::Result<Vec<u32>> {
-            query_all(&d.borrow(), id, &sel).map_err(|_| bad_selector(&ctx, &sel))
-        }
+        move |id: u32, sel: String| query_all(&d.borrow(), id, &sel).ok()
     });
     bind!(ctx, g, "__frot_matches", {
         let d = doc.clone();
-        move |ctx: Ctx<'js>, id: u32, sel: String| -> rquickjs::Result<bool> {
-            matches_any(&d.borrow(), id, &sel).map_err(|_| bad_selector(&ctx, &sel))
-        }
+        move |id: u32, sel: String| matches_any(&d.borrow(), id, &sel).ok()
     });
     bind!(ctx, g, "__frot_console", {
         let c = console.clone();
@@ -286,10 +283,6 @@ fn kind_label(doc: &Document, id: u32) -> &'static str {
         NodeKind::Comment(_) => "comment",
         NodeKind::Doctype(_) => "doctype",
     }
-}
-
-fn bad_selector(ctx: &Ctx<'_>, sel: &str) -> rquickjs::Error {
-    Exception::throw_syntax(ctx, &format!("unsupported selector: {sel}"))
 }
 
 #[cfg(test)]

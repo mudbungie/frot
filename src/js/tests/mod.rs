@@ -27,6 +27,7 @@ mod delegates;
 mod dispatch;
 mod docnode;
 mod docs;
+mod domex;
 mod domiface;
 mod domrect;
 mod encoding;

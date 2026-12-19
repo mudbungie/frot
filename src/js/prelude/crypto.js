@@ -9,9 +9,8 @@
 (function (g) {
   'use strict';
 
-  // A DOMException-shaped error: browsers reject with a named DOMException, which
-  // quickjs lacks, so a plain error carrying the spec `name` is the closest tell.
-  // One maker for the whole prelude, in brand.js (bl-273b).
+  // Browsers reject with a named DOMException — brand.js's one maker (bl-273b,
+  // bl-7658).
   var domError = g.__frot_domerror;
 
   function getRandomValues(array) {

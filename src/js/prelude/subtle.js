@@ -19,7 +19,7 @@
 // Shapes, member order, `.length`s, usage order, JWK key order and every error
 // name, message and ORDER below were READ off Firefox 153.0esr. `[SecureContext]`:
 // on an insecure page none of this exists. Runs after subtlekey.js and
-// subtlealg.js. Errors are brand.js's DOMException-shaped ones.
+// subtlealg.js. Errors are brand.js's DOMExceptions.
 (function (g) {
   'use strict';
   var k = g.__frot_subtle;

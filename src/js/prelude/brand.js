@@ -259,15 +259,14 @@
     return Object.setPrototypeOf(Child, Parent);
   }
 
-  // A DOMException-shaped error: quickjs has no DOMException, so a plain Error
-  // carrying the spec `name` is the closest tell. One maker, because the name is
-  // the whole fact and five modules need it — crypto/idb/abort's rejections and
-  // the DOM's own hierarchy errors (bl-273b) — and five copies of a four-line
-  // constructor is five chances to drift.
+  // The one maker of every DOM error (bl-273b, bl-7658): the engine's own
+  // DOMException, so `code` comes from its name table, `instanceof
+  // DOMException` holds and it tags as `[object DOMException]` (measured,
+  // js/tests/domex/). Held here, so a page that replaces the global changes
+  // nothing; its `length` is Firefox's 0 (the engine says 2).
+  var DOMEx = Object.defineProperty(g.DOMException, 'length', { value: 0 });
   function domError(name, message) {
-    var e = new Error(message);
-    e.name = name;
-    return e;
+    return new DOMEx(message, name);
   }
 
   // Expose them as NON-enumerable globals: the persona/capability modules

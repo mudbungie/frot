@@ -60,10 +60,15 @@ impl Realms {
         // new context's one owning reference moves into `owned`; the `Ctx`
         // handed back takes its own (`from_raw` dups) and shares `ctx`'s
         // lifetime, so it cannot outlive the lock either.
+        // quickjs-ng gives only a runtime's first context a `DOMException`
+        // global (it adds one when the class is unregistered, and the class is
+        // the runtime's), so a frame's is added here (`bl-7658`).
         let raw = self.uncapped(ctx, || unsafe {
-            qjs::JS_NewContext(qjs::JS_GetRuntime(ctx.as_raw().as_ptr()))
+            let raw = qjs::JS_NewContext(qjs::JS_GetRuntime(ctx.as_raw().as_ptr()));
+            let raw = NonNull::new(raw).expect("quickjs frame context");
+            qjs::JS_AddIntrinsicDOMException(raw.as_ptr());
+            raw
         });
-        let raw = NonNull::new(raw).expect("quickjs frame context");
         let owner = self
             .rt
             .try_ref()

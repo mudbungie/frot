@@ -154,7 +154,7 @@ impl Runner {
         let out = ctx
             .eval_with_options::<Value, _>(body, opts)
             .catch(ctx)
-            .map_err(|e| e.to_string());
+            .map_err(crate::js::engine::caught_text);
         h.current.set(prior);
         h.counters.scripts.set(h.counters.scripts.get() + 1);
         if let Err(msg) = out {

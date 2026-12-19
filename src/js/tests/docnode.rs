@@ -106,7 +106,7 @@ fn a_detached_subtree_matches_and_is_queried() {
         ),
         (
             "[p.matches('body > p'),p.matches('div'),t(function(){return p.matches(':bogus')})]",
-            "true,false,SyntaxError: unsupported selector: :bogus",
+            "true,false,SyntaxError: Element.matches: ':bogus' is not a valid selector",
         ),
     ] {
         assert_eq!(eval(expr), want, "{expr}");

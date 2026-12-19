@@ -18,8 +18,7 @@
   var brand = g.__frot_brand;
   var iface = g.__frot_iface;
 
-  // A DOMException-shaped error: a plain error carrying the spec `name` (quickjs
-  // lacks DOMException) — brand.js's one maker (bl-273b).
+  // A DOMException — brand.js's one maker (bl-273b, bl-7658).
   var domError = g.__frot_domerror;
 
   // An event-handler IDL accessor (onsuccess/onupgradeneeded/…): enumerable,

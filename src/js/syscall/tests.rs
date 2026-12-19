@@ -4,7 +4,7 @@
 
 use crate::dom::Document;
 use crate::fetch::FetchSession;
-use crate::js::{Env, EvalError, Log, Session, StyleSource};
+use crate::js::{Env, Log, Session, StyleSource};
 
 fn sess(html: &str) -> Session {
     let env = Env {
@@ -169,16 +169,13 @@ fn query_scopes_document_and_element_and_rejects_unsupported() {
             .unwrap(),
         "2"
     );
-    // Both query entrypoints throw a SyntaxError naming the selector.
-    match s.eval("__frot_query(r, 'p:unknown')").unwrap_err() {
-        EvalError::Exception(m) => assert!(m.contains("unsupported selector: p:unknown"), "{m}"),
-        e => panic!("expected exception, got {e:?}"),
-    }
-    assert!(matches!(
-        s.eval("__frot_query(__frot_document, ':bogus')")
-            .unwrap_err(),
-        EvalError::Exception(_)
-    ));
+    // Both selector entrypoints answer undefined for a selector they cannot
+    // parse; the prelude throws it as the member's SyntaxError.
+    assert_eq!(
+        s.eval("[__frot_query(r, 'p:unknown'), __frot_matches(r, ':bogus')].join()")
+            .unwrap(),
+        ","
+    );
 }
 
 #[test]
