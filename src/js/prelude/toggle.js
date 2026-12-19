@@ -118,6 +118,19 @@
     if (v === null || v === undefined) return null;
     return { '': 'auto', auto: 'auto', hint: 'hint' }[v.toLowerCase()] || 'manual';
   }
+  // `HTMLElement.popover` reads that state; null or undefined removes the
+  // attribute, anything else sets it (bl-52e4).
+  Object.defineProperty(g.HTMLElement.prototype, 'popover', {
+    get: g.__frot_brand(function () {
+      return kind(g.__frot_slots(this).id);
+    }, 'get popover'),
+    set: g.__frot_brand(function (v) {
+      if (v === null || v === undefined) this.removeAttribute('popover');
+      else this.setAttribute('popover', String(v));
+    }, 'set popover'),
+    enumerable: true,
+    configurable: true,
+  });
   // Attribute changes. `<details open>`: its attribute coming or going
   // queues `toggle`. A shown popover whose attribute changes state (removed,
   // or auto to manual…) is hidden: hidden first, then `beforetoggle`, not

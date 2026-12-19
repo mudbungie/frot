@@ -26,5 +26,16 @@ var cases = [
  ['toAUTO', function(p){ p.setAttribute('popover','AUTO'); }],
  ['seen', function(p){ p.addEventListener('beforetoggle', function f(e){ log.push('attr-in-listener=' + p.getAttribute('popover') + ',open=' + p.matches(':popover-open')); p.removeEventListener('beforetoggle', f); }); p.setAttribute('popover','manual'); }],
  ['bothHidden', function(p){ var a=D.getElementById('a'); p.removeAttribute('popover'); }],
+ // HTMLElement.popover (bl-52e4): null removes the attribute, a string sets it.
+ ['idlNull', function(p){ p.popover = null; }],
+ ['idlManual', function(p){ p.popover = 'manual'; }],
 ];
+// The reflection itself: missing null, '' and any case of auto 'auto', hint
+// 'hint', anything else 'manual'; null and undefined remove the attribute.
+out.reflect = (function () {
+  var h = D.getElementById('h'), d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'popover'), r = [typeof d.get, typeof d.set, d.enumerable, 'popover' in h, h.popover];
+  ['hint', '', 'AuTo', 'HINT', 'x', 0, undefined, 'auto', null].forEach(function (v) { h.popover = v; r.push(h.getAttribute('popover') + '/' + h.popover); });
+  r.push(typeof D.createElementNS('http://www.w3.org/2000/svg', 'g').popover);
+  return r.join(',');
+})();
 (function next(i){ if (i===cases.length) return resolve(out); run(cases[i][0], cases[i][1], function(){ next(i+1); }); })(0);

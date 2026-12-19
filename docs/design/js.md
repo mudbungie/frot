@@ -1224,8 +1224,13 @@ that, a page walking any of them read frot's implementation instead.
   > sees it closed), then `beforetoggle` open→closed, then focus back through
   > the same routine (`focus.js` `giveBack`), and a `toggle` queued only if
   > it is still a popover. toggle.js's attribute seam, which already watched
-  > `<details open>`, does it. Not built: `HTMLElement.popover` (`bl-52e4`);
-  > a manual popover hands focus back where Firefox does not (`bl-7f29`).)*
+  > `<details open>`, does it. Not built: a manual popover hands focus back
+  > where Firefox does not (`bl-7f29`).)*
+  > *(2026-12-18, `bl-52e4`: `HTMLElement.popover` reads the same state
+  > (toggle.js `kind`: null, `auto`, `hint` or `manual`) and writes the
+  > attribute — `null` or `undefined` removes it, anything else is set as
+  > its string — so `p.popover = null` on a shown popover hides it through
+  > that seam, measured (`popattr` keys `reflect`, `idlNull`, `idlManual`).)*
 - **EventTarget is one interface, not a per-object stamp (`bl-6438`).** Its three
   methods live on `EventTarget.prototype` over the one listener registry
   (`events.js`, split out of `loop.js`, which keeps only WHEN the host fires), and
