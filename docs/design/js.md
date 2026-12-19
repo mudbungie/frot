@@ -1441,10 +1441,10 @@ that, a page walking any of them read frot's implementation instead.
   **Residuals:** `ex`/`ch` in `sizes` are invalid (Firefox resolves them from
   font metrics); `sizes=auto` reads the `width` attribute, not the laid-out
   width (a CSS or percentage width differs); a media condition takes only
-  what `css/media.rs` evaluates (no `orientation`, no range syntax);
-  `currentSrc` is set as `src` is set, where Firefox sets it at the next
-  microtask; the pick is made once and never re-made on a viewport change
-  (frot's viewport does not change).
+  what `css/media.rs` evaluates (no `orientation`, no range syntax); the pick is made once and never re-made on a viewport change
+  (frot's viewport does not change). `currentSrc` names the pick from the
+  next microtask, as Firefox's does: read in the same task as the set, it is
+  still the previous one (`bl-fe54`).
 
   *Amended 2026-11-24 (`bl-49f1`; Mark's ruling: real image fetching behind a
   flag, default off).* **`--images`** lets an image request leave frot. It

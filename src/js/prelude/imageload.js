@@ -51,6 +51,7 @@
   var states = Object.create(null); // <img> node id -> its current request
   var queue = []; // [id, generation, background, sent] image tasks, in order
   var fetch = g.__frot_image_fetch; // bound only under --images
+  var micro = g.queueMicrotask;
   var lazy = fetch && new g.IntersectionObserver(release, { rootMargin: '600px' });
 
   // What a change to attribute `name` of `id` touches: 'img', 'source', or no.
@@ -112,6 +113,11 @@
     var sel = pick(id);
     var src = sel[0];
     st.url = src || '';
+    // `currentSrc` names the pick from the next microtask (Firefox's
+    // microtask-run "update the image data", measured on 153.0esr).
+    micro(function () {
+      st.shown = st.url;
+    });
     st.density = sel[1];
     st.pending = !!src;
     st.size = null;
@@ -241,7 +247,7 @@
     },
     currentSrc: function (id) {
       var st = states[id];
-      return st ? st.url : '';
+      return (st && st.shown) || '';
     },
     decode: function (id) {
       var st = states[id];

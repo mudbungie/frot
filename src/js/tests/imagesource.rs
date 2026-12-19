@@ -3,7 +3,9 @@
 //! `currentSrc` names and what the request is for, the picked density divides
 //! the natural size, and a mutation that moves the pick starts a new request.
 
+use super::drive;
 use super::imageload::run;
+use crate::dom::NodeKind;
 
 /// A whole 10×5 PNG.
 const PNG: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAFCAIAAADzBuo/AAAADElEQVR4nGNgGLQAAACbAAEgYWrrAAAAAElFTkSuQmCC";
@@ -69,5 +71,30 @@ fn a_picture_built_by_script_requests_the_source() {
         out,
         "a:error:/sa:0:0 b:error:/sb:0:0 c:error:/sc2:0:0 d:error:/fb:0:0 e:error:/fb:0:0 f:error:/fb:0:0 \
          f2:error:/inner:0:0 g:error:/fb:0:0 h:error:/fb:0:0 n:error:/sn:0:0"
+    );
+}
+
+/// `currentSrc` names the pick from the next microtask, as Firefox 153.0esr's
+/// does (bl-fe54): read in the same task as the set it is still the old one;
+/// a parsed `<img>` already has it when a later parser-run script reads it.
+#[test]
+fn current_src_follows_the_set_at_the_next_microtask() {
+    let (doc, _) = drive(
+        "<body><img id=p src=/p.png><script>var o=location.origin,log=[];\
+         log.push(document.getElementById('p').currentSrc.replace(o,''));\
+         var i=document.createElement('img');document.body.appendChild(i);i.src='/a.png';\
+         log.push(JSON.stringify(i.currentSrc),i.complete);var n=new Image();n.srcset='/b.png 1x';\
+         log.push(JSON.stringify(n.currentSrc));Promise.resolve().then(function(){\
+         log.push(i.currentSrc.replace(o,''),n.currentSrc.replace(o,''));i.src='/c.png';\
+         log.push(i.currentSrc.replace(o,''));document.body.setAttribute('data-out',log.join(' '))})\
+         </script></body>",
+    );
+    let body = doc.find_by_tag("body")[0];
+    let NodeKind::Element(el) = &doc.node(body).kind else {
+        unreachable!("body is an element")
+    };
+    assert_eq!(
+        el.attr("data-out"),
+        Some("/p.png \"\" false \"\" /a.png /b.png /a.png")
     );
 }
