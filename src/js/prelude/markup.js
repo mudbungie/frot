@@ -74,8 +74,9 @@
     // Text — and the doctype, whose text is '', so it needs no case of its own.
     if (kind !== 'element') return raw ? g.__frot_text(id) : esc(g.__frot_text(id), false);
     var tag = g.__frot_tag(id);
+    var name = g.__frot_foreign_name(id) || tag; // `foreignObject` in SVG
     var attrs = g.__frot_attrs(id);
-    var out = '<' + tag;
+    var out = '<' + name;
     var is = g.__frot_is_value(id);
     for (var i = 0; i < attrs.length; i++) {
       if (attrs[i][0] === 'is') is = undefined;
@@ -87,7 +88,7 @@
     out += '>';
     if (listed(VOID, tag)) return out;
     out += shadow(id, roots);
-    return out + nodes(g.__frot_children(inner(id)), listed(RAW, tag), roots) + '</' + tag + '>';
+    return out + nodes(g.__frot_children(inner(id)), listed(RAW, tag), roots) + '</' + name + '>';
   }
 
   // The markup of `id`'s contents — an element's, a template's, a shadow

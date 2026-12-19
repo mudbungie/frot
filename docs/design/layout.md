@@ -97,7 +97,8 @@ a pattern, a filter and its primitives — has no box, nor does anything inside
 it (`tags::svg_referenced_only`); its text still reaches `innerText` and the
 accessibility tree. The views name SVG elements with their camelCase
 `localName` — `foreignObject`, `linearGradient` — as the HTML parser keeps
-it, `views/local_name.rs`.)*
+it, `css/foreign_name.rs`; since `bl-84d5` the JS `localName`, `tagName`,
+`nodeName` and serialized markup read the same name, never upper-cased.)*
 The same UA block's third rule, `input[type=hidden i] { display: none !important }`,
 is *not* overridable — `!important` in the UA origin outranks the author origin —
 so it is decided before the cascade is consulted (`bl-a189`). Its AX twin is a

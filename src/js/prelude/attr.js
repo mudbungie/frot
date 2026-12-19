@@ -169,7 +169,8 @@
   });
   g.__frot_ifaceattrs(proto, {
     localName: function () {
-      return g.__frot_tag(slots(this).id);
+      var id = slots(this).id;
+      return g.__frot_foreign_name(id) || g.__frot_tag(id);
     },
     attributes: function () {
       return mapOf(this);

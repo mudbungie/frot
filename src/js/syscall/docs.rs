@@ -47,6 +47,17 @@ pub(super) fn install<'js>(
         let d = doc.clone();
         move |id: u32, into: u32| d.borrow_mut().adopt(id, into)
     });
+    // An element's name as the DOM spells it in SVG/MathML content (camelCase
+    // `foreignObject`, never upper-cased), `null` for an HTML element.
+    bind!(ctx, g, "__frot_foreign_name", {
+        let d = doc.clone();
+        move |id: u32| {
+            let doc = d.borrow();
+            doc.element(id)
+                .and_then(|el| crate::css::foreign_name(&doc, id, el))
+                .map(str::to_string)
+        }
+    });
     bind!(ctx, g, "__frot_template_source", {
         let d = doc.clone();
         move |id: u32| d.borrow().template_source(id)

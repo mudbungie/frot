@@ -6,6 +6,5 @@ pub mod bboxes;
 pub mod dom;
 pub mod forms;
 pub mod links;
-mod local_name;
 pub mod meta;
 pub mod text;

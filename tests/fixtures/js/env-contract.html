@@ -237,7 +237,7 @@
   // createElementNS: React/Vue create every SVG element through it; the arena
   // stores local names, so the namespace argument is honestly dropped.
   var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  eq('elem:createElementNS.tag', svgEl.tagName, 'SVG');
+  eq('elem:createElementNS.tag', svgEl.tagName, 'svg'); // never upper-cased (bl-84d5)
   svgEl.setAttributeNS(null, 'viewBox', '0 0 1 1');
   eq('elem:setAttributeNS', svgEl.getAttributeNS(null, 'viewBox'), '0 0 1 1');
   svgEl.removeAttributeNS(null, 'viewBox');

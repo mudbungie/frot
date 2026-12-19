@@ -157,3 +157,27 @@ fn nodes_behave_as_their_interfaces() {
         assert_eq!(got, want.replace("\n", "").replace("          ", ""), "{expr}");
     }
 }
+
+/// An SVG element keeps the HTML parser's camelCase name and is never
+/// upper-cased, as in Firefox 153.0esr and Chrome (`bl-84d5`); the HTML inside
+/// a `<foreignObject>`, or an HTML `foreignobject`, is HTML again.
+#[test]
+fn an_svg_element_keeps_its_camel_case_name() {
+    let s = sess(
+        "<body><svg><foreignObject><div></div></foreignObject><clipPath></clipPath></svg>\
+         <foreignObject></foreignObject></body>",
+    );
+    let got = s
+        .eval(
+            "var s=document.querySelector('svg'),f=s.firstChild;[s.tagName,s.localName,\
+             f.tagName,f.localName,f.nodeName,f.firstChild.tagName,s.lastChild.tagName,\
+             document.body.lastChild.tagName,document.body.lastChild.localName,\
+             s.querySelector('foreignObject')===f,s.innerHTML].join()",
+        )
+        .unwrap();
+    assert_eq!(
+        got,
+        "svg,svg,foreignObject,foreignObject,foreignObject,DIV,clipPath,FOREIGNOBJECT,foreignobject,\
+         true,<foreignObject><div></div></foreignObject><clipPath></clipPath>"
+    );
+}

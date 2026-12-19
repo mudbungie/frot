@@ -27,8 +27,8 @@ const DECLARED: [(&str, &str); 6] = [
     ("xmlBadNs", "undefined"),
     (
         "svgNames",
-        " | [object SVGElement] | lineargradient | <svg viewbox=\"0 0 2 2\"><lineargradient \
-         id=\"g\"></lineargradient><path d=\"M0\"></path></svg>",
+        " | [object SVGElement] | linearGradient | <svg viewbox=\"0 0 2 2\"><linearGradient \
+         id=\"g\"></linearGradient><path d=\"M0\"></path></svg>",
     ),
     (
         "createDocNames",

@@ -49,10 +49,12 @@
     var r = g.__frot_parse_html(String(html), dsd);
     return made(wrap(r[0]), HTML, url, ready || 'uninitialized', r[1] ? 'BackCompat' : 'CSS1Compat');
   }
-  // An element's qualified name, upper-cased in an HTML document only.
+  // An element's qualified name: an SVG/MathML element's as the DOM spells it,
+  // else upper-cased in an HTML document only.
   function qname(id) {
     var tag = g.__frot_tag(id), doc = g.__frot_owner(id);
-    return doc === g.__frot_document || info(wrap(doc)).type === HTML ? tag.toUpperCase() : tag;
+    var html = doc === g.__frot_document || info(wrap(doc)).type === HTML;
+    return g.__frot_foreign_name(id) || (html ? tag.toUpperCase() : tag);
   }
   [['__frot_docinfo', info], ['__frot_qname', qname]].forEach(function (p) {
     Object.defineProperty(g, p[0], { value: p[1], configurable: true });

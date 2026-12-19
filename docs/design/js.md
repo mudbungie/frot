@@ -2786,11 +2786,14 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
 ### 17.3 What this does not solve (declared residuals)
 
 - **The arena keeps lower-cased local names and no namespace** (identity.md
-  §11, `bl-84d5`): in an XML document `Kid` reads `kid`, `createElement('DiV')`
+  §11, `bl-5f05`): in an XML document `Kid` reads `kid`, `createElement('DiV')`
   makes `div`, no element has `namespaceURI`, interfaces follow the tag
   (`[object HTMLDivElement]` where Firefox answers `Element`), `xmlns` is not
   kept and markup serializes as HTML (`<b></b>`, not `<b/>`). Declared in the
-  probe (six keys). `XMLSerializer` is absent.
+  probe (six keys). `XMLSerializer` is absent. An element inside `<svg>` or
+  `<math>` does read its HTML-parser name (`foreignObject`, never upper-cased,
+  `bl-84d5`) — by where it sits, so `createElementNS(svgNS, 'clipPath')`
+  reads `clippath` until it is inserted under an `<svg>`.
 - xml5ever accepts some markup Firefox calls not well-formed (an undefined
   entity such as `&nbsp;`), and the parsererror element's text is frot's
   own.
