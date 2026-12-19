@@ -1,7 +1,11 @@
 {
  "bothHidden": "beforetoggle:p:open>closed blur:q>a focusout:q>a focus:a>q focusin:a>q | active=a open=false attr=null | later: ",
+ "hintHide": "beforetoggle:p:open>closed blur:q>a focusout:q>a focus:a>q focusin:a>q | active=a open=false attr=hint | later: toggle:p:open>closed",
  "idlManual": "beforetoggle:p:open>closed blur:q>a focusout:q>a focus:a>q focusin:a>q | active=a open=false attr=manual | later: toggle:p:open>closed",
  "idlNull": "beforetoggle:p:open>closed blur:q>a focusout:q>a focus:a>q focusin:a>q | active=a open=false attr=null | later: ",
+ "manualHide": "beforetoggle:p:open>closed | active=q open=false attr=manual | later: blur:q>- focusout:q>- toggle:p:open>closed",
+ "manualThenAuto": "beforetoggle:p:open>closed beforetoggle:p:closed>open! beforetoggle:p:open>closed | active=q open=false attr=auto | later: toggle:p:open>closed blur:q>- focusout:q>-",
+ "manualToHint": "beforetoggle:p:open>closed | active=q open=false attr=hint | later: toggle:p:open>closed blur:q>- focusout:q>-",
  "reflect": "function,function,true,true,,hint/hint,/auto,AuTo/auto,HINT/hint,x/manual,0/manual,null/null,auto/auto,null/null,undefined",
  "remove": "beforetoggle:p:open>closed blur:q>a focusout:q>a focus:a>q focusin:a>q | active=a open=false attr=null | later: ",
  "seen": "beforetoggle:p:open>closed attr-in-listener=manual,open=false blur:q>a focusout:q>a focus:a>q focusin:a>q | active=a open=false attr=manual | later: toggle:p:open>closed",

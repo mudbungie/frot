@@ -5,9 +5,9 @@
 var out = {}, D = document, log = [];
 ['blur','focusout','focus','focusin'].forEach(function(t){ D.addEventListener(t, function(e){ log.push(t+':'+(e.target.id||e.target.nodeName)+'>'+(e.relatedTarget?e.relatedTarget.id:'-')); }, true); });
 ['beforetoggle','toggle'].forEach(function(t){ D.addEventListener(t, function(e){ log.push(t+':'+e.target.id+':'+e.oldState+'>'+e.newState+(e.cancelable?'!':'')); }, true); });
-function run(k, change, cb) {
+function run(k, change, init, cb) {
   var a=D.getElementById('a'), p=D.getElementById('p');
-  p.setAttribute('popover', '');
+  p.setAttribute('popover', init || '');
   a.focus(); p.showPopover();
   setTimeout(function(){
     log = [];
@@ -29,6 +29,11 @@ var cases = [
  // HTMLElement.popover (bl-52e4): null removes the attribute, a string sets it.
  ['idlNull', function(p){ p.popover = null; }],
  ['idlManual', function(p){ p.popover = 'manual'; }],
+ // Only an auto or hint popover gives focus back when hidden (bl-7f29).
+ ['manualHide', function(p){ p.hidePopover(); }, 'manual'],
+ ['manualToHint', function(p){ p.setAttribute('popover','hint'); }, 'manual'],
+ ['hintHide', function(p){ p.hidePopover(); }, 'hint'],
+ ['manualThenAuto', function(p){ p.hidePopover(); p.setAttribute('popover','auto'); p.showPopover(); p.hidePopover(); }, 'manual'],
 ];
 // The reflection itself: missing null, '' and any case of auto 'auto', hint
 // 'hint', anything else 'manual'; null and undefined remove the attribute.
@@ -38,4 +43,4 @@ out.reflect = (function () {
   r.push(typeof D.createElementNS('http://www.w3.org/2000/svg', 'g').popover);
   return r.join(',');
 })();
-(function next(i){ if (i===cases.length) return resolve(out); run(cases[i][0], cases[i][1], function(){ next(i+1); }); })(0);
+(function next(i){ if (i===cases.length) return resolve(out); run(cases[i][0], cases[i][1], cases[i][2], function(){ next(i+1); }); })(0);

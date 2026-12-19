@@ -87,13 +87,14 @@
     return g.__frot_popover(id(el), open);
   }
   // Showing one focuses its first `autofocus` descendant that can take focus,
-  // and nothing else; hiding it gives focus back (Firefox 153.0esr, bl-e5fa).
+  // and nothing else; hiding an auto or hint one gives focus back (Firefox
+  // 153.0esr, bl-e5fa) — a manual one records nothing to give (bl-7f29).
   g.__frot_ifaceops(g.HTMLElement.prototype, {
     showPopover: function showPopover() {
       if (popover(this, null)) return;
       var back = g.__frot_focused();
       popover(this, true);
-      slots(this).returnFocus = back;
+      slots(this).returnFocus = this.popover === 'manual' ? null : back;
       moved(back, first(this.querySelectorAll('[autofocus]')));
     },
     hidePopover: function hidePopover() {

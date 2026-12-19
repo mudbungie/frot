@@ -1224,8 +1224,13 @@ that, a page walking any of them read frot's implementation instead.
   > sees it closed), then `beforetoggle` open→closed, then focus back through
   > the same routine (`focus.js` `giveBack`), and a `toggle` queued only if
   > it is still a popover. toggle.js's attribute seam, which already watched
-  > `<details open>`, does it. Not built: a manual popover hands focus back
-  > where Firefox does not (`bl-7f29`).)*
+  > `<details open>`, does it.)*
+  > *(2026-12-18, `bl-7f29`: only an auto or hint popover records where focus
+  > was when it is shown; a manual one records nothing, so hiding it — or
+  > changing its state — gives nothing back (popattr keys `manualHide`,
+  > `manualToHint`, `hintHide`). Not built: Firefox then blurs the hidden
+  > focused element on a later task, the focus fixup (`bl-0567`); frot
+  > leaves it focused, declared in `popattr.rs`.)*
   > *(2026-12-18, `bl-52e4`: `HTMLElement.popover` reads the same state
   > (toggle.js `kind`: null, `auto`, `hint` or `manual`) and writes the
   > attribute — `null` or `undefined` removes it, anything else is set as
