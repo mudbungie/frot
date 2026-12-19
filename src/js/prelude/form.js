@@ -1,6 +1,6 @@
 // Forms and the document's address (bl-09c8), each value as Firefox 153.0esr
 // answers it (src/js/tests/form.rs): `document.URL`/`documentURI`,
-// `HTMLElement.title`, `document.forms`, a form's `elements`/`length`/`action`,
+// `HTMLElement.title`, `document.images`/`links`/`forms`, a form's `elements`/`length`/`action`,
 // and every form-associated element's `form`. Nothing is cached: the form
 // owner is recomputed from the arena on every read, so a moved control or an
 // edited `form` attribute is seen at once.
@@ -20,12 +20,22 @@
     documentURI: function () {
       return g.__frot_docinfo(this).url;
     },
+    images: function () {
+      return collection(this, 'img');
+    },
+    links: function () {
+      return collection(this, 'a[href],area[href]');
+    },
     forms: function () {
-      return named(g.__frot_elems(ids(this.querySelectorAll('form'))), first);
+      return collection(this, 'form');
     },
   });
   Object.defineProperty(g.HTMLElement.prototype, 'title', g.__frot_reflect('title'));
 
+  // A document's collection of what `selector` matches, named by id and name.
+  function collection(doc, selector) {
+    return named(g.__frot_elems(ids(doc.querySelectorAll(selector))), first);
+  }
   function ids(list) {
     return Array.prototype.map.call(list, function (n) {
       return g.__frot_slots(n).id;

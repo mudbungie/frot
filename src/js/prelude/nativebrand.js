@@ -66,7 +66,7 @@
       'createTreeWalker getElementsByName ' +
       'hasFocus getSelection getElementById prepend append querySelector querySelectorAll implementation URL ' +
       'documentURI compatMode characterSet contentType doctype documentElement referrer cookie ' +
-      'readyState title body head forms scripts defaultView onreadystatechange currentScript hidden ' +
+      'readyState title body head images links forms scripts defaultView onreadystatechange currentScript hidden ' +
       'visibilityState activeElement adoptedStyleSheets ' + ON + ' onerror children firstElementChild ' +
       'lastElementChild childElementCount',
     HTMLLinkElement: 'disabled href rel relList type',

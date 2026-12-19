@@ -19,5 +19,10 @@
  "fieldsetEls": "2|[object HTMLCollection]",
  "hfcc": "namedItem constructor|HTMLCollection",
  "hc": "item namedItem length constructor",
- "rnl": "[object RadioNodeList]|2|2|value constructor"
+ "rnl": "[object RadioNodeList]|2|2|value constructor",
+ "images": "4|[object HTMLCollection]|pic/i1/i2/-|i1|i2|pic|undefined|0,1,2,3",
+ "imagesSame": "true",
+ "links": "3|[object HTMLCollection]|a1/a3/ar|a|ar",
+ "linksSame": "true",
+ "collDesc": "images:get/set/enumerable/configurable:get images:false links:get/set/enumerable/configurable:get links:false"
 }

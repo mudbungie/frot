@@ -235,8 +235,9 @@ Consequences of the repo's hard rules:
   and died on an undefined `NodeList`). One invariant, one maker (`dom.js`):
   every collection a query returns is an instance of the interface the web
   spec names for it — `childNodes`/`querySelectorAll`/`getElementsByName` a
-  `NodeList`; `children`/`getElementsByTagName`/`getElementsByClassName` an
-  `HTMLCollection` — never a bare `Array`. Both prototypes are WebIDL-shaped
+  `NodeList`; `children`/`getElementsByTagName`/`getElementsByClassName` and
+  the document's `images`/`links`/`forms`/`scripts` an `HTMLCollection` —
+  never a bare `Array`. Both prototypes are WebIDL-shaped
   the way Gecko exposes them (`new` throws Illegal constructor, `length` is a
   prototype accessor, the iteration methods ARE the `Array.prototype` ones),
   and instances are snapshots of wrapped nodes: like every wrapper, they cache
@@ -2802,8 +2803,8 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
   its parent window (`adopt.js` finds a node's window by its document's
   `defaultView`, which is `null`).
 - `Range` is absent, so `createContextualFragment` is too; `responseType`
-  `arraybuffer`/`blob` still answer text; `document.lastModified` and
-  `document.images` are absent on every document.
+  `arraybuffer`/`blob` still answer text; `document.lastModified` is
+  absent on every document.
 - Firefox upgrades a `setHTMLUnsafe`-made element a task later (§15.10);
   frot's second documents never upgrade, so that difference is unchanged.
 
