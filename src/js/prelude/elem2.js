@@ -58,8 +58,11 @@
       var a = inNs(this, ns, local);
       return a ? a[1] : null;
     },
+    // Both arguments are strings before the name is judged (WebIDL).
     setAttribute: function setAttribute(name, value) {
-      g.__frot_set_attr(slots(this).id, fold(this, name), String(value));
+      name = String(name);
+      value = String(value);
+      g.__frot_set_attr(slots(this).id, fold(this, g.__frot_attr_name(name, 'Element.setAttribute')), value);
     },
     // The attribute of this namespace and local name keeps its name; a new
     // one is named as given (React sets xlink:href and xml:lang this way).

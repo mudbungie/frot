@@ -20,6 +20,7 @@
  "clone": "http://www.w3.org/2000/svg,,clipPath,clipPath,clipPath ; http://www.w3.org/2000/svg,,clipPath,clipPath,clipPath",
  "createDoc": "http://www.w3.org/1999/xhtml,a,html,a:html,a:html/http://www.w3.org/1999/xhtml,,DiV,DiV,DiV ; http://www.w3.org/2000/svg,a,html,a:html,a:html/,,DiV,DiV,DiV ; urn:x,a,html,a:html,a:html/,,DiV,DiV,DiV ; ,,html,html,html/,,DiV,DiV,DiV",
  "desc": "function,,true,function,",
+ "errShape": "5,true,[object DOMException]",
  "fcOther": "MathML:mglyph[] /xhtml:b[](\"x\") 00/svg:svg[] || MathML:mi[](\"x\") /xhtml:b[](\"x\") MathML:annotation-xml[encoding](/xhtml:p[](\"q\")) || /xhtml:lineargradient[viewbox,xlink:href](/xhtml:foreignobject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") /xhtml:title[](\"<b>t</b>\")) || /xhtml:lineargradient[viewbox,xlink:href](/xhtml:foreignobject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") /xhtml:title[](\"<b>t</b>\")) || /xhtml:b[](\"x\") || /xhtml:lineargradient[viewbox,xlink:href](/xhtml:foreignobject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") /xhtml:title[](\"<b>t</b>\"))",
  "fcPaths": "00/svg:linearGradient[viewBox,xlink:href] 00/svg:foreignObject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") 00/svg:title[](/xhtml:b[](\"t\")) || 00/svg:g[] 00/svg:linearGradient[] || 00/svg:linearGradient[viewBox,xlink:href] 00/svg:foreignObject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") 00/svg:title[](/xhtml:b[](\"t\")) || 00/svg:linearGradient[viewBox,xlink:href] 00/svg:foreignObject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") 00/svg:title[](/xhtml:b[](\"t\")) || 00/svg:linearGradient[] || 00/svg:linearGradient[viewBox,xlink:href] 00/svg:foreignObject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") 00/svg:title[](/xhtml:b[](\"t\"))",
  "fcSvg": "00/svg:linearGradient[viewBox,xlink:href] 00/svg:foreignObject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") 00/svg:title[](/xhtml:b[](\"t\")) || 00/svg:linearGradient[viewBox,xlink:href] 00/svg:foreignObject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") 00/svg:title[](/xhtml:b[](\"t\")) || /xhtml:lineargradient[viewbox,xlink:href](/xhtml:foreignobject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") /xhtml:title[](\"<b>t</b>\")) || /xhtml:lineargradient[viewbox,xlink:href](/xhtml:foreignobject[](/xhtml:p[](\"x\")) /xhtml:div[](\"d\") /xhtml:title[](\"<b>t</b>\")) || 00/svg:svg[viewBox] || /xhtml:b[](\"x\") || /xhtml:b[](\"x\")",
@@ -86,6 +87,8 @@
  "serType": "function,[object XMLSerializer],0,serializeToString,constructor,1",
  "serVoid": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><br /><img src=\"a\" /><p></p><template><i></i></template><textarea>x</textarea></div>",
  "serXlink": "<use xmlns=\"http://www.w3.org/2000/svg\" xlink:href=\"#a\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"/> ; <use xmlns=\"http://www.w3.org/2000/svg\" id=\"u\" xlink:href=\"#c\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"/>",
+ "setMsg": "value | InvalidCharacterError:Element.setAttribute: Invalid attribute name | InvalidCharacterError:Element.toggleAttribute: Invalid attribute name | 0",
+ "setNames": ":a,a:,I,I,_a,-a,I,\u00e9,:,a::b,1:a,a:1,a.b-c,_:a,a\u00a0b,I,I,I,I,1a,a\"b,a'b,I,I,I,I,0",
  "snBad": "TypeError:Element.setAttributeNodeNS: At least 1 argument required, but only 0 passed ; TypeError:Element.setAttributeNodeNS: Argument 1 does not implement interface Attr. ; TypeError:Element.setAttributeNodeNS: Argument 1 is not an object. ; InUseAttributeError:Attribute already in use",
  "snPos": "a/q:href/b",
  "snRemoved": "xlink:href,http://www.w3.org/1999/xlink,xlink,href,#a,",
@@ -99,6 +102,7 @@
  "svgDoc": "http://www.w3.org/2000/svg,,svg,svg,svg ; http://www.w3.org/2000/svg,,linearGradient,linearGradient,linearGradient ; http://www.w3.org/2000/svg,,lineargradient,lineargradient,lineargradient ; ,,g,g,g ; <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 2\"><linearGradient id=\"g\"/><lineargradient/><path d=\"M0\"/></svg>",
  "svgRoot": "http://www.w3.org/2000/svg,,svg,svg,svg",
  "svgStyle": "object,object,function,[object SVGAnimatedString],string,undefined,undefined",
+ "togNames": ":a,a:,I,I,_a,-a,I,\u00e9,:,a::b,1:a,a:1,a.b-c,_:a,a\u00a0b,I,I,I,I,1a,a\"b,a'b,I,I,I,I,0",
  "xdAdopt": "<r xmlns:a=\"urn:a\"><a:k a:x=\"1\"></a:k></r> || <r xmlns:a=\"urn:a\"><a:k a:x=\"1\"/></r> || N N \"http://www.w3.org/XML/1998/namespace\" \"http://www.w3.org/2000/xmlns/\" \"urn:a\" N N | N N N N \"a\" N N N N | true true false false false false",
  "xdConflict": "<a0:r xmlns:a0=\"urn:d\" xmlns=\"urn:z\"/> || <r xmlns:a=\"urn:z\"><a0:k xmlns:a0=\"urn:a\"/></r>",
  "xdInner": "xmlns:a|xmlns|a|http://www.w3.org/2000/xmlns/|urn:a || <r><a:k xmlns:a=\"urn:a\"/></r>",
@@ -117,6 +121,7 @@
  "xmlInnerBad": "THROW SyntaxError:An invalid or illegal string was specified",
  "xmlMk": ",,DiV,DiV,DiV ; http://www.w3.org/1999/xhtml,,DiV,DiV,DiV ; http://www.w3.org/2000/svg,,svg,svg,svg",
  "xmlPrefix": "urn:a,a,k,a:k,a:k ; ,,r,r,r ; a:x,x,urn:a,1,1,xmlns:a,http://www.w3.org/2000/xmlns/,<r xmlns:a=\"urn:a\"><a:k a:x=\"1\" y=\"2\"/></r>",
+ "xmlSetNames": ":a,a:,I,I,_a,-a,I,\u00e9,:,a::b,1:a,a:1,a.b-c,_:a,a\u00a0b,I,I,I,I,1a,a\"b,a'b,I,I,I,I,0",
  "xpAttr": "<r xmlns:p=\"urn:a\" p:x=\"1\"/> || <r a0:x=\"1\" xmlns:a0=\"urn:b\" a1:y=\"1\" xmlns:a1=\"urn:c\"/> || <r p:x=\"1\" xmlns:p=\"urn:b\" a0:y=\"2\" xmlns:a0=\"urn:c\"/> || <r xmlns=\"urn:a\" a0:x=\"1\" xmlns:a0=\"urn:a\"/> || <r xmlns:a0=\"urn:q\" a1:x=\"1\" xmlns:a1=\"urn:b\"/> || <r xmlns:p=\"urn:a\" a0:x=\"1\" xmlns:a0=\"urn:b\"/>",
  "xpElem": "<r xmlns:p=\"urn:a\"><p:k/></r> || <r xmlns:p=\"urn:a\"><p:k/></r> || <r xmlns=\"urn:d\"><k xmlns=\"urn:e\"/></r> || <r xmlns=\"urn:d\"><a0:k xmlns:a0=\"urn:d\" xmlns=\"urn:z\"/><a1:j xmlns:a1=\"urn:d\" xmlns=\"urn:y\"/></r> || <r xmlns=\"urn:d\"><k xmlns=\"\"/></r> || <r xmlns:p=\"urn:a\"><a0:k xmlns:a0=\"urn:a\" xmlns:p=\"urn:z\"/></r> || <r xmlns:p=\"urn:a\" xmlns:q=\"urn:a\" q:x=\"1\"><q:k/></r> || <a0:k xmlns:a0=\"urn:a\" xmlns:p=\"urn:z\"/> || <r xmlns:p=\"urn:a\"><k xmlns=\"urn:a\"/></r> || <r/> || <s:r xmlns:s=\"urn:s\" xmlns=\"urn:q\"><k/></s:r> || <r><k xmlns=\"urn:q\"/></r>"
 }

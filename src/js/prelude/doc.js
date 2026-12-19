@@ -48,7 +48,14 @@
     return [ns, prefix, local];
   }
   Object.defineProperty(g, '__frot_qualify', { value: qualify, configurable: true });
-  Object.defineProperty(g, '__frot_attr_name', { value: ATTR, configurable: true });
+  // The one attribute-name rule of the name-taking methods (createAttribute,
+  // setAttribute, toggleAttribute): Firefox's error names the method.
+  function attrName(name, method) {
+    name = String(name);
+    if (!ATTR.test(name)) throw g.__frot_domerror('InvalidCharacterError', method + ': Invalid attribute name');
+    return name;
+  }
+  Object.defineProperty(g, '__frot_attr_name', { value: attrName, configurable: true });
 
   // A node made by `doc` is `doc`'s (js.md §17): the arena makes it the
   // page's, and a second document adopts it.

@@ -26,6 +26,8 @@ const OPEN: &[&str] = &[
     "xmlBadKid",
     // §22.3: a renamed attribute moves to the end.
     "snPos",
+    // A DOM error is a plain Error: no `code`, not a DOMException (bl-7658).
+    "errShape",
 ];
 
 #[test]

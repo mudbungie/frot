@@ -3284,7 +3284,13 @@ and local name and folds nothing, so `setAttributeNode(createAttributeNS(null,
 'Foo'))` on an HTML `div` stores `Foo`, which `getAttribute('Foo')` (folded to
 `foo`) then misses, as in Firefox (`bl-f843`). `createAttribute` names its
 Attr as given, lower-cased in an HTML document, under the attribute-name rule
-`createAttributeNS` applies to a local name; `getAttributeNode` folds as
+`createAttributeNS` applies to a local name; `setAttribute` and
+`toggleAttribute` refuse a name by the same rule, checked once in `doc.js`
+(`__frot_attr_name`), with Firefox's `InvalidCharacterError` naming the method
+(`Element.setAttribute: Invalid attribute name`, after both arguments are
+strings; probe keys `setNames`, `togNames`, `setMsg`, `bl-0730`). The error
+is a plain `Error` named so, not a `DOMException` (`bl-7658`, key
+`errShape`). `getAttributeNode` folds as
 `getAttribute` does; `removeAttributeNode` takes only an Attr the element
 carries (`NotFoundError`) and returns it, loose.
 An Attr handle is made once per attribute and lives until the attribute is

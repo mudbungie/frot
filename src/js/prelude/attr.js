@@ -166,10 +166,7 @@
     // Named as given, lower-cased in an HTML document; no namespace.
     createAttribute: function createAttribute(name) {
       argc('Document.createAttribute', 1, arguments.length);
-      name = String(name);
-      if (!g.__frot_attr_name.test(name)) {
-        throw g.__frot_domerror('InvalidCharacterError', 'Document.createAttribute: Invalid attribute name');
-      }
+      name = g.__frot_attr_name(name, 'Document.createAttribute');
       return loose(g.__frot_docinfo(this).type === 'text/html' ? name.toLowerCase() : name, null, '');
     },
     createAttributeNS: function createAttributeNS(ns, qname) {
@@ -208,7 +205,7 @@
         throw new TypeError('Element.toggleAttribute: At least 1 argument required, but only 0 passed');
       }
       var force = arguments[1];
-      var n = g.__frot_attr_fold(this, name);
+      var n = g.__frot_attr_fold(this, g.__frot_attr_name(name, 'Element.toggleAttribute'));
       var has = this.hasAttribute(n);
       var want = force === undefined ? !has : !!force;
       if (want && !has) this.setAttribute(n, '');
