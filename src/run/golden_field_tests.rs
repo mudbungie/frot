@@ -5,28 +5,7 @@
 //! regression it pins is exactly the one the field trial observed. Served from
 //! the in-process mock server; tests never touch the live network.
 
-use super::golden_tests::{capture_bounded, env, golden_bounds, run_guarded, serve};
-use crate::js::engine::{Clock, Deadline, EXEC_CPU_MS};
-use std::time::Duration;
-
-/// The field trial's two heavy apps (StrictMode React bundles, 4–10x the
-/// vendored goldens) run under a compute bound of four shipping budgets
-/// (bl-6c4f). Their cost under `llvm-cov` sits within 2x of `EXEC_CPU_MS` once
-/// the builder runs several gates at once — per-thread CPU time inflates on
-/// shared cores — so the shipping bound and the §5 margin guard both made the
-/// verdict a function of builder load. The bound stays a real [`Clock::cpu`]
-/// deadline, so a spinning regression still ends `stopped: "budget"` and fails
-/// `settled`; the cheap goldens keep metering the shipping margin.
-fn run_heavy(args: &[&str]) -> (u8, String) {
-    let cpu = Deadline::on(Clock::cpu(), Duration::from_millis(4 * EXEC_CPU_MS));
-    capture_bounded(
-        args,
-        crate::js::Bounds {
-            cpu,
-            ..golden_bounds()
-        },
-    )
-}
+use super::golden_tests::{env, run_capture, serve};
 
 // TodoMVC "React" (bl-3a36), pinned 2026-08-10 from
 // https://todomvc.com/examples/react/dist/. A React 18-era CSR shell whose
@@ -57,7 +36,7 @@ fn react_todomvc_autofocus_commit_renders_and_clears_needs_js() {
         REACT_PAGE,
         &[("/app.bundle.js", REACT_BUNDLE), ("/base.js", REACT_BASE)],
     );
-    let (code, out) = run_heavy(&[&url, "--js", "--out", "text"]);
+    let (code, out) = run_capture(&[&url, "--js", "--out", "text"]);
     assert_eq!(code, 0);
     let v = env(&out);
     assert_eq!(v["status"], "ok");
@@ -103,9 +82,8 @@ fn vite_react_tailwind_full_app_renders_its_one_router() {
         ],
     );
     // The heaviest golden by far (578 KB of StrictMode React 19 + router +
-    // framer): run_heavy, not the shipping bound. The *network* window is
-    // frozen for every golden (`golden_tests::golden_bounds`, bl-c81a).
-    let (code, out) = run_heavy(&[&url, "--js", "--out", "text"]);
+    // framer) — the fixture `golden_tests::GOLDEN_CPU_MS` is sized off.
+    let (code, out) = run_capture(&[&url, "--js", "--out", "text"]);
     assert_eq!(code, 0);
     let v = env(&out);
     assert_eq!(v["status"], "ok");
@@ -125,7 +103,7 @@ fn vite_react_tailwind_full_app_renders_its_one_router() {
 #[test]
 fn vite_modulepreload_polyfill_early_returns_on_rellist() {
     let (_s, url) = serve(VITE_PAGE, &[("/assets/index-D22riwjH.js", VITE_MODULE)]);
-    let (code, out) = run_guarded("vite-preload", &[&url, "--js", "--out", "text"]);
+    let (code, out) = run_capture(&[&url, "--js", "--out", "text"]);
     assert_eq!(code, 0);
     let v = env(&out);
     assert_eq!(v["status"], "ok");
@@ -166,7 +144,7 @@ fn vue_todomvc_router_view_renders_via_real_comment_anchor() {
             ("/base.js", VUE_BASE),
         ],
     );
-    let (code, out) = run_guarded("vue-todomvc", &[&url, "--js", "--out", "text"]);
+    let (code, out) = run_capture(&[&url, "--js", "--out", "text"]);
     assert_eq!(code, 0);
     let v = env(&out);
     assert_eq!(v["status"], "ok");
@@ -201,7 +179,7 @@ const BASE: &str = include_str!("../../tests/fixtures/js/todomvc-es6.base.js");
 #[test]
 fn todomvc_es6_bundle_initializes_with_zero_errors() {
     let (_s, url) = serve(PAGE, &[("/app.bundle.js", BUNDLE), ("/base.js", BASE)]);
-    let (code, out) = run_guarded("todomvc-es6", &[&url, "--js", "--out", "text"]);
+    let (code, out) = run_capture(&[&url, "--js", "--out", "text"]);
     assert_eq!(code, 0);
     let v = env(&out);
     assert_eq!(v["status"], "ok");

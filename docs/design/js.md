@@ -879,17 +879,28 @@ in-process fixtures on a clock it owns and what lets `golden_bounds_tests` and
 that is a `mockito` handler advancing the run's own clock, so the proof of a
 timing bug neither sleeps nor spins.
 
-That "~20 ms fits in 1000 ms" is no longer taken on trust (`bl-18df`): each of
-the four golden bundles runs through `run_guarded`, which measures the run on a
-`Clock::cpu` and fails — naming the fixture — if it costs `EXEC_CPU_MS / 2` or
-more. The fraction is computed from the constant, so there is no second number
-to drift, and the assertion is exactly as load-sensitive as `settled` is.
-The two heavy field-trial apps (`golden_field_tests`: TodoMVC React and the
-whole Vite/React-Router app) are the exception (`bl-6c4f`): under `llvm-cov`
-with several builder gates at once they cost 0.5–1 s of thread CPU, so they
-run under a real `Clock::cpu` deadline of `4 × EXEC_CPU_MS` and no margin
-guard — a spin still ends `stopped: "budget"`, but the verdict no longer
-depends on builder load.
+The golden suite's *compute* bound is one generous CPU deadline for every
+golden, `GOLDEN_CPU_MS = 10 × EXEC_CPU_MS` (`bl-e684`), and no golden asserts
+a cost margin. A test's compute bound is there to end a spin — a spinning
+regression still trips it, reports `stopped: "budget"` and fails `settled` —
+and a CPU-time threshold on a shared builder fails on load at **any** ratio to
+the real cost. That was learned twice: the `EXEC_CPU_MS / 2` margin guard
+(`bl-18df`, written as "cannot fail on load" at a measured ≥3.8× margin) was
+tripped by the cheap React 19 golden at 541 ms under `llvm-cov` in a busy
+`bl close` gate, after the shipping 1 s bound had already been tripped by the
+Vite/React-Router app and replaced, for two fixtures only, by `4 × EXEC_CPU_MS`
+(`bl-6c4f`). One bound sized off the heaviest fixture replaces both: that app
+costs 0.16 s release and 0.63 s debug on an idle host (2026-12-18), 0.5–1 s
+under `llvm-cov` with several gates at once.
+
+So the shipping cost margin is a **measurement, not a gate**: the four vendored
+bundles and the field-trial pages cost 43–66 ms of CPU release (the Vite app
+156 ms) and 148–219 ms debug (the Vite app 635 ms), measured 2026-12-18 with
+`cargo test [--release] golden -- --test-threads=1`. A deterministic meter was
+measured and rejected: QuickJS's interrupt fires only 12–17 times on a vendored
+golden (119 on the Vite app), because most of a run is parse, compile and Rust
+syscalls the interrupt never sees — too coarse to catch prelude bloat, blind to
+an O(n²) syscall.
 
 ## 6. Network policy — once-then-frozen
 
@@ -1923,6 +1934,11 @@ the falsifiable check on §1.
   ≥3.8× worst-case margin while still catching prelude bloat or an accidental
   O(n²) syscall. A wall-clock reading here would reintroduce exactly the
   host-load dependence bl-8dc0 removed.
+  **Retracted (bl-e684, 2026-12-18): the guard is gone.** A CPU-time threshold
+  on a shared builder is load-sensitive at any margin — react19 burned 541 ms
+  under `llvm-cov` in a busy close gate. Every golden now runs under one
+  generous bound (`GOLDEN_CPU_MS = 10 × EXEC_CPU_MS`) that only ends spins, and
+  the margin is a recorded measurement again (§5).
   The bl-c7e9 mechanics: the §5 deadline is enforced at the
   subfetch seam (work), and a pooled `SUBFETCH_BYTES = 64 MiB` (memory,
   sized to `JS_MEM_LIMIT` — the cache is the network-side heap). See §6.

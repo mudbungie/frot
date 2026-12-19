@@ -1092,8 +1092,8 @@ rule, and this is its one measured exception; it was added, not flattened away.
   the rig, not a persona fact; frot's `false` is correct and unchanged.
 
 Cost: the prelude grew 5,664 → 6,021 lines, **+1.2–1.5 ms CPU per run** (debug
-build, 120 interleaved A/B pairs) against `CPU_GUARD_MS` = 500 ms (half of `EXEC_CPU_MS` = 1,000), the §5 margin
-`run_guarded` enforces. The canvas, WebGL and audio fingerprint digests are
+build, 120 interleaved A/B pairs) against the then-enforced §5 margin of 500 ms (half of `EXEC_CPU_MS` = 1,000;
+the guard was retired by bl-e684). The canvas, WebGL and audio fingerprint digests are
 byte-identical across the change — the golden oracle pins them across two
 independent invocations and both still match.
 
