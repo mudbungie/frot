@@ -16,10 +16,8 @@ const CAPTURE: &str = include_str!("ns/firefox153.json");
 /// the residuals of §22.3. Each must differ, so a key that starts matching
 /// leaves this list.
 const OPEN: &[&str] = &[
-    // §22.3: a parsed declaration comes before the other attributes; a
-    // declaration a script writes against an element's namespace (`bl-e664`).
+    // §22.3: a parsed declaration comes before the other attributes.
     "xdOrder",
-    "xdConflict",
     // §22.3: one SVG interface, no SVGAnimatedString; the error document has
     // no `sourcetext`.
     "ifaceWin",

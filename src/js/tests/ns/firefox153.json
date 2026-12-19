@@ -116,5 +116,7 @@
  "xmlInner": ",,Kid,Kid,Kid ; <Kid a=\"1\"/>t<b/> ; 3",
  "xmlInnerBad": "THROW SyntaxError:An invalid or illegal string was specified",
  "xmlMk": ",,DiV,DiV,DiV ; http://www.w3.org/1999/xhtml,,DiV,DiV,DiV ; http://www.w3.org/2000/svg,,svg,svg,svg",
- "xmlPrefix": "urn:a,a,k,a:k,a:k ; ,,r,r,r ; a:x,x,urn:a,1,1,xmlns:a,http://www.w3.org/2000/xmlns/,<r xmlns:a=\"urn:a\"><a:k a:x=\"1\" y=\"2\"/></r>"
+ "xmlPrefix": "urn:a,a,k,a:k,a:k ; ,,r,r,r ; a:x,x,urn:a,1,1,xmlns:a,http://www.w3.org/2000/xmlns/,<r xmlns:a=\"urn:a\"><a:k a:x=\"1\" y=\"2\"/></r>",
+ "xpAttr": "<r xmlns:p=\"urn:a\" p:x=\"1\"/> || <r a0:x=\"1\" xmlns:a0=\"urn:b\" a1:y=\"1\" xmlns:a1=\"urn:c\"/> || <r p:x=\"1\" xmlns:p=\"urn:b\" a0:y=\"2\" xmlns:a0=\"urn:c\"/> || <r xmlns=\"urn:a\" a0:x=\"1\" xmlns:a0=\"urn:a\"/> || <r xmlns:a0=\"urn:q\" a1:x=\"1\" xmlns:a1=\"urn:b\"/> || <r xmlns:p=\"urn:a\" a0:x=\"1\" xmlns:a0=\"urn:b\"/>",
+ "xpElem": "<r xmlns:p=\"urn:a\"><p:k/></r> || <r xmlns:p=\"urn:a\"><p:k/></r> || <r xmlns=\"urn:d\"><k xmlns=\"urn:e\"/></r> || <r xmlns=\"urn:d\"><a0:k xmlns:a0=\"urn:d\" xmlns=\"urn:z\"/><a1:j xmlns:a1=\"urn:d\" xmlns=\"urn:y\"/></r> || <r xmlns=\"urn:d\"><k xmlns=\"\"/></r> || <r xmlns:p=\"urn:a\"><a0:k xmlns:a0=\"urn:a\" xmlns:p=\"urn:z\"/></r> || <r xmlns:p=\"urn:a\" xmlns:q=\"urn:a\" q:x=\"1\"><q:k/></r> || <a0:k xmlns:a0=\"urn:a\" xmlns:p=\"urn:z\"/> || <r xmlns:p=\"urn:a\"><k xmlns=\"urn:a\"/></r> || <r/> || <s:r xmlns:s=\"urn:s\" xmlns=\"urn:q\"><k/></s:r> || <r><k xmlns=\"urn:q\"/></r>"
 }

@@ -3213,8 +3213,14 @@ anywhere, and one made by `createElement('clipPath')` stays
    an attribute of the XML, XMLNS or XLink namespace is named by its
    namespace, as HTML's serializer says: `q:href` in XLink is written
    `xlink:href` (`bl-0bce`). An XML document —
-   and `XMLSerializer` on any node — writes XML: a namespace declaration
-   wherever an element's namespace is not the one in scope, `<b/>` for an
+   and `XMLSerializer` on any node — writes XML: each element's and
+   attribute's prefix chosen, and declared where it is not in scope, by
+   Gecko's rule (`nsXMLContentSerializer::ConfirmPrefix`, `bl-e664`) — a
+   prefix bound to the namespace in scope is used (the name's own first; an
+   unprefixed `k` under `xmlns:p` is written `p:k`), a prefix bound to another
+   namespace, or a default the element itself redeclares, gives way to an
+   invented `a0`, `a1`…, an attribute in a namespace always gets a prefix,
+   and a default declaration on a null-namespace element is dropped — `<b/>` for an
    empty element outside the XHTML namespace, `<br />` for an HTML void
    element. `innerHTML` assigned in an XML document is parsed as XML.
    All of it is `xmlser.js`: `markup.js`'s getters and its `innerHTML`
@@ -3322,9 +3328,6 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
   the order written, but first: xml5ever's tokenizer moves every declaration
   to the front of its tag before any sink sees it.
   `<r b="1" xmlns:a="urn:a">` reads back as `<r xmlns:a="urn:a" b="1">`.
-- **A declaration a script writes against an element's own namespace** is
-  serialized beside the one the element needs (`<r xmlns="urn:d"
-  xmlns="urn:z"/>`), where Firefox invents a prefix, `a0` (`bl-e664`).
 - **`innerHTML` in an XML document parses with one namespace in scope**,
   the element's own as the default. A prefix declared on an ancestor is
   not in scope, so markup that uses one is not well-formed here

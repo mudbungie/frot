@@ -139,4 +139,31 @@ t('naSame', function () { var e = D.createElement('div'); e.setAttribute('x', '1
 t('naRemove', function () { var e = D.createElementNS(SVG, 'use'); e.setAttributeNS(XL, 'xlink:href', '#a'); e.setAttribute('k', '1'); var a = e.attributes[0], r = e.removeAttributeNode(a); return [r === a, a.ownerElement, a.name, a.namespaceURI, a.value, e.getAttributeNames(), EM(function () { return e.removeAttributeNode(a); }), EM(function () { return e.removeAttributeNode(D.createAttribute('k')); }), EM(function () { return e.removeAttributeNode(null); }), EM(function () { return e.removeAttributeNode(); })].join(','); });
 t('naNames', function () { return NAMES.map(function (q) { try { return D.createAttribute(q).name; } catch (e) { return e.name[0]; } }).join(','); });
 t('rmPaths', function () { var e = D.createElementNS(SVG, 'use'); e.setAttributeNS(XL, 'xlink:href', '#a'); var a = e.attributes[0]; e.removeAttribute('xlink:href'); var d = D.createElement('div'); d.setAttribute('x', '1'); var b = d.attributes[0]; d.toggleAttribute('x'); d.setAttribute('x', '2'); var i = D.createElement('input'); i.setAttribute('disabled', 'v'); var h = i.getAttributeNode('disabled'); i.disabled = false; return [a.name, a.namespaceURI, a.prefix, a.localName, a.value, a.ownerElement, b.value, b.ownerElement, d.attributes[0] === b, d.getAttributeNode('x') === b, h.ownerElement, Q(h.value)].join(','); });
+// The prefix XML serialization writes (bl-e664): Gecko's, which reuses a
+// prefix bound to the namespace in scope and invents a0, a1… on a conflict.
+function XR(m) { return X(m).documentElement; }
+function XS(f) { return function () { return f.map(function (g) { try { return SER(g()); } catch (e) { return 'THROW ' + e.name; } }).join(' || '); }; }
+function KID(r, ns, q) { r.appendChild(r.ownerDocument.createElementNS(ns, q)); return r; }
+t('xpElem', XS([
+  function () { return KID(XR('<r xmlns:p="urn:a"/>'), 'urn:a', 'k'); },
+  function () { return KID(XR('<r xmlns:p="urn:a"/>'), 'urn:a', 'q:k'); },
+  function () { return KID(XR('<r xmlns="urn:d"/>'), 'urn:e', 'k'); },
+  function () { var r = XR('<r xmlns="urn:d"><k/><j/></r>'); r.firstChild.setAttributeNS(XMLNS, 'xmlns', 'urn:z'); r.lastChild.setAttributeNS(XMLNS, 'xmlns', 'urn:y'); return r; },
+  function () { return KID(XR('<r xmlns="urn:d"/>'), null, 'k'); },
+  function () { var r = XR('<r xmlns:p="urn:a"><p:k/></r>'); r.firstChild.setAttributeNS(XMLNS, 'xmlns:p', 'urn:z'); return r; },
+  function () { var r = KID(XR('<r xmlns:p="urn:a" xmlns:q="urn:a"/>'), 'urn:a', 'k'); r.setAttributeNS('urn:a', 'q:x', '1'); return r; },
+  function () { var e = D.createElementNS('urn:a', 'p:k'); e.setAttributeNS(XMLNS, 'xmlns:p', 'urn:z'); return e; },
+  function () { return XR('<r xmlns:p="urn:a"><k xmlns="urn:a"/></r>'); },
+  function () { var r = XR('<r/>'); r.setAttributeNS(XMLNS, 'xmlns', 'urn:z'); return r; },
+  function () { var r = XR('<s:r xmlns:s="urn:s"/>'); r.setAttribute('xmlns', 'urn:q'); return KID(r, 'urn:q', 'k'); },
+  function () { var r = XR('<r/>'); r.setAttribute('xmlns', 'urn:q'); return KID(r, 'urn:q', 'k'); },
+]));
+t('xpAttr', XS([
+  function () { var r = XR('<r xmlns:p="urn:a"/>'); r.setAttributeNS('urn:a', 'x', '1'); return r; },
+  function () { var r = XR('<r/>'); r.setAttributeNS('urn:b', 'x', '1'); r.setAttributeNS('urn:c', 'y', '1'); return r; },
+  function () { var r = XR('<r/>'); r.setAttributeNS('urn:b', 'p:x', '1'); r.setAttributeNS('urn:c', 'p:y', '2'); return r; },
+  function () { var r = XR('<r xmlns="urn:a"/>'); r.setAttributeNS('urn:a', 'x', '1'); return r; },
+  function () { var r = XR('<r xmlns:a0="urn:q"/>'); r.setAttributeNS('urn:b', 'x', '1'); return r; },
+  function () { var r = XR('<r xmlns:p="urn:a"/>'); r.setAttributeNS('urn:b', 'p:x', '1'); return r; },
+]));
 resolve(out);

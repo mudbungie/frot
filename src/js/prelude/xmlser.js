@@ -1,12 +1,13 @@
 // XML serialization (js.md §22): what `XMLSerializer` writes for any node, and
 // what `innerHTML`/`outerHTML` read — and `innerHTML` parses — in a document
 // that is not an HTML document (markup.js asks). Measured on Firefox 153.0esr
-// (js/tests/ns/). Every name is written as stored; a namespace is declared
-// where an element or attribute needs one that is not in scope.
+// (js/tests/ns/). Every local name is written as stored; a prefix is chosen,
+// and declared where it is not in scope, as Gecko's serializer chooses it.
 (function (g) {
   'use strict';
   var slots = g.__frot_slots;
   var XHTML = 'http://www.w3.org/1999/xhtml', XMLNS = 'http://www.w3.org/2000/xmlns/';
+  var XML = 'http://www.w3.org/XML/1998/namespace';
   // The HTML elements written `<br />`; any other empty HTML element keeps
   // its end tag, and an empty element of another namespace is `<a/>`.
   var VOID = ' area base basefont bgsound br col embed frame hr img input keygen link meta param source track wbr ';
@@ -20,48 +21,81 @@
   function prefixOf(name) {
     return name.indexOf(':') < 0 ? '' : name.slice(0, name.indexOf(':'));
   }
-  // The namespaces in scope at the root: no default, and `xml`.
-  function scope() {
-    return { ':': null, ':xml': 'http://www.w3.org/XML/1998/namespace' };
-  }
-  function all(ids, inScope) {
+  // The namespaces in scope are a stack of declarations {prefix, uri, owner}
+  // — written ones and the ones the serializer adds — and `cx.n` numbers the
+  // prefixes it invents, a0, a1…, across one serialization.
+  function all(ids, stack, cx) {
     return ids.map(function (id) {
-      return node(id, inScope);
+      return node(id, stack, cx);
     }).join('');
   }
-  function element(id, outer) {
-    var ns = g.__frot_ns(id), uri = ns[0] || null, local = g.__frot_tag(id);
-    var name = (ns[1] ? ns[1] + ':' : '') + local, attrs = g.__frot_attrs(id);
-    var inScope = Object.create(outer);
-    // The declaration of `prefix` as `to`, unless that is what is in scope.
-    function declare(prefix, to) {
-      if (inScope[':' + prefix] === to) return '';
-      inScope[':' + prefix] = to;
-      return ' xmlns' + (prefix ? ':' + prefix : '') + '=' + quoted(to || '');
+  // Gecko's ConfirmPrefix (nsXMLContentSerializer): the prefix a name of
+  // namespace `uri` is written with, and whether it needs declaring. A prefix
+  // bound to `uri` in scope is used, the name's own first; a prefix bound to
+  // another namespace — or a default the element itself declares — gives way
+  // to a new one; an attribute in a namespace must have a prefix.
+  function confirm(cx, stack, owner, prefix, uri, attr) {
+    if (uri === XML) return ['xml', false];
+    if (attr && !uri) return ['', false];
+    var match = null, seen = false;
+    for (var i = stack.length - 1; i >= 0; i--) {
+      var d = stack[i];
+      if (d.prefix === prefix && !seen && d.uri === uri) {
+        match = prefix;
+        break;
+      }
+      if (d.prefix === prefix) {
+        seen = true;
+        if (prefix || d.owner === owner) return confirm(cx, stack, owner, 'a' + cx.n++, uri, attr);
+      }
+      if (match === null && d.uri === uri && unshadowed(stack, i)) match = d.prefix;
     }
-    // A declaration written as an attribute — parsed, or set by a script —
-    // is in scope already.
-    attrs.forEach(function (a) {
-      if (a[2] === XMLNS) inScope[':' + (a[0] === 'xmlns' ? '' : a[0].slice(6))] = a[1] || null;
+    if (match !== null && (!attr || match)) return [match, false];
+    if (attr && !prefix) return confirm(cx, stack, owner, 'a' + cx.n++, uri, attr);
+    return [prefix, !!(prefix || seen || uri)];
+  }
+  // No declaration nearer than `stack[i]` rebinds its prefix.
+  function unshadowed(stack, i) {
+    return stack.slice(i + 1).every(function (o) {
+      return o.prefix !== stack[i].prefix;
     });
-    var out = '<' + name + declare(ns[1] || '', uri);
-    attrs.forEach(function (a) {
-      out += ' ' + a[0] + '=' + quoted(a[1]);
-      if (a[2] && a[2] !== XMLNS) out += declare(prefixOf(a[0]), a[2]);
+  }
+  function declare(stack, owner, prefix, uri) {
+    stack.push({ prefix: prefix, uri: uri, owner: owner });
+    return ' xmlns' + (prefix ? ':' + prefix : '') + '=' + quoted(uri);
+  }
+  function element(id, outer, cx) {
+    var ns = g.__frot_ns(id), uri = ns[0] || '', local = g.__frot_tag(id), attrs = g.__frot_attrs(id);
+    var stack = outer.slice(), skip = -1;
+    // Its own declarations are in scope first — a default one on a
+    // null-namespace element cannot be written, and is left out.
+    attrs.forEach(function (a, i) {
+      if (a[2] !== XMLNS && (a[2] || a[0] !== 'xmlns')) return;
+      if (a[0] !== 'xmlns') stack.push({ prefix: a[0].slice(6), uri: a[1], owner: id });
+      else if (!uri && a[1]) skip = i;
+      else stack.push({ prefix: '', uri: a[1], owner: id });
+    });
+    var tag = confirm(cx, stack, id, ns[1] || '', uri, false), name = (tag[0] ? tag[0] + ':' : '') + local;
+    var out = '<' + name + (tag[1] ? declare(stack, id, tag[0], uri) : '');
+    attrs.forEach(function (a, i) {
+      if (i === skip) return;
+      var at = a[2] === XMLNS ? [prefixOf(a[0]), false] : confirm(cx, stack, id, prefixOf(a[0]), a[2] || '', true);
+      out += ' ' + (at[0] ? at[0] + ':' : '') + g.__frot_attr_local(a) + '=' + quoted(a[1]);
+      if (at[1]) out += declare(stack, id, at[0], a[2]);
     });
     var html = uri === XHTML;
     var kids = g.__frot_children(html && local === 'template' ? g.__frot_content(id) : id);
     if (kids.length || (html && VOID.indexOf(' ' + local + ' ') < 0)) {
-      return out + '>' + all(kids, inScope) + '</' + name + '>';
+      return out + '>' + all(kids, stack, cx) + '</' + name + '>';
     }
     return out + (html ? ' />' : '/>');
   }
-  function node(id, inScope) {
+  function node(id, stack, cx) {
     var kind = g.__frot_kind(id);
-    if (kind === 'element') return element(id, inScope);
+    if (kind === 'element') return element(id, stack, cx);
     if (kind === 'text') return text(g.__frot_text(id));
     if (kind === 'comment') return '<!--' + g.__frot_text(id) + '-->';
-    if (kind !== 'doctype') return all(g.__frot_children(id), inScope);
+    if (kind !== 'doctype') return all(g.__frot_children(id), stack, cx);
     var d = g.__frot_doctype(id);
     var ids = d[1] ? ' PUBLIC ' + quoted(d[1]) + (d[2] ? ' ' + quoted(d[2]) : '') : d[2] ? ' SYSTEM ' + quoted(d[2]) : '';
     // In a document, the doctype has a line of its own.
@@ -73,7 +107,7 @@
   // markup is parsed inside an element declaring `w`'s namespace as the
   // default, and is `w`'s children once it is well-formed.
   function xml(id, inner) {
-    return inner ? all(g.__frot_children(id), scope()) : node(id, scope());
+    return inner ? all(g.__frot_children(id), [], { n: 0 }) : node(id, [], { n: 0 });
   }
   function setInner(w, markup) {
     var doc = g.__frot_parse_xml('<x xmlns=' + quoted(w.namespaceURI || '') + '>' + String(markup) + '</x>');
@@ -93,7 +127,7 @@
       var at = 'XMLSerializer.serializeToString: ';
       if (!arguments.length) throw new TypeError(at + 'At least 1 argument required, but only 0 passed');
       if (!(root instanceof g.Node)) throw new TypeError(at + 'Argument 1 does not implement interface Node.');
-      return node(slots(root).id, scope());
+      return node(slots(root).id, [], { n: 0 });
     },
   });
 })(globalThis);
