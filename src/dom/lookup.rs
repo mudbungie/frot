@@ -45,6 +45,14 @@ impl Document {
         })
     }
 
+    /// `getElementsByName`: the HTML elements whose `name` is `name`,
+    /// exactly; `""` finds nothing (measured, Firefox 153.0esr).
+    pub fn by_name(&self, root: NodeId, name: &str) -> Vec<NodeId> {
+        self.below(root, &|el| {
+            el.ns == Ns::Html && !name.is_empty() && el.attr("name") == Some(name)
+        })
+    }
+
     fn below(&self, root: NodeId, keep: &dyn Fn(&Element) -> bool) -> Vec<NodeId> {
         let mut out = Vec::new();
         for &c in &self.node(root).children {

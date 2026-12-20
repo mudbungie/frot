@@ -72,8 +72,8 @@ pub(super) fn install<'js>(
             vec![ns, el.and_then(|e| e.prefix.as_deref()).map(String::from)]
         }
     });
-    // getElementsByTagName, getElementsByTagNameNS, getElementById and
-    // getElementsByClassName (`dom/lookup.rs`).
+    // getElementsByTagName, getElementsByTagNameNS, getElementById,
+    // getElementsByClassName and getElementsByName (`dom/lookup.rs`).
     bind!(ctx, g, "__frot_by_tag", {
         let d = doc.clone();
         move |id: u32, qname: String| d.borrow().by_qualified_name(id, &qname)
@@ -91,6 +91,10 @@ pub(super) fn install<'js>(
     bind!(ctx, g, "__frot_by_class", {
         let d = doc.clone();
         move |id: u32, names: String| d.borrow().by_class(id, &names)
+    });
+    bind!(ctx, g, "__frot_by_name", {
+        let d = doc.clone();
+        move |id: u32, name: String| d.borrow().by_name(id, &name)
     });
     bind!(ctx, g, "__frot_template_source", {
         let d = doc.clone();

@@ -120,7 +120,7 @@
     },
     getElementsByName: function getElementsByName(name) {
       g.__frot_argc(this, arguments, 1, 'getElementsByName');
-      return this.querySelectorAll('[name="' + String(name) + '"]');
+      return g.__frot_nodelist(g.__frot_by_name(slots(this).id, String(name)));
     },
   });
 

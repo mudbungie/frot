@@ -3226,7 +3226,12 @@ anywhere, and one made by `createElement('clipPath')` stays
      ID), and every token in the element's classes (`Element::classes`, what a
      class selector matches too). The Rust side's one `element_by_id` (form
      owners, `:target`, `aria-labelledby`) is the same walk from the
-     document. Probe `js/tests/lookup/`. Each lookup — `getElementById`,
+     document. Probe `js/tests/lookup/`. `getElementsByName` is one more
+     walk (`Document::by_name`, `bl-8946`): HTML elements whose `name` is the
+     argument exactly, `""` finding none (Firefox 153.0esr, probe
+     `js/tests/byname/`). It was `querySelectorAll('[name="' + name + '"]')`,
+     so `a"b` threw, `x\y` missed, and an SVG element or a `name=""` was
+     found. Each lookup — `getElementById`,
      `getElementsByTagName(NS)`, `getElementsByClassName`, `getElementsByName`,
      `querySelector(All)`, `matches`, `closest` — first takes WebIDL's
      argument count through one check, `elem2.js`'s `argc` (`__frot_argc`):

@@ -1,0 +1,13 @@
+{
+ "argc": "THROW TypeError|Document.getElementsByName: At least 1 argument required, but only 0 passed",
+ "backslash": "bs",
+ "caseUpper": "up",
+ "d": "d1 d2",
+ "empty": "",
+ "live": "2>3",
+ "meta": "META",
+ "none": "",
+ "null": "0",
+ "quote": "q",
+ "tag": "[object NodeList]"
+}

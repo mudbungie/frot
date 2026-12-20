@@ -19,6 +19,7 @@ mod audioctx;
 mod blob;
 mod boolset;
 mod brandck;
+mod byname;
 mod clock;
 mod clsws;
 mod composed;
