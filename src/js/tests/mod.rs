@@ -96,6 +96,7 @@ mod treewalker;
 mod uievent;
 mod untilfound;
 mod usertiming;
+mod webkitmatch;
 mod window;
 mod winmembers;
 mod writable;

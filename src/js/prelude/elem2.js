@@ -38,6 +38,15 @@
   function test(el, sel, op) {
     return checked(el, op, sel, g.__frot_matches(slots(el).id, String(sel)));
   }
+  // `matches` under another name.
+  function alias(op) {
+    return {
+      [op]: function (sel) {
+        argc(this, arguments, 1, op);
+        return test(this, sel, op);
+      },
+    }[op];
+  }
   // The ParentNode/ChildNode convenience mixin (bl-3a36): append/prepend take
   // nodes or strings (a string becomes a text node, per spec); remove detaches
   // from the parent. All three ride the existing insertion/removal paths.
@@ -115,6 +124,10 @@
       argc(this, arguments, 1, 'matches');
       return test(this, sel, 'matches');
     },
+    // Two legacy aliases, each its own function naming itself in its errors
+    // (bl-a8c9).
+    webkitMatchesSelector: alias('webkitMatchesSelector'),
+    mozMatchesSelector: alias('mozMatchesSelector'),
     remove: remove,
   });
   // ChildNode is mixed into CharacterData and DocumentType too (measured).

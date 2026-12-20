@@ -3249,7 +3249,9 @@ anywhere, and one made by `createElement('clipPath')` stays
      so `a"b` threw, `x\y` missed, and an SVG element or a `name=""` was
      found. Each lookup — `getElementById`,
      `getElementsByTagName(NS)`, `getElementsByClassName`, `getElementsByName`,
-     `querySelector(All)`, `matches`, `closest` — first takes WebIDL's
+     `querySelector(All)`, `matches` and its aliases `webkitMatchesSelector` and
+     `mozMatchesSelector` (each its own function, `bl-a8c9`, probe
+     `js/tests/webkitmatch/`), `closest` — first takes WebIDL's
      argument count through one check, `elem2.js`'s `argc` (`__frot_argc`):
      too few throw `TypeError: Document.getElementById: At least 1 argument
      required, but only 0 passed`, the interface named as Firefox names it; an

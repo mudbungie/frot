@@ -1,0 +1,16 @@
+{
+ "argc": "THROW TypeError|Element.webkitMatchesSelector: At least 1 argument required, but only 0 passed",
+ "bad": "THROW SyntaxError|Element.webkitMatchesSelector: '::' is not a valid selector",
+ "desc": "true,true,true",
+ "hit": "true",
+ "miss": "false",
+ "moz": "mozMatchesSelector 1 false true",
+ "mozArgc": "THROW TypeError|Element.mozMatchesSelector: At least 1 argument required, but only 0 passed",
+ "msType": "undefined function",
+ "name": "webkitMatchesSelector 1",
+ "order": "closest matches webkitMatchesSelector getElementsByTagName getElementsByTagNameNS",
+ "recv": "THROW TypeError|'webkitMatchesSelector' called on an object that does not implement interface Element.",
+ "same": "false",
+ "str": "function webkitMatchesSelector() {\n    [native code]\n}",
+ "type": "function"
+}
