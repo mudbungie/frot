@@ -39,7 +39,7 @@ impl Document {
     /// `getElementsByClassName`: the elements whose classes include every
     /// whitespace-separated token of `names`; none for no token.
     pub fn by_class(&self, root: NodeId, names: &str) -> Vec<NodeId> {
-        let want: Vec<&str> = names.split_whitespace().collect();
+        let want: Vec<&str> = names.split_ascii_whitespace().collect();
         self.below(root, &|el| {
             !want.is_empty() && want.iter().all(|w| el.classes().any(|c| c == *w))
         })

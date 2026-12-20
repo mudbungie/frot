@@ -100,7 +100,7 @@ impl<'a> Index<'a> {
         let mut out: Vec<&Candidate<'a>> = self.others.iter().collect();
         let id = el.attr("id").unwrap_or_default();
         out.extend(self.ids.get(id).into_iter().flatten());
-        for cl in el.attr("class").unwrap_or_default().split_whitespace() {
+        for cl in el.classes() {
             out.extend(self.classes.get(cl).into_iter().flatten());
         }
         // Type rules are filed lower-cased; only a camelCase (SVG) name needs

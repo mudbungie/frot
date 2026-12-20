@@ -18,6 +18,7 @@ mod audioctx;
 mod blob;
 mod brandck;
 mod clock;
+mod clsws;
 mod composed;
 mod cssns;
 mod cssom;

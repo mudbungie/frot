@@ -49,10 +49,13 @@ impl Element {
             .map(|a| a.value.as_str())
     }
 
-    /// The `class` attribute's tokens: what a class selector and
-    /// `getElementsByClassName` match.
-    pub fn classes(&self) -> std::str::SplitWhitespace<'_> {
-        self.attr("class").unwrap_or_default().split_whitespace()
+    /// The `class` attribute's tokens, split on ASCII whitespace only (a
+    /// no-break space is part of a class; Firefox 153.0esr, `bl-e039`): what a
+    /// class selector and `getElementsByClassName` match.
+    pub fn classes(&self) -> std::str::SplitAsciiWhitespace<'_> {
+        self.attr("class")
+            .unwrap_or_default()
+            .split_ascii_whitespace()
     }
 
     /// The HTML `hidden` attribute — the single home of the UA rule

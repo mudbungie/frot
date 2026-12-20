@@ -35,7 +35,8 @@
   function tokens(list) {
     var st = slots(list);
     var v = st.el.getAttribute(st.attr);
-    return v ? v.trim().split(/\s+/) : [];
+    // ASCII whitespace only: a no-break space is part of a token (bl-e039).
+    return v ? v.split(/[\t\n\f\r ]+/).filter(Boolean) : [];
   }
   function put(list, toks) {
     var st = slots(list);

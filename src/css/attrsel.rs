@@ -46,7 +46,7 @@ impl AttrTest {
         match self.op {
             AttrOp::Equals => v == want,
             AttrOp::Includes => {
-                some && !want.contains(char::is_whitespace)
+                some && !want.contains(|c: char| c.is_ascii_whitespace())
                     && v.split_ascii_whitespace().any(|w| w == want)
             }
             AttrOp::DashMatch => v == want || v.starts_with(&format!("{want}-")),

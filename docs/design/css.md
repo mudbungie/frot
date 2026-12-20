@@ -92,6 +92,13 @@ combinator (`selparse::parse_relative`). Measured on Firefox 153.0esr, probe
 `js/tests/selbad/`. Until this landed frot read `[x=]` as `[x=""]` and `a >`
 as `a`.
 
+**Class tokens** (`bl-e039`). A `class` attribute splits on ASCII whitespace
+only — tab, LF, FF, CR, space — in `Element::classes` (class selectors, the
+rule index, `getElementsByClassName`), in `~=`, and in `DOMTokenList`
+(`prelude/tokenlist.js`): `class="p&nbsp;q"` is the one class `p q` with a
+no-break space, so `.p` does not match it. Measured on Firefox 153.0esr,
+probe `js/tests/clsws/`. Until this landed frot split on any Unicode space.
+
 **Child-indexed pseudo-classes** (`bl-e987`, `bl-00d1`; `src/css/nth.rs`).
 `:first-child`, `:last-child`, `:only-child`, `:nth-child(An+B)`,
 `:nth-last-child(An+B)`, and the same five counted among siblings of the

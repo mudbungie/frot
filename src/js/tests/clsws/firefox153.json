@@ -1,0 +1,22 @@
+{
+ "gcArgNbsp": "0",
+ "gcArgTab": "1",
+ "gcAscii": "1",
+ "gcEm": "0",
+ "gcNbsp": "0",
+ "gcNbspWhole": "1",
+ "gcVt": "0",
+ "listAdd": "\"p\u00a0q z\"",
+ "listAddAscii": "\"a b z\"",
+ "listAscii": "5:[\"x\",\"y\",\"z\",\"t\",\"r\"]",
+ "listContains": "false",
+ "listEdge": "1:[\"\u00a0e\u00a0\"]",
+ "listEm": "1:[\"m\u2003n\"]",
+ "listNbsp": "1:[\"p\u00a0q\"]",
+ "listVt": "1:[\"v\\u000bw\"]",
+ "qsAscii": "1",
+ "qsEm": "0",
+ "qsIncludes": "0",
+ "qsIncludesWhole": "1",
+ "qsNbsp": "0"
+}
