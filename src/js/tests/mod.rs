@@ -72,6 +72,7 @@ mod receiver;
 mod reflect;
 mod scriptmode;
 mod scriptprops;
+mod selesc;
 mod selrecover;
 mod sethtml;
 mod shadow;

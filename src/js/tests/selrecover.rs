@@ -6,19 +6,10 @@
 use super::firefox_misses;
 
 /// Keys frot answers differently, declared residuals, with what frot answers.
-const DECLARED: [(&str, &str); 5] = [
+const DECLARED: [(&str, &str); 3] = [
     // An operator with no value, and a dangling combinator, parse (bl-bf71).
     ("attrNoVal", "1"),
     ("combinator", "1"),
-    // No escapes in an identifier (bl-03e4).
-    (
-        "escEnd",
-        "THROW SyntaxError|Document.querySelectorAll: 'a\\' is not a valid selector",
-    ),
-    (
-        "escEndAttr",
-        "THROW SyntaxError|Document.querySelectorAll: '[x\\' is not a valid selector",
-    ),
     // No end-of-input recovery in an @supports condition (bl-a7ec).
     ("supportsOpen", "false"),
 ];

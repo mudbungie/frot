@@ -39,6 +39,14 @@ fn every_operator_parses_with_its_flag() {
     assert_eq!(test("[a]"), None);
 }
 
+/// A quoted value is decoded like any CSS string (`css::escape`), and one
+/// that never closes leaves the selector unparsed.
+#[test]
+fn a_quoted_value_is_a_css_string() {
+    assert_eq!(test(r#"[a="x\"\31 "]"#).unwrap().val, "x\"1");
+    assert!(parse_selector_list(r#"[a="x]"#).is_empty());
+}
+
 #[test]
 fn each_operator_matches_as_selectors_4_says() {
     // (selector, value, matches) — the Selectors 4 §6 examples and edges.

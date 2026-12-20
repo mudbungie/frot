@@ -23,10 +23,11 @@
 //!   Inside `:is()` / `:where()` an unsupported argument simply never matches
 //!   and the other arguments still can.
 
+use super::escape::{ident, Quoting};
 use super::has;
 use super::nth::Nth;
 use super::selector::{Pseudo, Selector, Simple};
-use super::selparse::{ident, parse_selector, split_top};
+use super::selparse::{parse_selector, split_top};
 use super::state::State;
 
 pub(super) enum PseudoTok {
@@ -45,11 +46,14 @@ pub(super) fn parse_pseudo(b: &[char], start: usize) -> (PseudoTok, usize) {
     let (name, mut n) = ident(b, i);
     let name = name.to_ascii_lowercase();
     if n < b.len() && b[n] == '(' {
-        // Consume a balanced functional argument, e.g. `:nth-child(2n+1)`.
+        // Consume a balanced functional argument, e.g. `:nth-child(2n+1)`;
+        // a bracket in a string or an escape (`:not(.a\\))`) is text.
         let open = n;
         let mut depth = 0u32;
+        let mut quoting = Quoting::default();
         while n < b.len() {
             match b[n] {
+                c if quoting.feed(c) => {}
                 '(' => depth += 1,
                 ')' => depth -= 1,
                 _ => {}
@@ -150,7 +154,7 @@ pub(super) fn list(args: &str) -> Option<Vec<Selector>> {
     let parts = split_top(args, ',');
     let parsed = parts
         .iter()
-        .map(|a| parse_selector(a.trim()).filter(|s| !s.pseudo_element()));
+        .map(|a| parse_selector(a).filter(|s| !s.pseudo_element()));
     parsed.collect()
 }
 

@@ -2,8 +2,9 @@
 //! with OP one of `=` `~=` `|=` `^=` `$=` `*=`, and an optional `i` (ASCII
 //! case-insensitive) or `s` (case-sensitive) flag before the `]`.
 
+use super::escape::{ident, string};
 use super::selector::Simple;
-use super::selparse::{ident, skip_ws};
+use super::selparse::skip_ws;
 
 /// How an attribute's value is compared with the selector's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,11 +75,8 @@ pub(super) fn parse_attr(b: &[char], start: usize) -> Option<(Simple, usize)> {
     let (op, n) = operator(b, i)?;
     i = skip_ws(b, n);
     let val = if matches!(b.get(i), Some('"') | Some('\'')) {
-        let q = b[i];
-        let s: String = b[i + 1..].iter().take_while(|&&c| c != q).collect();
-        i += s.chars().count() + 1;
-        b.get(i)?; // the closing quote
-        i += 1;
+        let (s, end) = string(b, i);
+        i = end?;
         s
     } else {
         let (v, n) = ident(b, i);

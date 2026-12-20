@@ -1,6 +1,6 @@
 //! Selector-list parsing into the [`super::selector`] AST.
 
-use super::escape::Quoting;
+use super::escape::{ident, Quoting};
 use super::pseudo::{parse_pseudo, PseudoTok};
 use super::selector::{Combinator, Compound, Selector, Simple};
 
@@ -9,7 +9,7 @@ use super::selector::{Combinator, Compound, Selector, Simple};
 pub fn parse_selector_list(s: &str) -> Vec<Selector> {
     split_top(s, ',')
         .into_iter()
-        .filter_map(|part| parse_selector(part.trim()))
+        .filter_map(|part| parse_selector(&part))
         .collect()
 }
 
@@ -25,7 +25,7 @@ pub fn parse_query(list: &str) -> Option<Vec<Selector>> {
     // via `?`, so a normal exit means every part parsed and `out` is non-empty.
     let mut out = Vec::new();
     for part in split_top(&closed(list), ',') {
-        let sel = parse_selector(part.trim())?;
+        let sel = parse_selector(&part)?;
         if sel.pseudo_element() || !sel.evaluable() {
             return None;
         }
@@ -110,30 +110,23 @@ pub(super) fn parse_selector(s: &str) -> Option<Selector> {
 
 /// Break a complex selector into compound chunks and `>` / `+` / `~` markers.
 /// Whitespace runs become compound boundaries; whitespace around a marker is
-/// absorbed.
+/// absorbed. Strings and escapes are opaque ([`Quoting`]).
 fn tokenize_combinators(s: &str) -> Vec<Tok> {
     let mut toks = Vec::new();
     let mut buf = String::new();
     let mut depth = 0u32;
-    let mut quote: Option<char> = None;
+    let mut quoting = Quoting::default();
     let flush = |buf: &mut String, toks: &mut Vec<Tok>| {
         if !buf.is_empty() {
             toks.push(Tok::Compound(std::mem::take(buf)));
         }
     };
     for ch in s.chars() {
-        if let Some(q) = quote {
+        if quoting.feed(ch) {
             buf.push(ch);
-            if ch == q {
-                quote = None;
-            }
             continue;
         }
         match ch {
-            '"' | '\'' => {
-                quote = Some(ch);
-                buf.push(ch);
-            }
             '[' | '(' => {
                 depth += 1;
                 buf.push(ch);
@@ -214,14 +207,6 @@ fn parse_compound(s: &str) -> Option<Compound> {
     // above either contributes a simple/pseudo or returns `None`, so a
     // compound reaching here is non-empty.
     Some(Compound { simples, pseudo })
-}
-
-pub(super) fn ident(b: &[char], start: usize) -> (String, usize) {
-    let mut i = start;
-    while i < b.len() && (b[i].is_alphanumeric() || b[i] == '-' || b[i] == '_') {
-        i += 1;
-    }
-    (b[start..i].iter().collect(), i)
 }
 
 pub(super) fn skip_ws(b: &[char], mut i: usize) -> usize {

@@ -68,6 +68,21 @@ included (`:only-child`, `:nth-child()`, `:nth-last-child()`,
 `:first-of-type` and its family, `:empty`, `:root`)"; all of those are
 supported now.)
 
+**Names and escapes** (`bl-03e4`; `src/css/escape.rs`). Every name in a
+selector — type, class, id, attribute, attribute value, pseudo — is read by one
+function, `escape::ident` (CSS Syntax §4.3.9–§4.3.11), and every quoted value
+by `escape::string`, the decoder `content:` strings use. An escape is decoded:
+`.md\:flex` is the class `md:flex`, `.w-1\/2` is `w-1/2`, `.\31 a` is `1a`
+(one whitespace after hex digits belongs to the escape), `#a\.b` is the id
+`a.b`. A name must start like an identifier: `.1a`, `.-1`, `.-` and `[x=1]` are
+not selectors, `.--`, `.-a` and `._1` are. Name characters are ASCII letters,
+digits, `-`, `_` and any non-ASCII character. Every scanner that splits a
+selector (on `,`, a combinator, whitespace, or a bracket) treats an escape as
+text, so `.a\,b` is one class and `.\[\&\>\*\]\:p-4` one compound. Measured
+on Firefox 153.0esr, 50 answers, probe `js/tests/selesc/`. Until this landed
+any escaped name made its selector unparseable, so every Tailwind variant rule
+(`.md\:block`) was dropped under `--css`.
+
 **Child-indexed pseudo-classes** (`bl-e987`, `bl-00d1`; `src/css/nth.rs`).
 `:first-child`, `:last-child`, `:only-child`, `:nth-child(An+B)`,
 `:nth-last-child(An+B)`, and the same five counted among siblings of the

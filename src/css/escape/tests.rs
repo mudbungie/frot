@@ -1,4 +1,4 @@
-//! CSS string escapes: scanning ([`Quoting`]) and decoding ([`unquote`]).
+//! CSS escapes: scanning ([`Quoting`]) and decoding ([`unquote`], [`ident`]).
 
 use super::*;
 
@@ -21,6 +21,8 @@ fn hex_escape_swallows_one_terminating_whitespace_unit() {
     assert_eq!(unquote("\"\\41\r\nB\""), "AB");
     assert_eq!(unquote("\"\\41\rB\""), "AB");
     assert_eq!(unquote("\"\\41\tB\""), "AB");
+    // Only CSS whitespace: a no-break space is text.
+    assert_eq!(unquote("\"\\41\u{a0}B\""), "A\u{a0}B");
     // Six digits max: the seventh character is literal text, not a digit.
     assert_eq!(unquote(r#""\0000411""#), "A1");
     // A digit run ending at the closing delimiter has no whitespace to eat.
@@ -69,11 +71,58 @@ fn unterminated_literal_decodes_to_end_of_token() {
 /// included, and an escaped delimiter does not end it.
 #[test]
 fn quoting_tracks_literals_through_escaped_delimiters() {
-    let mut q = Quoting::default();
-    let inside: String = r#"a"b\"c"d"#.chars().map(|c| if q.feed(c) { 'I' } else { 'O' }).collect();
-    assert_eq!(inside, "OIIIIIIO");
-    // A backslash outside a literal is structural, not an escape.
-    let mut q = Quoting::default();
-    assert!(!q.feed('\\'));
-    assert!(q.feed('\''));
+    let marks = |s: &str| {
+        let mut q = Quoting::default();
+        s.chars()
+            .map(|c| if q.feed(c) { 'I' } else { 'O' })
+            .collect::<String>()
+    };
+    assert_eq!(marks(r#"a"b\"c"d"#), "OIIIIIIO");
+    // An escape outside a literal is text too: the `\`, the escaped
+    // character, up to six hex digits and one whitespace after them.
+    assert_eq!(marks(r"a\,b"), "OIIO");
+    assert_eq!(marks(r"\31 a b"), "IIIIOOO");
+    assert_eq!(marks(r"\0000311 "), "IIIIIIIOO");
+    assert_eq!(marks("\\31\u{a0}"), "IIIO");
+    assert_eq!(marks(r"\\\'"), "IIII");
+}
+
+/// End of input: an open literal is closed, and a trailing `\` is dropped
+/// from a literal but is U+FFFD in an identifier.
+#[test]
+fn quoting_closes_at_the_end_of_input() {
+    let closed = |s: &str| {
+        let mut q = Quoting::default();
+        for c in s.chars() {
+            q.feed(c);
+        }
+        let mut out = s.to_string();
+        q.close(&mut out);
+        out
+    };
+    assert_eq!(closed(r#"[x="y"#), r#"[x="y""#);
+    assert_eq!(closed(r#"[x="y\"#), r#"[x="y""#);
+    assert_eq!(closed(r"a\"), "a\u{fffd}");
+    assert_eq!(closed(r"a\\"), r"a\\");
+}
+
+/// [`ident`] decodes an identifier and finds its end; where no identifier
+/// starts it consumes nothing (CSS Syntax §4.3.9, measured on Firefox
+/// 153.0esr in `js/tests/selesc`).
+#[test]
+fn ident_decodes_escapes_and_refuses_a_non_start() {
+    let id = |s: &str| {
+        let b: Vec<char> = s.chars().collect();
+        ident(&b, 0)
+    };
+    assert_eq!(id(r"md\:flex{"), ("md:flex".into(), 8));
+    assert_eq!(id(r"\31 a b"), ("1a".into(), 5));
+    assert_eq!(id("é→_-9"), ("é→_-9".into(), 5));
+    assert_eq!(id("--"), ("--".into(), 2));
+    assert_eq!(id(r"-\31"), ("-1".into(), 4));
+    for none in ["1a", "-1", "-", "", r"\", "\\\n", ".a"] {
+        assert_eq!(id(none), (String::new(), 0), "{none:?}");
+    }
+    // A `\` before a newline ends the identifier.
+    assert_eq!(id("a\\\nb"), ("a".into(), 1));
 }
