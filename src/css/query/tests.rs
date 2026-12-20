@@ -126,15 +126,22 @@ fn logical_pseudo_classes_are_queryable() {
 fn an_unsupported_selector_inside_a_logical_pseudo_class_is_an_error() {
     let doc = Document::parse("<p>a</p>");
     for bad in [
-        "p:is(:unknown)",
-        ":where(p, :nth-col(1))",
+        "p:is(:has-slotted)",
+        ":where(p, :has-slotted)",
         "p:not(:unknown)",
-        ":is(p::before)",
     ] {
         assert_eq!(
             query_all(&doc, Document::ROOT, bad),
             Err(UnsupportedSelector),
             "{bad}"
+        );
+    }
+    // An argument Firefox refuses is dropped from :is() / :where().
+    for forgiven in [":is(p::before)", "p:is(:unknown)", ":where(p >)"] {
+        assert_eq!(
+            query_all(&doc, Document::ROOT, forgiven),
+            Ok(vec![]),
+            "{forgiven}"
         );
     }
 }

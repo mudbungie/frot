@@ -23,6 +23,8 @@
 mod decl;
 mod sel;
 
+pub(super) use sel::valid_names;
+
 use super::selparse::closed;
 
 /// `CSS.supports(property, value)`.

@@ -9,11 +9,17 @@
 //! never matches — a pseudo-class written with two colons (`::first-child`)
 //! among them.
 //!
+//! `:is()` and `:where()` take a forgiving list (Selectors 4
+//! `<forgiving-selector-list>`): an argument that does not parse, or that
+//! carries a pseudo-element, is dropped and the rest still match — `:is()`
+//! with none left matches nothing (measured, Firefox 153.0esr, probe
+//! `js/tests/isforgive/`). `:not()` takes an unforgiving list.
+//!
 //! A logical pseudo-class is itself [`Simple::Unsupported`] when the engine
 //! could not answer it truthfully:
 //!
-//! - an argument that does not parse, or that carries a pseudo-element (the
-//!   grammar forbids one there) — the list is not parsed forgivingly;
+//! - for `:not()`, an argument that does not parse or carries a
+//!   pseudo-element;
 //! - an unterminated argument list;
 //! - for `:not()` only, an argument holding an unsupported simple at any
 //!   depth. "Never matches" is a safe reading of `:nth-col()`, whose answer
@@ -43,28 +49,16 @@ pub(super) fn parse_pseudo(b: &[char], start: usize) -> (PseudoTok, usize) {
     if double {
         i += 1;
     }
-    let (name, mut n) = ident(b, i);
+    let (name, n) = ident(b, i);
     let name = name.to_ascii_lowercase();
     if n < b.len() && b[n] == '(' {
-        // Consume a balanced functional argument, e.g. `:nth-child(2n+1)`;
-        // a bracket in a string or an escape (`:not(.a\\))`) is text.
-        let open = n;
-        let mut depth = 0u32;
-        let mut quoting = Quoting::default();
-        while n < b.len() {
-            match b[n] {
-                c if quoting.feed(c) => {}
-                '(' => depth += 1,
-                ')' => depth -= 1,
-                _ => {}
+        return match closing(b, n) {
+            Some(close) => {
+                let args: String = b[n + 1..close].iter().collect();
+                (PseudoTok::Class(logical(&name, &args, double)), close + 1)
             }
-            n += 1;
-            if depth == 0 {
-                let args: String = b[open + 1..n - 1].iter().collect();
-                return (PseudoTok::Class(logical(&name, &args, double)), n);
-            }
-        }
-        return (PseudoTok::Class(Simple::Unsupported), n);
+            None => (PseudoTok::Class(Simple::Unsupported), b.len()),
+        };
     }
     let tok = match (name.as_str(), double) {
         ("before", _) => PseudoTok::Element(Pseudo::Before),
@@ -79,6 +73,25 @@ pub(super) fn parse_pseudo(b: &[char], start: usize) -> (PseudoTok, usize) {
         _ => PseudoTok::Class(Simple::Unsupported),
     };
     (tok, n)
+}
+
+/// The index of the `)` that closes the `(` at `open` — `None` when none
+/// does. A bracket in a string or an escape (`:not(.a\\))`) is text.
+pub(super) fn closing(b: &[char], open: usize) -> Option<usize> {
+    let mut depth = 0u32;
+    let mut quoting = Quoting::default();
+    for (n, &c) in b.iter().enumerate().skip(open) {
+        match c {
+            c if quoting.feed(c) => {}
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return Some(n);
+        }
+    }
+    None
 }
 
 /// Pseudo-classes that are false for every element of a page nobody is
@@ -106,8 +119,8 @@ const NEVER: [&str; 14] = [
 /// (module doc).
 fn logical(name: &str, args: &str, double: bool) -> Simple {
     match (name, double) {
-        ("is", false) => list(args).map_or(Simple::Unsupported, Simple::Is),
-        ("where", false) => list(args).map_or(Simple::Unsupported, Simple::Where),
+        ("is", false) => Simple::Is(forgiving(args)),
+        ("where", false) => Simple::Where(forgiving(args)),
         ("not", false) => list(args)
             .filter(|list| list.iter().all(Selector::evaluable))
             .map_or(Simple::Unsupported, Simple::Not),
@@ -151,11 +164,25 @@ fn name_arg(args: &str) -> Option<String> {
 /// A comma-separated list of complex selectors, parsed unforgivingly: `None`
 /// if any one does not parse or carries a pseudo-element.
 pub(super) fn list(args: &str) -> Option<Vec<Selector>> {
-    let parts = split_top(args, ',');
-    let parsed = parts
+    split_top(args, ',').iter().map(|a| argument(a)).collect()
+}
+
+/// The same list parsed forgivingly: an argument Firefox would refuse is
+/// dropped — one [`list`] would refuse, or one naming a pseudo Firefox does
+/// not know ([`super::supports::valid_names`]): `:is(:bogus, i)` is `:is(i)`.
+fn forgiving(args: &str) -> Vec<Selector> {
+    let valid = |a: &&String| super::supports::valid_names(a);
+    split_top(args, ',')
         .iter()
-        .map(|a| parse_selector(a).filter(|s| !s.pseudo_element()));
-    parsed.collect()
+        .filter(valid)
+        .filter_map(|a| argument(a))
+        .collect()
+}
+
+/// One argument of a logical pseudo-class: a complex selector with no
+/// pseudo-element.
+pub(super) fn argument(a: &str) -> Option<Selector> {
+    parse_selector(a).filter(|s| !s.pseudo_element())
 }
 
 #[cfg(test)]

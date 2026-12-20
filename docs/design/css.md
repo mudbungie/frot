@@ -146,9 +146,23 @@ may stand in any compound. Specificity is the spec's: `:is()` and `:not()`
 count as their most specific argument, `:where()` counts zero. Three limits,
 each of which makes the rule never apply rather than apply wrongly:
 
-- The list is not parsed forgivingly. One argument that does not parse, or
-  that carries a pseudo-element, voids the whole pseudo-class (a browser
-  drops just that argument of `:is()` / `:where()`).
+- **Superseded 2026-12-19 (`bl-cc4e`)** where this line read "The list is
+  not parsed forgivingly. One argument that does not parse, or that carries a
+  pseudo-element, voids the whole pseudo-class". `:is()` and `:where()` now
+  take Selectors 4's forgiving list (`pseudo::forgiving`): an argument that
+  does not parse (`div >`, `[x=]`), carries a pseudo-element, or names a
+  pseudo Firefox does not know (`:bogus`, `::first-child`; the `@selector`
+  line of `supports/firefox153.txt`, `supports::valid_names`) is dropped,
+  and the rest still match; with none left, nothing matches. So
+  `querySelectorAll(':is(div >, i)')` answers the `i`s where it threw, and a
+  sheet rule `:is(#a, div >)` applies to `#a`. `:not()` stays unforgiving, as
+  in Firefox (`:not(div >)` throws). `CSS.supports('selector(…)')` reads
+  every `:is()`/`:where()`/`:not()` argument unforgivingly
+  (`selector(:is(div >))` is false). One residual: an argument's own
+  `:not()` arguments are not re-read (that would re-parse every nesting
+  level), so `:is(:not(div >), i)` throws in a query where Firefox drops the
+  argument and answers 1; in a sheet the argument just never matches, as in
+  Firefox. Measured on Firefox 153.0esr, probe `js/tests/isforgive/`.
 - `:not()` over anything the engine cannot answer — `:not(:target)`,
   `:not(:is(a, :has(b)))` — never matches. Reading an unknown as "false" is
   safe; reading its negation as "true" would apply rules a browser does not.

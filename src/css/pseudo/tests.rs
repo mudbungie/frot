@@ -32,16 +32,15 @@ fn logical_pseudo_classes_parse_their_selector_lists() {
 #[test]
 fn a_logical_pseudo_class_the_engine_cannot_answer_is_unsupported() {
     for bad in [
-        ":is()",
-        ":is(a,)",
-        ":is(.)",
-        ":is(a::before)",
+        ":not()",
+        ":not(a,)",
+        ":not(.)",
         ":not(a::after)",
         ":where(a",
         ":not(:unknown)",
         ":not(a, b:unknown)",
-        ":not(:is(a, :unknown))",
-        ":not(:where(:nth-col(1)))",
+        ":not(:is(a, :has-slotted))",
+        ":not(:where(:has-slotted))",
         ":not(:not(:unknown))",
         ":has(a::before)",
         "::is(a)",
@@ -53,11 +52,26 @@ fn a_logical_pseudo_class_the_engine_cannot_answer_is_unsupported() {
     ] {
         assert_eq!(first(bad), Simple::Unsupported, "{bad}");
     }
-    // Inside :is()/:where() an unsupported argument just never matches.
+    // Inside :is()/:where() an argument naming a pseudo Firefox knows but
+    // the engine cannot answer just never matches; one naming a pseudo
+    // Firefox does not know, or that does not parse, is dropped (the
+    // forgiving list).
     assert_eq!(
-        first(":is(a, :unknown)"),
-        Simple::Is(vec![sel("a"), sel(":unknown")])
+        first(":is(a, :has-slotted)"),
+        Simple::Is(vec![sel("a"), sel(":has-slotted")])
     );
+    for forgiven in [
+        ":is(a, :unknown)",
+        ":is(a, b >)",
+        ":is(a, ::before)",
+        ":is(a,)",
+    ] {
+        assert_eq!(first(forgiven), Simple::Is(vec![sel("a")]), "{forgiven}");
+    }
+    for empty in [":is()", ":is(.)", ":is(a::before)"] {
+        assert_eq!(first(empty), Simple::Is(vec![]), "{empty}");
+    }
+    assert_eq!(first(":where()"), Simple::Where(vec![]));
 }
 
 #[test]
@@ -102,8 +116,8 @@ fn specificity_is_the_most_specific_argument_and_zero_for_where() {
 fn evaluable_sees_unsupported_at_any_depth() {
     assert!(sel("a:is(b, :where(.c)):not(d)").evaluable());
     assert!(!sel("a:unknown").evaluable());
-    assert!(!sel("a :is(b, :unknown)").evaluable());
-    assert!(!sel(":where(:is(:unknown))").evaluable());
+    assert!(!sel("a :is(b, :has-slotted)").evaluable());
+    assert!(!sel(":where(:is(:has-slotted))").evaluable());
     assert!(sel("a::before").pseudo_element());
     assert!(sel("a::before b").pseudo_element());
     assert!(!sel("a b").pseudo_element());

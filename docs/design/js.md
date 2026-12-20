@@ -3135,7 +3135,10 @@ iterators are `Set Iterator`/`Map Iterator` exactly as Gecko's.
   answer true where Firefox answers false. A keyword no candidate source
   named is absent from the table and answers false.
 - `selector()` leaves a functional pseudo's argument to frot's parser
-  (`:nth-child(bogus)` is true) and reads no namespace prefix (`*|a` is
+  (`:nth-child(bogus)` is true) — but each argument of `:is()`, `:where()`
+  and `:not()` must be a selector with no pseudo-element, so
+  `selector(:is(div >))` is false as in Firefox (`bl-cc4e`, css.md) — and
+  reads no namespace prefix (`*|a` is
   false). A pseudo the generator's candidate list does not name is false.
 - `registerProperty` holds the initial value to well-formedness, not to the
   syntax (`<length>` with `red` or `1em` is accepted), and a registration

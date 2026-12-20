@@ -7,27 +7,13 @@
 
 use super::firefox_misses;
 
-/// Keys frot answers differently, declared residuals, with what frot answers.
-const DECLARED: [(&str, &str); 2] = [
-    // `:is()` drops an invalid argument in Firefox; frot voids the whole
-    // pseudo-class, so the query throws (css.md, `:is()` limits; bl-cc4e).
-    (
-        "isLead",
-        "THROW SyntaxError|Document.querySelectorAll: ':is(> i)' is not a valid selector",
-    ),
-    (
-        "isTrail",
-        "THROW SyntaxError|Document.querySelectorAll: ':is(div >)' is not a valid selector",
-    ),
-];
-
 #[test]
 fn an_invalid_selector_is_refused_as_in_firefox_153() {
     let wrong = firefox_misses(
         include_str!("selbad/page.html"),
         include_str!("selbad/probe.js"),
         include_str!("selbad/firefox153.json"),
-        &DECLARED,
+        &[],
     );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><meta charset=utf-8><style>
+:is(#s1, div >){display:none}
+:where(#s2, ::bogus){display:none}
+:is(#s3, ::before){display:none}
+:is(#s4, a[x=]){display:none}
+:is(){display:none}
+:not(#s5, div >){order:1}
+#s6:not(:is(div >)){display:none}
+:is(#s7,){display:none}
+:is(#s8 :is(> i)){display:none}
+:is(:bogus-class, #s9){display:none}
+</style></head><body><div id=d><b id=s1>1</b><b id=s2>2</b><b id=s3>3</b><b id=s4>4</b><b id=s5>5</b><b id=s6>6</b><b id=s7>7</b><b id=s8>8</b><b id=s9>9</b><i id=i>i</i></div></body></html>

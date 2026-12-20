@@ -59,6 +59,7 @@ mod imageload;
 mod imagesource;
 mod inserted;
 mod internals;
+mod isforgive;
 mod iterator;
 mod lookup;
 mod message;
