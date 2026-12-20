@@ -80,6 +80,7 @@ mod selesc;
 mod selrecover;
 mod sethtml;
 mod shadow;
+mod sheetbrace;
 mod slotchange;
 mod srcdoc;
 mod streams;

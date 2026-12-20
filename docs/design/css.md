@@ -83,6 +83,18 @@ on Firefox 153.0esr, 50 answers, probe `js/tests/selesc/`. Until this landed
 any escaped name made its selector unparseable, so every Tailwind variant rule
 (`.md\:block`) was dropped under `--css`.
 
+**Rule edges** (`bl-3d18`). The sheet reader (`parse::read_rule`,
+`read_block`) finds a rule's `{` and its matching `}` with the same
+`escape::Quoting` the selector and declaration scanners use, so a brace in a
+string or an escape is text: `i::before{content:"}"}`, `a[x="{"]{…}` and
+`.a\{{…}` are each one rule. An unescaped newline ends a string (CSS Syntax
+§4.3.5, a bad string), so a stray quote (`font-family:Joe's`) costs its line,
+not the rest of the sheet; a string the sheet's end leaves open is closed
+there. Measured on Firefox 153.0esr, probe `js/tests/sheetbrace/`. Until this
+landed the first quoted `}` closed its rule, and the next rule was misread:
+`<style>i::before{content:"}"} b{display:none}</style><b>hidden</b><i>x</i>`
+printed `hiddenx` under `--css --out text`.
+
 **Invalid selectors** (`bl-bf71`). An attribute operator needs a value —
 `[x=]` and `[x= ]` are no selectors, `[x=""]` and `[x= i]` (the value `i`)
 are — and a combinator stands between two compounds: a leading (`> a`),

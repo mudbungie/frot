@@ -119,16 +119,16 @@ fn generated_content_before_after_and_attr() {
 
 #[test]
 fn content_token_edges() {
-    // escaped quote; escaped backslash; unterminated string; an ignored
-    // keyword token next to a quoted one; a stray ')'; and a trailing
-    // backslash with nothing after it.
+    // escaped quote; escaped backslash; an ignored keyword token next to a
+    // quoted one; a stray ')'; and, each ending its own sheet, a string the
+    // sheet's end closes and a trailing backslash with nothing after it.
     let css = "<style>\
         p::before{content:\"a\\\"b\"}\
         q::before{content:\"tail\\\\\"}\
-        r::before{content:\"open}\
         s::before{content:open-quote \"ok\"}\
         t::before{content:x)}\
-        w::before{content:\"z\\\
+        </style><style>r::before{content:\"open\
+        </style><style>w::before{content:\"z\\\
         </style><p>1</p><q>2</q><r>3</r><s>4</s><t>5</t><w>6</w>";
     let (doc, st) = styles(css);
     assert_eq!(st.before(first_tag(&doc, "p")), Some(r#"a"b"#));

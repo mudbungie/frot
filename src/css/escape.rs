@@ -54,6 +54,13 @@ impl Quoting {
             return true;
         }
         match self.quote {
+            // An unescaped newline ends a string (a bad string, CSS Syntax
+            // §4.3.5) and is itself whitespace — measured, Firefox 153.0esr:
+            // `a{font-family:Joe's`, a newline, then `}` closes the block.
+            Some(_) if newline(ch) => {
+                self.quote = None;
+                false
+            }
             Some(q) => {
                 if ch == q {
                     self.quote = None;
@@ -148,9 +155,7 @@ fn name_start(c: char) -> bool {
 /// Whether a valid escape starts at `i`: a `\` not followed by a newline. A
 /// `\` ending the input was made U+FFFD by [`Quoting::close`].
 fn escape_at(b: &[char], i: usize) -> bool {
-    b.get(i) == Some(&'\\')
-        && b.get(i + 1)
-            .is_some_and(|&c| !matches!(c, '\n' | '\r' | '\u{c}'))
+    b.get(i) == Some(&'\\') && b.get(i + 1).is_some_and(|&c| !newline(c))
 }
 
 /// Consume the escape sequence whose `\` was just passed (`*i` is the character
@@ -158,7 +163,7 @@ fn escape_at(b: &[char], i: usize) -> bool {
 /// trailing `\`.
 fn escaped(b: &[char], i: &mut usize, out: &mut String) {
     let Some(&c) = b.get(*i) else { return };
-    if matches!(c, '\n' | '\r' | '\u{c}') {
+    if newline(c) {
         *i += ws_len(b, *i);
     } else if c.is_ascii_hexdigit() {
         let (mut v, start) = (0u32, *i);
@@ -190,9 +195,14 @@ fn ws_len(b: &[char], i: usize) -> usize {
     }
 }
 
+/// A CSS newline (Syntax §4.2).
+fn newline(c: char) -> bool {
+    matches!(c, '\n' | '\r' | '\u{c}')
+}
+
 /// CSS whitespace (Syntax §4.2): space, tab and the three newlines.
 fn ws(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}')
+    matches!(c, ' ' | '\t') || newline(c)
 }
 
 #[cfg(test)]

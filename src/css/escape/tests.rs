@@ -85,6 +85,10 @@ fn quoting_tracks_literals_through_escaped_delimiters() {
     assert_eq!(marks(r"\0000311 "), "IIIIIIIOO");
     assert_eq!(marks("\\31\u{a0}"), "IIIO");
     assert_eq!(marks(r"\\\'"), "IIII");
+    // An unescaped newline ends a literal and is structural; an escaped one
+    // continues it.
+    assert_eq!(marks("'a\nb"), "IIOO");
+    assert_eq!(marks("'\\\nb'"), "IIIII");
 }
 
 /// End of input: an open literal is closed, and a trailing `\` is dropped

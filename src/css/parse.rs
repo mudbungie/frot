@@ -188,16 +188,20 @@ pub(super) fn read_at_rule(b: &[char], start: usize) -> (String, String, Option<
 
 /// Read a balanced `{…}` body whose `{` is at `open`. Returns the body text
 /// and the index just past the closing `}` (an unterminated body reads to
-/// end of sheet).
+/// end of sheet). A brace in a string or an escape is text
+/// ([`Quoting`]): `content:"}"` does not close the block.
 fn read_block(b: &[char], open: usize) -> (String, usize) {
     let mut i = open + 1;
     let body_start = i;
+    let mut quoting = Quoting::default();
     let mut depth = 1u32;
     while i < b.len() {
-        match b[i] {
-            '{' => depth += 1,
-            '}' => depth -= 1,
-            _ => {}
+        if !quoting.feed(b[i]) {
+            match b[i] {
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                _ => {}
+            }
         }
         if depth == 0 {
             break;
@@ -210,10 +214,12 @@ fn read_block(b: &[char], open: usize) -> (String, usize) {
 
 /// Read one `prelude { body }` rule starting at `start`. Returns the prelude,
 /// the body, and the index just past the closing `}`. `None` if there is no
-/// `{` (trailing garbage at end of sheet).
+/// `{` (trailing garbage at end of sheet). A `{` in a string or an escape is
+/// prelude text (`a[x="{"]`, `.a\{`).
 fn read_rule(b: &[char], start: usize) -> Option<(String, String, usize)> {
+    let mut quoting = Quoting::default();
     let mut i = start;
-    while i < b.len() && b[i] != '{' {
+    while i < b.len() && (quoting.feed(b[i]) || b[i] != '{') {
         i += 1;
     }
     if i >= b.len() {
