@@ -196,6 +196,16 @@ fn firefox_misses(
     capture: &str,
     declared: &[(&str, &str)],
 ) -> Vec<String> {
+    misses(
+        &answers(page, probe, "https://example.com/").0,
+        capture,
+        declared,
+    )
+}
+
+/// What `probe`, run as a page script at the end of `page` loaded from `url`,
+/// hands `resolve`; and the run's report.
+fn answers(page: &str, probe: &str, url: &str) -> (serde_json::Value, Report) {
     let page = page.replace(
         "</body>",
         &format!(
@@ -203,17 +213,32 @@ fn firefox_misses(
              .setAttribute('data-out',JSON.stringify(o))}};\n(function(){{{probe}\n}})()</script></body>"
         ),
     );
-    let (doc, _) = drive(&page);
+    let (doc, report) = drive_at(&page, url);
     let html = doc.find_by_tag("html")[0];
     let out = doc.element(html).and_then(|el| el.attr("data-out"));
-    let got: serde_json::Value = serde_json::from_str(out.unwrap()).unwrap();
+    (serde_json::from_str(out.unwrap()).unwrap(), report)
+}
+
+/// What `probe`, evaluated in `s` — no event loop, so no task runs, only the
+/// microtasks each evaluation ends with — hands `resolve`.
+fn eval_answers(s: &Session, probe: &str) -> serde_json::Value {
+    let run = format!("var __r;(function(){{var resolve=function(o){{__r=o}};{probe}\n}})()");
+    s.eval(&run).unwrap();
+    serde_json::from_str(&s.eval("JSON.stringify(__r)").unwrap()).unwrap()
+}
+
+/// The keys of `capture` that `got` answers otherwise, each with both answers
+/// — `declared` naming a key with the answer frot gives instead, as text (a
+/// string as itself, any other value as JSON).
+fn misses(got: &serde_json::Value, capture: &str, declared: &[(&str, &str)]) -> Vec<String> {
     let want: serde_json::Value = serde_json::from_str(capture).unwrap();
+    let text = |v: &serde_json::Value| v.as_str().map_or_else(|| v.to_string(), str::to_string);
     want.as_object()
         .unwrap()
         .iter()
-        .filter(|(k, v)| {
-            let frot = declared.iter().find(|d| d.0 == k.as_str());
-            got[k.as_str()] != frot.map_or((*v).clone(), |d| d.1.into())
+        .filter(|(k, v)| match declared.iter().find(|d| d.0 == k.as_str()) {
+            Some(d) => text(&got[k.as_str()]) != d.1,
+            None => got[k.as_str()] != **v,
         })
         .map(|(k, v)| format!("{k}:\n  got  {}\n  want {v}", got[k.as_str()]))
         .collect()

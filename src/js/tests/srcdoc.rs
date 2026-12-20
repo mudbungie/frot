@@ -9,8 +9,7 @@
 
 use serde_json::Value;
 
-use super::drive;
-use crate::dom::NodeKind;
+use super::answers;
 
 const PROBE: &str = include_str!("srcdoc/probe.js");
 const PAGE: &str = include_str!("srcdoc/page.html");
@@ -18,20 +17,8 @@ const CAPTURE: &str = include_str!("srcdoc/firefox153.json");
 
 #[test]
 fn a_srcdoc_frame_loads_as_firefox_153_loads_it() {
-    let page = PAGE.replace(
-        "</body>",
-        &format!(
-            "<script>var resolve=function(o){{document.documentElement\
-             .setAttribute('data-out',JSON.stringify(o))}};\n{PROBE}</script></body>"
-        ),
-    );
-    let (doc, report) = drive(&page);
+    let (got, report) = answers(PAGE, PROBE, "https://example.com/");
     // The last frame's script throws on purpose.
-    let html = doc.find_by_tag("html")[0];
-    let NodeKind::Element(el) = &doc.node(html).kind else {
-        unreachable!("html is an element")
-    };
-    let got: Value = serde_json::from_str(el.attr("data-out").unwrap()).unwrap();
     let want: Value = serde_json::from_str(CAPTURE).unwrap();
     let want = want["log"]
         .as_str()

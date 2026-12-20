@@ -9,7 +9,7 @@
 
 use serde_json::Value;
 
-use super::{drive, sess};
+use super::{drive, eval_answers, misses, sess};
 use crate::dom::NodeKind;
 
 const PROBE: &str = include_str!("dispatch/probe.js");
@@ -20,32 +20,19 @@ const CAPTURE: &str = include_str!("dispatch/firefox153.json");
 /// URL in Firefox; frot reports it as `''` (and `lineno`/`colno` 0) — its
 /// engine errors carry no script URL. `timeStamp`: this test's session runs on
 /// a frozen clock (`sess`), so `performance.now()`, and the stamp, read 0.
-const DECLARED: [&str; 2] = ["throwing", "timeStamp"];
+const DECLARED: [(&str, &str); 2] = [
+    (
+        "throwing",
+        "1,2;true;ErrorEvent/Error: boom/boom//true/true",
+    ),
+    ("timeStamp", "numberfalsetrue"),
+];
 
 #[test]
 fn every_captured_dispatch_answers_as_firefox_153_does() {
-    let s = sess(PAGE);
-    let got = s
-        .eval(&format!(
-            "(function(){{var r;var resolve=function(o){{r=o}};{PROBE}\nreturn JSON.stringify(r)}})()"
-        ))
-        .unwrap();
-    let got: Value = serde_json::from_str(&got).unwrap();
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let want = want.as_object().unwrap();
-    assert_eq!(want.len(), 63);
-    let mut wrong = Vec::new();
-    for (key, value) in want {
-        if !DECLARED.contains(&key.as_str()) && &got[key] != value {
-            wrong.push(format!("{key}: got {} want {value}", got[key]));
-        }
-    }
+    let got = eval_answers(&sess(PAGE), PROBE);
+    let wrong = misses(&got, CAPTURE, &DECLARED);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(
-        got["throwing"],
-        "1,2;true;ErrorEvent/Error: boom/boom//true/true"
-    );
-    assert_eq!(got["timeStamp"], "numberfalsetrue");
 }
 
 /// What frot itself fires takes the same path (`dispatch/life.html`, read on

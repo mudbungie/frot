@@ -7,7 +7,7 @@
 //! `CSSStyleRule` are not built; and frot has no `document.styleSheets`
 //! (js.md §15.3).
 
-use serde_json::Value;
+use super::{eval_answers, misses};
 
 use crate::dom::Document;
 use crate::fetch::FetchSession;
@@ -46,21 +46,6 @@ fn every_constructable_sheet_answer_is_firefox_153s() {
         super::test_env(),
         &FetchSession::new(Vec::new()),
     );
-    let got = s
-        .eval(&format!(
-            "(function(){{var r;var resolve=function(o){{r=o}};{PROBE}\nreturn JSON.stringify(r)}})()"
-        ))
-        .unwrap();
-    let got: Value = serde_json::from_str(&got).unwrap();
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let want = want.as_object().unwrap();
-    assert_eq!(want.len(), 17);
-    for (key, value) in want {
-        let declared = DECLARED.iter().find(|d| d.0 == key).map(|d| d.1);
-        assert_eq!(
-            got[key],
-            declared.map_or(value.clone(), Value::from),
-            "{key}"
-        );
-    }
+    let wrong = misses(&eval_answers(&s, PROBE), CAPTURE, &DECLARED);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

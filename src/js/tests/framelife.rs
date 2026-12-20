@@ -5,9 +5,7 @@
 //! §3.19 rig, over `framelife/page.html`). frot must answer every key
 //! identically but the declared ones below.
 
-use serde_json::Value;
-
-use super::sess;
+use super::{eval_answers, misses, sess};
 
 const PROBE: &str = include_str!("framelife/probe.js");
 const PAGE: &str = include_str!("framelife/page.html");
@@ -38,29 +36,8 @@ const DECLARED: [(&str, &str); 5] = [
 
 #[test]
 fn every_captured_frame_answer_matches_firefox_153() {
-    let s = sess(PAGE);
-    let got = s
-        .eval(&format!(
-            "(function(){{var r;var resolve=function(o){{r=o}};{PROBE}\nreturn JSON.stringify(r)}})()"
-        ))
-        .unwrap();
-    let got: Value = serde_json::from_str(&got).unwrap();
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let mut wrong = Vec::new();
-    for (key, value) in want.as_object().unwrap() {
-        match DECLARED.iter().find(|d| d.0 == key) {
-            Some((_, frot)) => {
-                let shown = got[key]
-                    .as_str()
-                    .map_or(got[key].to_string(), str::to_string);
-                assert_eq!(shown, *frot, "{key}");
-            }
-            None if &got[key] != value => {
-                wrong.push(format!("{key}: got {} want {value}", got[key]))
-            }
-            None => {}
-        }
-    }
+    let got = eval_answers(&sess(PAGE), PROBE);
+    let wrong = misses(&got, CAPTURE, &DECLARED);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 

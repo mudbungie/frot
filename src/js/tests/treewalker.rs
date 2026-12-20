@@ -6,38 +6,20 @@
 //! answer every key identically but the declared few below. The capture, not
 //! this file, is the oracle.
 
-use serde_json::Value;
-
-use super::sess;
+use super::{eval_answers, misses, sess};
 
 const PROBE: &str = include_str!("treewalker/probe.js");
 const PAGE: &str = include_str!("treewalker/page.html");
 const CAPTURE: &str = include_str!("treewalker/firefox153.json");
 
-/// Keys frot answers differently, each a declared residual: the engine's own
-/// wording for a Symbol (identity.md §11, "Engine error messages"); no
-/// `NodeIterator` (bl-b8c0 left it out).
-const DECLARED: [&str; 4] = ["retSym", "newNI", "ctwlen", "ni"];
+/// The key frot answers differently, a declared residual: the engine's own
+/// wording for a Symbol (identity.md §11, "Engine error messages").
+const DECLARED: [(&str, &str); 1] =
+    [("retSym", "THROW TypeError: cannot convert symbol to number")];
 
 #[test]
 fn every_captured_walk_answers_as_firefox_153_does() {
-    let s = sess(PAGE);
-    let got = s
-        .eval(&format!(
-            "(function(){{var r;var resolve=function(o){{r=o}};{PROBE}\nreturn JSON.stringify(r)}})()"
-        ))
-        .unwrap();
-    let got: Value = serde_json::from_str(&got).unwrap();
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let want = want.as_object().unwrap();
-    assert_eq!(want.len(), 283);
-    for (key, value) in want {
-        if !DECLARED.contains(&key.as_str()) {
-            assert_eq!(&got[key], value, "{key}");
-        }
-    }
-    assert_eq!(
-        got["retSym"],
-        "THROW TypeError: cannot convert symbol to number"
-    );
+    let got = eval_answers(&sess(PAGE), PROBE);
+    let wrong = misses(&got, CAPTURE, &DECLARED);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

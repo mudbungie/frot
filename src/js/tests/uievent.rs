@@ -4,9 +4,7 @@
 //! 153.0esr answered over `uievent/page.html` (identity.md §3.19 rig). frot
 //! must answer every key identically. The capture is the oracle.
 
-use serde_json::Value;
-
-use super::sess;
+use super::{eval_answers, misses, sess};
 
 const PROBE: &str = include_str!("uievent/probe.js");
 const PAGE: &str = include_str!("uievent/page.html");
@@ -14,20 +12,8 @@ const CAPTURE: &str = include_str!("uievent/firefox153.json");
 
 #[test]
 fn every_captured_ui_event_answer_matches_firefox_153() {
-    let got = sess(PAGE)
-        .eval(&format!(
-            "(function(){{var r;var resolve=function(o){{r=o}};{PROBE}\nreturn JSON.stringify(r)}})()"
-        ))
-        .unwrap();
-    let got: Value = serde_json::from_str(&got).unwrap();
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let want = want.as_object().unwrap();
-    assert_eq!(want.len(), 122);
-    let wrong: Vec<String> = want
-        .iter()
-        .filter(|(key, value)| &&got[key.as_str()] != value)
-        .map(|(key, value)| format!("{key}: got {} want {value}", got[key.as_str()]))
-        .collect();
+    let got = eval_answers(&sess(PAGE), PROBE);
+    let wrong = misses(&got, CAPTURE, &[]);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 

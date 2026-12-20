@@ -7,9 +7,7 @@
 //! `setHTMLUnsafe` makes at once, as `innerHTML` does (`custom`). The capture
 //! is the oracle.
 
-use serde_json::Value;
-
-use super::sess;
+use super::{eval_answers, misses, sess};
 
 const PROBE: &str = include_str!("sethtml/probe.js");
 const PAGE: &str = include_str!("sethtml/page.html");
@@ -19,22 +17,7 @@ const DECLARED: [(&str, &str); 1] = [("custom", "ctor:1:true,conn true")];
 
 #[test]
 fn every_set_html_answer_is_firefox_153s() {
-    let got = sess(PAGE)
-        .eval(&format!(
-            "(function(){{var r;var resolve=function(o){{r=o}};{PROBE}\nreturn JSON.stringify(r)}})()"
-        ))
-        .unwrap();
-    let got: Value = serde_json::from_str(&got).unwrap();
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let want = want.as_object().unwrap();
-    assert_eq!(want.len(), 12);
-    let wrong: Vec<String> = want
-        .iter()
-        .filter_map(|(k, v)| {
-            let declared = DECLARED.iter().find(|d| d.0 == k).map(|d| Value::from(d.1));
-            let v = declared.unwrap_or_else(|| v.clone());
-            (got[k.as_str()] != v).then(|| format!("{k}:\n got {}\nwant {v}", got[k.as_str()]))
-        })
-        .collect();
+    let got = eval_answers(&sess(PAGE), PROBE);
+    let wrong = misses(&got, CAPTURE, &DECLARED);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

@@ -4,8 +4,7 @@
 
 use serde_json::Value;
 
-use super::drive;
-use crate::dom::NodeKind;
+use super::{answers, misses};
 
 const PAGE: &str = include_str!("brandck/page.html");
 const PROBE: &str = include_str!("brandck/probe.js");
@@ -21,33 +20,13 @@ fn declared(key: &str) -> bool {
 }
 
 /// What `probe` hands `resolve`, run as a script at the end of the page.
-fn answers(probe: &str) -> Value {
-    let page = PAGE.replace(
-        "</body>",
-        &format!(
-            "<script>var resolve=function(o){{document.documentElement\
-             .setAttribute('data-out',JSON.stringify(o))}};\n(function(){{{probe}\n}})()</script></body>"
-        ),
-    );
-    let (doc, _) = drive(&page);
-    let html = doc.find_by_tag("html")[0];
-    let NodeKind::Element(el) = &doc.node(html).kind else {
-        unreachable!("html is an element")
-    };
-    serde_json::from_str(el.attr("data-out").unwrap()).unwrap()
+fn run(probe: &str) -> Value {
+    answers(PAGE, probe, "https://example.com/").0
 }
 
 #[test]
 fn every_captured_receiver_check_matches_firefox_153() {
-    let got = answers(PROBE);
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let wrong: Vec<String> = want
-        .as_object()
-        .unwrap()
-        .iter()
-        .filter(|(k, v)| got[k.as_str()] != **v)
-        .map(|(k, v)| format!("{k}: got {} want {v}", got[k.as_str()]))
-        .collect();
+    let wrong = misses(&run(PROBE), CAPTURE, &[]);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
@@ -56,7 +35,7 @@ fn every_captured_receiver_check_matches_firefox_153() {
 /// constructor frot leaves untagged — so unchecked — is one Firefox does too.
 #[test]
 fn every_member_answers_a_foreign_receiver_as_firefox_153_does() {
-    let got = answers(SWEEP);
+    let got = run(SWEEP);
     let want: Value = serde_json::from_str(SWEEP_CAPTURE).unwrap();
     let keys = |v: &Value| -> Vec<String> {
         let list = v.as_array().unwrap().iter();

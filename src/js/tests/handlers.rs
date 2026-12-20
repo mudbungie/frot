@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 
-use super::drive;
+use super::{answers, drive, misses};
 use crate::dom::NodeKind;
 
 const PROBE: &str = include_str!("handlers/probe.js");
@@ -40,37 +40,13 @@ const DECLARED: [(&str, &str); 10] = [
     ("imgAttr", "err:error:i1:true load:i2"),
 ];
 
-fn run() -> Value {
-    let page = PAGE.replace(
-        "</body>",
-        &format!(
-            "<script>addEventListener('load',function(){{setTimeout(function(){{\
-             var resolve=function(o){{document.documentElement.setAttribute('data-out',JSON.stringify(o))}};\
-             {PROBE}\n}},100)}})</script></body>"
-        ),
-    );
-    let (doc, _) = drive(&page);
-    let html = doc.find_by_tag("html")[0];
-    let NodeKind::Element(el) = &doc.node(html).kind else {
-        unreachable!("html is an element")
-    };
-    serde_json::from_str(el.attr("data-out").unwrap()).unwrap()
-}
-
 #[test]
 fn every_captured_handler_answers_as_firefox_153_does() {
-    let got = run();
-    let want: Value = serde_json::from_str(CAPTURE).unwrap();
-    let want = want.as_object().unwrap();
-    let mut wrong = Vec::new();
-    for (key, value) in want {
-        let declared = DECLARED.iter().find(|d| d.0 == key);
-        if let Some((_, frot)) = declared {
-            assert_eq!(got[key], *frot, "{key}");
-        } else if &got[key] != value {
-            wrong.push(format!("{key}: got {} want {value}", got[key]));
-        }
-    }
+    // Run after `load`, as on the rig.
+    let probe =
+        format!("addEventListener('load',function(){{setTimeout(function(){{{PROBE}\n}},100)}})");
+    let got: Value = answers(PAGE, &probe, "https://example.com/").0;
+    let wrong = misses(&got, CAPTURE, &DECLARED);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
