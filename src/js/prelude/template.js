@@ -23,18 +23,8 @@
       },
     };
   }
-  // A boolean attribute: present or not; set writes it empty, as Firefox does.
-  function flag(attr) {
-    return {
-      get: function () {
-        return this.hasAttribute(attr);
-      },
-      set: function (v) {
-        if (v) this.setAttribute(attr, '');
-        else this.removeAttribute(attr);
-      },
-    };
-  }
+  // A boolean attribute: elem2.js's one reflection.
+  var flag = g.__frot_reflect_bool;
 
   g.__frot_ifaceattrs(P, {
     content: function () {

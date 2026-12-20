@@ -168,13 +168,5 @@
       }, 0);
     },
   });
-  g.__frot_tagdef('Dialog', 'open', {
-    get: function () {
-      return this.hasAttribute('open');
-    },
-    set: function (v) {
-      if (v) this.setAttribute('open', '');
-      else this.removeAttribute('open');
-    },
-  });
+  g.__frot_tagdef('Dialog', 'open', g.__frot_reflect_bool('open'));
 })(globalThis);

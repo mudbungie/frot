@@ -12,16 +12,12 @@ const PROBE: &str = include_str!("hidden/probe.js");
 const CAPTURE: &str = include_str!("hidden/firefox153.json");
 
 /// Keys frot answers differently, declared residuals, with what frot
-/// answers: a true `hidden` writes the attribute's name, as every boolean
-/// reflection does (`bl-5e8c`); `hidden=until-found` is `display: none`, and
-/// `contentVisibility` is not computed (`bl-e2a5`).
-const DECLARED: [(&str, &str); 2] = [
-    ("setTrue", r#"["hidden","hidden"]"#),
-    (
-        "layout",
-        "a:none:undefined b:none:undefined d:none:undefined p:block:undefined",
-    ),
-];
+/// answers: `hidden=until-found` is `display: none`, and `contentVisibility`
+/// is not computed (`bl-e2a5`).
+const DECLARED: [(&str, &str); 1] = [(
+    "layout",
+    "a:none:undefined b:none:undefined d:none:undefined p:block:undefined",
+)];
 
 #[test]
 fn hidden_reflects_the_attribute_as_firefox_153_does() {

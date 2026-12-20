@@ -1,0 +1,8 @@
+{
+ "defaultChecked": "[\"\",\"<input checked=\\\"\\\">\",\"\"]",
+ "defaultSelected": "[\"\",\"<option selected=\\\"\\\"></option>\",\"\"]",
+ "disabled": "[\"\",\"<button disabled=\\\"\\\"></button>\",\"\"]",
+ "hidden": "[\"\",\"<div hidden=\\\"\\\"></div>\",\"\"]",
+ "inputDisabled": "[\"\",\"<input disabled=\\\"\\\">\",\"\"]",
+ "open": "[\"\",\"<details open=\\\"\\\"></details>\",\"\"]"
+}

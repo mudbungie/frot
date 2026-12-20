@@ -214,17 +214,19 @@
   // source (no cached state). Radix-style libraries read
   // `Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set`
   // and call it (bl-3a36), which is why these are real own accessors there.
+  // Every boolean reflection: a truthy set writes "", as Firefox does (bl-5e8c).
   function reflectBool(name) {
     return {
       get: function () {
         return this.hasAttribute(name);
       },
       set: function (v) {
-        if (v) this.setAttribute(name, name);
+        if (v) this.setAttribute(name, '');
         else this.removeAttribute(name);
       },
     };
   }
+  Object.defineProperty(g, '__frot_reflect_bool', { value: reflectBool, configurable: true });
   // `value` reads a <textarea>'s text and any other control's attribute.
   // React sets node.defaultValue when it mounts a controlled <input>; frot
   // caches no form state, so `defaultValue` reflects the same `value` attribute.

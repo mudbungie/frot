@@ -16,6 +16,7 @@ mod assign;
 mod attr;
 mod audioctx;
 mod blob;
+mod boolset;
 mod brandck;
 mod clock;
 mod clsws;

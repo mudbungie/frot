@@ -187,10 +187,12 @@ Consequences of the repo's hard rules:
   it is, any other non-null value as its string (a symbol throws), then
   `until-found` in any case writes `until-found`, and the rest goes to
   `elem2.js`'s one boolean reflection, `reflectBool`: falsy (`false`, `0`,
-  `NaN`, `''`, `null`, `undefined`, `[]`) removes, anything else sets. That
-  setter writes the attribute's name (`hidden="hidden"`); Firefox writes
-  `""` for every boolean reflection, which `bl-5e8c` corrects for all of
-  them together (declared as `hidden.rs` key `setTrue`). Layout reads the
+  `NaN`, `''`, `null`, `undefined`, `[]`) removes, anything else writes the
+  attribute empty (`hidden=""`), as Firefox does. `reflectBool` is the
+  prelude's one boolean reflection (`__frot_reflect_bool`): `disabled`,
+  `open`, `defaultChecked`, `defaultSelected`, `hidden`, a dialog's `open`, a
+  template's and a script's flags all ride it (`bl-5e8c`; until then it wrote
+  the attribute's name, `disabled="disabled"`; probe `js/tests/boolset/`). Layout reads the
   attribute, so a script-hidden element now leaves the views; Firefox's
   `until-found` keeps the box and hides only its contents, which frot does
   not (`bl-e2a5`, key `layout`).

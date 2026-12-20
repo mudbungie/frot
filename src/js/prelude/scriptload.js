@@ -39,14 +39,7 @@
   function text(v) {
     return v || '';
   }
-  function flag(name) {
-    return attr(name, function (v) {
-      return v !== null;
-    }, function (el, v) {
-      if (v) el.setAttribute(name, '');
-      else el.removeAttribute(name);
-    });
-  }
+  var flag = g.__frot_reflect_bool;
   function keyword(words, missing, bad) {
     return function (v) {
       if (v === null) return missing;
