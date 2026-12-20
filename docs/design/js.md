@@ -2909,8 +2909,8 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
   `bl-84d5`) — by where it sits, so `createElementNS(svgNS, 'clipPath')`
   reads `clippath` until it is inserted under an `<svg>`.
 - xml5ever accepts some markup Firefox calls not well-formed (an undefined
-  entity such as `&nbsp;`), and the parsererror element's text is frot's
-  own.
+  entity such as `&nbsp;`, an unquoted attribute value — `bl-69c6`), and
+  the parsererror element's text is frot's own (§22.3).
 - A node of a second document made in a frame realm cannot be adopted into
   its parent window (`adopt.js` finds a node's window by its document's
   `defaultView`, which is `null`).
@@ -3389,8 +3389,22 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
 - **An XHTML-namespace element of an XML document is matched as in an HTML
   one** — a selector's name lower-cased. The arena does not know what kind
   of document a node is in; the wrapper does (js.md §17).
-- **The XML error document is a lone `parsererror`** in its namespace, with
-  no `sourcetext` child.
+- **The XML error document has Firefox's structure, not its words**
+  (`bl-6103`; Mark's ruling 2026-12-19). As in Firefox 153.0esr, for every
+  XML type and every error: one `parsererror` in Mozilla's parsererror
+  namespace with `dir="ltr"`, holding a text node, then an empty
+  `sourcetext` element in the same namespace (`docs.js` `xml`). The text is
+  `XML Parsing Error: not well-formed` and a `Location:` line with the
+  document's URL. Firefox's names expat's cause and position
+  (`XML Parsing Error: mismatched tag. Expected: </b>.\nLocation: U\nLine
+  Number 1, Column 9:`) and its `sourcetext` holds the source line and a
+  caret (`<a><b></a>\n--------^`); xml5ever reports neither cause nor
+  position, and a guessed one would be wrong on most inputs, so frot writes
+  no cause, line, column or source pointer — declared in probe
+  `js/tests/xmlerr/` (keys `text`, `source`, `sourceKids`). A leading
+  `<?xml …?>` is not kept in the error document's serialization (Firefox
+  keeps it). Until this landed the error document was a lone `parsererror`
+  with no `dir` and no `sourcetext`.
 - **Name comparisons in Rust are still namespace-blind.** `el.name == "a"`
   is true of an SVG `<a>`, a `<title>` in an `<svg>`, and a null-namespace
   `a` of an XML document, exactly as before; only the code that already asked

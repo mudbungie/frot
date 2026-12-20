@@ -125,16 +125,22 @@
     },
   });
   // XML: the declaration is no node. Markup the parser finds not well-formed
-  // is Firefox's error document, a lone `parsererror` element in its
-  // namespace.
+  // is Firefox's error document: a lone `parsererror dir=ltr` in its
+  // namespace, holding a text then a `sourcetext` element. The text names no
+  // cause and no line or column, and `sourcetext` is empty: frot's XML parser
+  // reports neither expat's messages nor a position, and a guessed one would
+  // be wrong (bl-6103, js.md §22.3).
+  var PE = 'http://www.mozilla.org/newlayout/xml/parsererror.xml';
   function xml(src, type, url, strict) {
     var id = g.__frot_parse_xml(src.replace(/^<\?xml[\t\n\r ][^]*?\?>/, ''));
     if (id == null && strict) return null;
     var d = made(wrap(id != null ? id : g.__frot_create_document()), type, url, 'complete', null,
       XMLDocument.prototype);
     if (id == null) {
-      var e = d.appendChild(d.createElementNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror'));
-      e.textContent = 'XML Parsing Error: not well-formed';
+      var e = d.appendChild(d.createElementNS(PE, 'parsererror'));
+      e.setAttribute('dir', 'ltr');
+      e.textContent = 'XML Parsing Error: not well-formed\nLocation: ' + url;
+      e.appendChild(d.createElementNS(PE, 'sourcetext'));
     }
     return d;
   }

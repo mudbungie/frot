@@ -100,6 +100,7 @@ mod webkitmatch;
 mod window;
 mod winmembers;
 mod writable;
+mod xmlerr;
 
 fn test_env() -> Env {
     Env {

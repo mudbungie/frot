@@ -11,15 +11,14 @@ const CAPTURE: &str = include_str!("ns/firefox153.json");
 
 /// Keys frot answers differently, declared residuals of js.md §22.3, with
 /// what frot answers.
-const DECLARED: [(&str, &str); 6] = [
+const DECLARED: [(&str, &str); 5] = [
     // §22.3: a parsed declaration comes before the other attributes.
     (
         "xdOrder",
         "xmlns:a|xmlns|a|http://www.w3.org/2000/xmlns/|urn:a ; xmlns||xmlns|http://www.w3.org/2000/xmlns/|urn:d ; \
          b||b||1 ; c||c||2 ; a:e|a|e|urn:a|3 || <r xmlns:a=\"urn:a\" xmlns=\"urn:d\" b=\"1\" c=\"2\" a:e=\"3\"/>",
     ),
-    // §22.3: one SVG interface, no SVGAnimatedString; the error document has
-    // no `sourcetext`.
+    // §22.3: one SVG interface, no SVGAnimatedString.
     (
         "ifaceWin",
         "undefined,undefined,undefined,function,function,function,function",
@@ -33,10 +32,6 @@ const DECLARED: [(&str, &str); 6] = [
     (
         "svgStyle",
         "object,object,function,str,string,undefined,undefined",
-    ),
-    (
-        "xmlBadKid",
-        "THROW TypeError:cannot read property 'namespaceURI' of null",
     ),
     // §22.3: a renamed attribute moves to the end.
     ("snPos", "a/b/q:href"),

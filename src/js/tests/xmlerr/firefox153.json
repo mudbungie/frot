@@ -1,0 +1,15 @@
+{
+ "byTag": "1 1",
+ "shape application/xhtml+xml": "1 | parsererror | http://www.mozilla.org/newlayout/xml/parsererror.xml | dir=ltr | 3:#text: 1:sourcetext:http://www.mozilla.org/newlayout/xml/parsererror.xml",
+ "shape application/xml": "1 | parsererror | http://www.mozilla.org/newlayout/xml/parsererror.xml | dir=ltr | 3:#text: 1:sourcetext:http://www.mozilla.org/newlayout/xml/parsererror.xml",
+ "shape image/svg+xml": "1 | parsererror | http://www.mozilla.org/newlayout/xml/parsererror.xml | dir=ltr | 3:#text: 1:sourcetext:http://www.mozilla.org/newlayout/xml/parsererror.xml",
+ "shape text/xml": "1 | parsererror | http://www.mozilla.org/newlayout/xml/parsererror.xml | dir=ltr | 3:#text: 1:sourcetext:http://www.mozilla.org/newlayout/xml/parsererror.xml",
+ "shapeDecl": "1 | parsererror | http://www.mozilla.org/newlayout/xml/parsererror.xml | dir=ltr | 3:#text: 1:sourcetext:http://www.mozilla.org/newlayout/xml/parsererror.xml",
+ "shapeEmpty": "1 | parsererror | http://www.mozilla.org/newlayout/xml/parsererror.xml | dir=ltr | 3:#text: 1:sourcetext:http://www.mozilla.org/newlayout/xml/parsererror.xml",
+ "source": "<a><b></a>\n--------^",
+ "sourceKids": "1 0",
+ "tag": "[object Element]",
+ "text": "XML Parsing Error: mismatched tag. Expected: </b>.\nLocation: U\nLine Number 1, Column 9:",
+ "textLocation": "true",
+ "textStart": "XML Parsing Error"
+}
