@@ -47,7 +47,7 @@ pub const SOURCE: &str = concat!(
     include_str!("prelude/elem.js"),
     "\n",
     include_str!("prelude/elem2.js"),
-    "\n",
+    include_str!("prelude/reflect.js"), // elem2.js's form-control reflections
     // attr.js (js.md §15): the attribute list beyond get/set — names, toggle,
     // Attr handles — after elem2.js's accessors; attrmap.js `attributes`.
     include_str!("prelude/attr.js"),

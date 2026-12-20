@@ -23,7 +23,7 @@
       },
     };
   }
-  // A boolean attribute: elem2.js's one reflection.
+  // A boolean attribute: reflect.js's one reflection.
   var flag = g.__frot_reflect_bool;
 
   g.__frot_ifaceattrs(P, {

@@ -168,7 +168,7 @@ Consequences of the repo's hard rules:
   are strict, so the assignment is a TypeError that kills the module before it
   renders, and since bl-0679 a classic script instead loses the write in
   silence. So the whole DOM-string family — `id`, `className`, `rel`, `type` —
-  comes from **one maker** (`reflectString` in `elem.js`, shared with `elem2.js`
+  comes from **one maker** (`reflectString` in `elem.js`, shared with `reflect.js`
   as the non-enumerable `__frot_reflect`, the seam `__frot_brand`/`__frot_iface`
   already use), and `href`/`src` from its resolving sibling `reflectUrl`. The
   getter reads the attribute (`''` when absent, as WebIDL requires); the setter
@@ -186,7 +186,7 @@ Consequences of the repo's hard rules:
   `(boolean or unrestricted double or DOMString)?`: a boolean or number as
   it is, any other non-null value as its string (a symbol throws), then
   `until-found` in any case writes `until-found`, and the rest goes to
-  `elem2.js`'s one boolean reflection, `reflectBool`: falsy (`false`, `0`,
+  `reflect.js`'s one boolean reflection, `reflectBool`: falsy (`false`, `0`,
   `NaN`, `''`, `null`, `undefined`, `[]`) removes, anything else writes the
   attribute empty (`hidden=""`), as Firefox does. `reflectBool` is the
   prelude's one boolean reflection (`__frot_reflect_bool`): `disabled`,
@@ -3221,7 +3221,16 @@ anywhere, and one made by `createElement('clipPath')` stays
      ID), and every token in the element's classes (`Element::classes`, what a
      class selector matches too). The Rust side's one `element_by_id` (form
      owners, `:target`, `aria-labelledby`) is the same walk from the
-     document. Probe `js/tests/lookup/`.
+     document. Probe `js/tests/lookup/`. Each lookup — `getElementById`,
+     `getElementsByTagName(NS)`, `getElementsByClassName`, `getElementsByName`,
+     `querySelector(All)`, `matches`, `closest` — first takes WebIDL's
+     argument count through one check, `elem2.js`'s `argc` (`__frot_argc`):
+     too few throw `TypeError: Document.getElementById: At least 1 argument
+     required, but only 0 passed`, the interface named as Firefox names it; an
+     explicit `undefined` is the string `"undefined"` (`bl-e7f7`, probe
+     `js/tests/argc/`; until then a missing argument was looked up as
+     `"undefined"`, and a selector member threw the engine's conversion
+     error).
 4. **Attributes follow the same rule.** `Attr` is `{ ns, name, value }` with
    `name` the qualified name as made; `localName` and `prefix` are the two
    sides of its colon when it has a namespace, and the whole name when it has

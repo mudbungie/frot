@@ -119,6 +119,7 @@
       return g.__frot_create_event(name);
     },
     getElementsByName: function getElementsByName(name) {
+      g.__frot_argc(this, arguments, 1, 'getElementsByName');
       return this.querySelectorAll('[name="' + String(name) + '"]');
     },
   });

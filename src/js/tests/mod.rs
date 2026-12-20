@@ -12,6 +12,7 @@ use crate::dom::Document;
 use crate::fetch::FetchSession;
 
 mod anchor;
+mod argc;
 mod assign;
 mod attr;
 mod audioctx;

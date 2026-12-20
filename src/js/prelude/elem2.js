@@ -10,20 +10,33 @@
   var slots = g.__frot_slots;
   var wrap = g.__frot_wrap;
   var proto = g.Element.prototype;
-  var tagdef = g.__frot_tagdef;
 
+  // The interface a lookup member is reached on, as Firefox's messages name it.
+  function on(node) {
+    return node.nodeType === 9 ? 'Document' : node.nodeType === 11 ? 'DocumentFragment' : 'Element';
+  }
+  // WebIDL's argument count, the one check for every lookup member (bl-e7f7):
+  // fewer than `n` arguments to `op` throw Firefox's TypeError (measured,
+  // js/tests/argc/); a missing argument is never looked up as "undefined".
+  function argc(node, args, n, op) {
+    if (args.length < n)
+      throw new TypeError(on(node) + '.' + op + ': At least ' + n + (n > 1 ? ' arguments' : ' argument') +
+        ' required, but only ' + args.length + ' passed');
+  }
+  Object.defineProperty(g, '__frot_argc', { value: argc, configurable: true });
   // A selector frot cannot parse answers undefined, thrown as Firefox's SyntaxError
   // naming the member it reached (measured, js/tests/domex/).
   function checked(node, op, sel, got) {
     if (got !== undefined) return got;
-    var on = node.nodeType === 9 ? 'Document' : node.nodeType === 11 ? 'DocumentFragment' : 'Element';
-    throw g.__frot_domerror('SyntaxError', on + '.' + op + ": '" + sel + "' is not a valid selector");
+    throw g.__frot_domerror('SyntaxError', on(node) + '.' + op + ": '" + sel + "' is not a valid selector");
   }
-  function query(el, sel, op) {
+  function query(el, args, op) {
+    argc(el, args, 1, op);
+    var sel = String(args[0]);
     return checked(el, op, sel, g.__frot_query(slots(el).id, sel));
   }
   function test(el, sel, op) {
-    return checked(el, op, sel, g.__frot_matches(slots(el).id, sel));
+    return checked(el, op, sel, g.__frot_matches(slots(el).id, String(sel)));
   }
   // The ParentNode/ChildNode convenience mixin (bl-3a36): append/prepend take
   // nodes or strings (a string becomes a text node, per spec); remove detaches
@@ -94,10 +107,12 @@
       return this.getAttribute(name) !== null;
     },
     closest: function closest(sel) {
+      argc(this, arguments, 1, 'closest');
       for (var n = this; n && n.nodeType === 1; n = n.parentNode) if (test(n, sel, 'closest')) return n;
       return null;
     },
     matches: function matches(sel) {
+      argc(this, arguments, 1, 'matches');
       return test(this, sel, 'matches');
     },
     remove: remove,
@@ -128,13 +143,16 @@
   [proto, g.Document.prototype].forEach(function (P) {
     g.__frot_ifaceops(P, {
       getElementsByTagName: function getElementsByTagName(tag) {
+        argc(this, arguments, 1, 'getElementsByTagName');
         return g.__frot_elems(g.__frot_by_tag(slots(this).id, String(tag)));
       },
       getElementsByTagNameNS: function getElementsByTagNameNS(ns, local) {
+        argc(this, arguments, 2, 'getElementsByTagNameNS');
         ns = ns === null || ns === undefined || ns === '' ? null : String(ns);
         return g.__frot_elems(g.__frot_by_tag_ns(slots(this).id, ns, String(local)));
       },
       getElementsByClassName: function getElementsByClassName(names) {
+        argc(this, arguments, 1, 'getElementsByClassName');
         return g.__frot_elems(g.__frot_by_class(slots(this).id, String(names)));
       },
     });
@@ -146,6 +164,7 @@
   function parentNode(P, byId) {
     g.__frot_ifaceops(P, byId ? {
       getElementById: function getElementById(id) {
+        argc(this, arguments, 1, 'getElementById');
         return wrap(g.__frot_by_id(slots(this).id, String(id)));
       },
     } : {});
@@ -158,11 +177,11 @@
         for (var i = 0; i < arguments.length; i++) this.appendChild(toNode(arguments[i]));
       },
       querySelector: function querySelector(sel) {
-        var hits = query(this, sel, 'querySelector');
+        var hits = query(this, arguments, 'querySelector');
         return hits.length ? wrap(hits[0]) : null;
       },
       querySelectorAll: function querySelectorAll(sel) {
-        return g.__frot_nodelist(query(this, sel, 'querySelectorAll'));
+        return g.__frot_nodelist(query(this, arguments, 'querySelectorAll'));
       },
     });
     function elements(n) {
@@ -206,95 +225,5 @@
       previousElementSibling: elementSibling(-1),
       nextElementSibling: elementSibling(1),
     });
-  });
-
-  // The form-control reflections frameworks/jQuery read off cloned nodes, each
-  // on the interfaces Firefox 153.0esr defines that name on (bl-78cb; a `<div>`
-  // has no `value`). Each mirrors an attribute, so the arena stays the one
-  // source (no cached state). Radix-style libraries read
-  // `Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set`
-  // and call it (bl-3a36), which is why these are real own accessors there.
-  // Every boolean reflection: a truthy set writes "", as Firefox does (bl-5e8c).
-  function reflectBool(name) {
-    return {
-      get: function () {
-        return this.hasAttribute(name);
-      },
-      set: function (v) {
-        if (v) this.setAttribute(name, '');
-        else this.removeAttribute(name);
-      },
-    };
-  }
-  Object.defineProperty(g, '__frot_reflect_bool', { value: reflectBool, configurable: true });
-  // `value` reads a <textarea>'s text and any other control's attribute.
-  // React sets node.defaultValue when it mounts a controlled <input>; frot
-  // caches no form state, so `defaultValue` reflects the same `value` attribute.
-  function value() {
-    return {
-      get: function () {
-        return this.tagName === 'TEXTAREA' ? this.textContent : this.getAttribute('value') || '';
-      },
-      set: function (v) {
-        this.setAttribute('value', String(v));
-      },
-    };
-  }
-  // Checkedness, selectedness and `indeterminate` are state, not attributes:
-  // the arena keeps what a script sets (dom/live.rs, bl-ff74), and the
-  // attribute is the default — `defaultChecked`, `defaultSelected`.
-  function live(native) {
-    return {
-      get: function () {
-        return native(slots(this).id);
-      },
-      set: function (v) {
-        native(slots(this).id, !!v);
-      },
-    };
-  }
-  tagdef('Input', 'defaultChecked', reflectBool('checked'));
-  tagdef('Input', 'checked', live(g.__frot_picked));
-  tagdef('Details', 'open', reflectBool('open'));
-  // `HTMLElement.hidden` (bl-ee63) is that boolean reflection, save that it
-  // also holds `until-found`, in any case. Its WebIDL type,
-  // `(boolean or unrestricted double or DOMString)?`, passes a boolean or a
-  // number through and makes any other non-null value a string (ToString:
-  // a symbol throws); a falsy result removes the attribute. `tagdef('')`
-  // names HTMLElement itself.
-  var flag = reflectBool('hidden');
-  function untilFound(v) {
-    return typeof v === 'string' && v.toLowerCase() === 'until-found';
-  }
-  tagdef('', 'hidden', {
-    get: function () {
-      return untilFound(this.getAttribute('hidden')) ? 'until-found' : flag.get.call(this);
-    },
-    set: function (v) {
-      if (v !== null && v !== undefined && typeof v !== 'boolean' && typeof v !== 'number') v = ''.concat(v);
-      if (untilFound(v)) this.setAttribute('hidden', 'until-found');
-      else flag.set.call(this, v);
-    },
-  });
-  tagdef('Button Select OptGroup Option Link Input TextArea FieldSet Style', 'disabled', reflectBool('disabled'));
-  tagdef('Input', 'indeterminate', live(g.__frot_indeterminate));
-  tagdef('Option', 'defaultSelected', reflectBool('selected'));
-  tagdef('Option', 'selected', live(g.__frot_picked));
-  tagdef('Button Select Output LI Progress Data Option Input TextArea Meter Param', 'value', value());
-  tagdef('Output Input TextArea', 'defaultValue', value());
-  // `type` is a plain reflected string, from elem.js's one maker (bl-d313).
-  tagdef(
-    'Area Button Object LI Script UList OList Anchor Embed Link Input Style Source Param',
-    'type',
-    g.__frot_reflect('type')
-  );
-  // On these four `type` is read-only and names the control (measured:
-  // 'fieldset', 'output', 'textarea', 'select-one' | 'select-multiple').
-  tagdef('FieldSet Output TextArea Select', 'type', {
-    get: function () {
-      var tag = g.__frot_tag(slots(this).id);
-      if (tag !== 'select') return tag;
-      return this.hasAttribute('multiple') ? 'select-multiple' : 'select-one';
-    },
   });
 })(globalThis);

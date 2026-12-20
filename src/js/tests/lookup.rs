@@ -7,10 +7,7 @@
 use super::firefox_misses;
 
 /// Keys frot answers differently, declared residuals, with what frot answers.
-const DECLARED: [(&str, &str); 3] = [
-    // No argument is `undefined`, looked up as a string (bl-e7f7).
-    ("idNone", "null"),
-    ("clsNone", "0:"),
+const DECLARED: [(&str, &str); 1] = [
     // A collection is a snapshot (bl-114d).
     ("clsLive", "0>0"),
 ];

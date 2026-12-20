@@ -1,0 +1,22 @@
+{
+ "docByClass": "THROW TypeError|Document.getElementsByClassName: At least 1 argument required, but only 0 passed",
+ "docById": "THROW TypeError|Document.getElementById: At least 1 argument required, but only 0 passed",
+ "docByIdUndef": "[object HTMLElement]",
+ "docByName": "THROW TypeError|Document.getElementsByName: At least 1 argument required, but only 0 passed",
+ "docByTag": "THROW TypeError|Document.getElementsByTagName: At least 1 argument required, but only 0 passed",
+ "docByTagNS": "THROW TypeError|Document.getElementsByTagNameNS: At least 2 arguments required, but only 0 passed",
+ "docByTagNS1": "THROW TypeError|Document.getElementsByTagNameNS: At least 2 arguments required, but only 1 passed",
+ "docQs": "THROW TypeError|Document.querySelector: At least 1 argument required, but only 0 passed",
+ "docQsUndef": "[object HTMLUnknownElement]",
+ "docQsa": "THROW TypeError|Document.querySelectorAll: At least 1 argument required, but only 0 passed",
+ "elByClass": "THROW TypeError|Element.getElementsByClassName: At least 1 argument required, but only 0 passed",
+ "elByTag": "THROW TypeError|Element.getElementsByTagName: At least 1 argument required, but only 0 passed",
+ "elByTagNS": "THROW TypeError|Element.getElementsByTagNameNS: At least 2 arguments required, but only 0 passed",
+ "elClosest": "THROW TypeError|Element.closest: At least 1 argument required, but only 0 passed",
+ "elMatches": "THROW TypeError|Element.matches: At least 1 argument required, but only 0 passed",
+ "elQs": "THROW TypeError|Element.querySelector: At least 1 argument required, but only 0 passed",
+ "elQsa": "THROW TypeError|Element.querySelectorAll: At least 1 argument required, but only 0 passed",
+ "fragById": "THROW TypeError|DocumentFragment.getElementById: At least 1 argument required, but only 0 passed",
+ "fragQs": "THROW TypeError|DocumentFragment.querySelector: At least 1 argument required, but only 0 passed",
+ "fragQsa": "THROW TypeError|DocumentFragment.querySelectorAll: At least 1 argument required, but only 0 passed"
+}
