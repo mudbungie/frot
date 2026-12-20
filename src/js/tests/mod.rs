@@ -90,6 +90,7 @@ mod subtle;
 mod supopen;
 mod template;
 mod title;
+mod tokenset;
 mod traverse;
 mod treewalker;
 mod uievent;

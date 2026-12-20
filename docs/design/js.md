@@ -301,9 +301,24 @@ Consequences of the repo's hard rules:
   `HTMLLinkElement.cpp` `SUPPORTED_REL_VALUES_BASE` plus the default-on
   `manifest`/`modulepreload` prefs; `Element.cpp` `sAnchorAndFormRelValues`
   for a/area/form), and throws the coherent TypeError for `class`, which
-  defines no supported tokens. `relList` exists only where Firefox has it
+  defines no supported tokens — Firefox 153.0esr's words, `DOMTokenList.supports:
+  i attribute of <class> does not define any supported tokens` (element, then
+  attribute, as it prints them). `relList` exists only where Firefox has it
   (link/a/area/form) — elsewhere it stays undefined so feature detection is
-  honest.
+  honest. **A token list is an ordered set** (DOM §7.1, `bl-3e27`): the
+  attribute split on ASCII whitespace with duplicates dropped, so
+  `class="a a b"` has `length` 2 and `item(1)` `b`; `value` stays the raw
+  attribute. `add`, `remove`, `toggle` and `replace` check every token
+  argument first — empty throws `SyntaxError` (`DOMTokenList.add: The empty
+  string is not a valid token.`), ASCII whitespace `InvalidCharacterError`
+  (`… The token can not contain whitespace.`), by `__frot_domerror`, nothing
+  written — then write the set back serialized (`remove('b')` on `a  a b`
+  leaves `a`; even `remove('z')` normalizes to `a b`), except that an empty
+  set never creates an absent attribute. `replace` turns the first instance
+  of either token into the new one and drops the rest (`a b a c`,
+  `replace('a','c')` → `c b`), and changes nothing when the old token is
+  absent. `contains` checks nothing. Probe `js/tests/tokenset/`; until this
+  landed the list kept duplicates and wrote any token unchecked.
 - **Element/document breadth from the modern-bundle field trial** (bl-3a36 —
   each item below was absent and killed a deployed React app inside library
   code, so the fix is the general surface, not a per-page shim):

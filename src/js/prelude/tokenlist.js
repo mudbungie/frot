@@ -32,15 +32,34 @@
   ];
   var ANCHOR_REL = ['noreferrer', 'noopener', 'opener'];
 
+  // The token set (DOM §7.1): the attribute split on ASCII whitespace only — a
+  // no-break space is part of a token (bl-e039) — with duplicates dropped,
+  // first occurrence kept (bl-3e27).
   function tokens(list) {
     var st = slots(list);
-    var v = st.el.getAttribute(st.attr);
-    // ASCII whitespace only: a no-break space is part of a token (bl-e039).
-    return v ? v.split(/[\t\n\f\r ]+/).filter(Boolean) : [];
+    var v = st.el.getAttribute(st.attr) || '';
+    return v.split(/[\t\n\f\r ]+/).filter(unique);
   }
+  function unique(t, i, all) {
+    return t && all.indexOf(t) === i;
+  }
+  // The update steps: the set serialized back, except that an empty set never
+  // creates an absent attribute.
   function put(list, toks) {
     var st = slots(list);
-    st.el.setAttribute(st.attr, toks.join(' '));
+    if (toks.length || st.el.hasAttribute(st.attr)) st.el.setAttribute(st.attr, toks.join(' '));
+  }
+  // Every token argument of add/remove/toggle/replace, checked before any
+  // change: empty is a SyntaxError, ASCII whitespace an InvalidCharacterError.
+  function valid(toks, member) {
+    toks = A.map.call(toks, String);
+    var bad = function (f, name, why) {
+      if (toks.some(f)) throw g.__frot_domerror(name, 'DOMTokenList.' + member + ': ' + why);
+    };
+    bad(function (t) { return !t; }, 'SyntaxError', 'The empty string is not a valid token.');
+    bad(function (t) { return /[\t\n\f\r ]/.test(t); }, 'InvalidCharacterError',
+      'The token can not contain whitespace.');
+    return toks;
   }
 
   // The methods are defined first and `length`/`value` after, because that is the
@@ -57,39 +76,40 @@
     },
     add: function add() {
       var list = tokens(this);
-      for (var i = 0; i < arguments.length; i++)
-        if (list.indexOf(String(arguments[i])) < 0) list.push(String(arguments[i]));
+      valid(arguments, 'add').forEach(function (t) {
+        if (list.indexOf(t) < 0) list.push(t);
+      });
       put(this, list);
     },
     remove: function remove() {
-      var list = tokens(this);
-      for (var i = 0; i < arguments.length; i++) {
-        var j = list.indexOf(String(arguments[i]));
-        if (j >= 0) list.splice(j, 1);
-      }
-      put(this, list);
+      var gone = valid(arguments, 'remove');
+      put(this, tokens(this).filter(function (t) {
+        return gone.indexOf(t) < 0;
+      }));
     },
+    // The first instance of either token becomes the new one, and any other
+    // instance goes; nothing changes when the old token is absent.
     replace: function replace(oldT, newT) {
-      var list = tokens(this);
-      var i = list.indexOf(String(oldT));
-      if (i < 0) return false;
-      list[i] = String(newT);
-      put(this, list);
+      var t = valid([oldT, newT], 'replace'), list = tokens(this);
+      if (list.indexOf(t[0]) < 0) return false;
+      put(this, list.map(function (x) {
+        return x === t[0] ? t[1] : x;
+      }).filter(unique));
       return true;
     },
     toggle: function toggle(t, force) {
-      var has = tokens(this).indexOf(String(t)) >= 0;
+      t = valid([t], 'toggle')[0];
+      var has = tokens(this).indexOf(t) >= 0;
       var on = force === undefined ? !has : !!force;
-      if (on) this.add(t);
-      else this.remove(t);
+      if (on !== has) (on ? this.add : this.remove).call(this, t);
       return on;
     },
     supports: function supports(t) {
-      if (!slots(this).sup)
-        throw new TypeError(
-          "Operation is not supported: DOMTokenList doesn't have supported tokens defined."
-        );
-      return slots(this).sup.indexOf(String(t).toLowerCase()) >= 0;
+      var st = slots(this);
+      if (!st.sup)
+        throw new TypeError('DOMTokenList.supports: ' + st.el.localName + ' attribute of <' +
+          st.attr + '> does not define any supported tokens');
+      return st.sup.indexOf(String(t).toLowerCase()) >= 0;
     },
     keys: A.keys,
     values: A.values,
