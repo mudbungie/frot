@@ -6,12 +6,15 @@ use crate::css::Display;
 
 #[test]
 fn hidden_attribute_is_ua_display_none_and_author_overridable() {
-    // HTML's UA sheet: `[hidden] { display: none }` (`bl-eeb4`). Its value is
-    // noise — `hidden` is a boolean attribute.
-    let (doc, s) = styles("<div hidden>x</div>");
+    // HTML's UA sheet: `[hidden]:not([hidden=until-found i]) { display: none
+    // }` (`bl-eeb4`, `bl-e2a5`). Its value is noise — `hidden` is a boolean
+    // attribute — save `until-found`, which keeps the box and skips what is
+    // in it (`content-visibility: hidden`).
+    let (doc, s) = styles("<div hidden='false'>x</div>");
     assert!(s.display_none(first_tag(&doc, "div")));
-    let (doc, s) = styles("<div hidden='until-found'>x</div>");
-    assert!(s.display_none(first_tag(&doc, "div")));
+    let (doc, s) = styles("<div hidden='UNTIL-found'><b>x</b></div>");
+    assert!(!s.display_none(first_tag(&doc, "div")));
+    assert!(s.display_none(first_tag(&doc, "b")));
     // UA origin loses to any author or inline declaration.
     let (doc, s) = styles("<style>div{display:block}</style><div hidden>x</div>");
     assert!(!s.display_none(first_tag(&doc, "div")));

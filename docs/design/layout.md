@@ -86,9 +86,16 @@ computes `contents`: `slot`. *2026-11-24 (`bl-9433`): until then `area`, `rp`
 and `slot` were inline, so `<p><area></p>` held a line and a ruby's `<rp>`
 parentheses reached `text`; Chrome 158 gives neither (corpus `hidden.html`).* The UA sheet also carries two attribute
 rules, applied at the same step and
-overridden by any author or inline declaration: `[hidden] { display: none }`
-(HTML §15.3.1 — `hidden` is a boolean attribute, so presence is the fact and
-`until-found` hides too, `bl-eeb4`; an HTML element's only — SVG and MathML
+overridden by any author or inline declaration:
+`[hidden]:not([hidden=until-found i]) { display: none }`
+(HTML §15.3.1 — `hidden` is a boolean attribute, so presence is the fact,
+`bl-eeb4`; `until-found`, in any case, keeps the element's box and skips its
+contents — `content-visibility: hidden`, answered by `dom/conceal.rs` as a
+closed `<details>` body is: an empty, full-width, zero-height block that can
+take focus, its children with no box and out of `text` and `ax`; Firefox
+153.0esr, `bl-e2a5`, probe `js/tests/untilfound/`; until then frot gave it
+`display: none`. Residual: Firefox still lays the skipped children out for a
+script that asks, frot gives them none; an HTML element's only — SVG and MathML
 elements, `<svg>` and `<math>` themselves included, ignore it while HTML
 inside a `<foreignObject>` keeps it, Chrome 158, `bl-7d99`) and, once `--js` ran, `noscript` (js.md §4).
 *(2026-11-24, `bl-74cb`, Chrome 158: an SVG element that is only ever

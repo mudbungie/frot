@@ -193,9 +193,9 @@ Consequences of the repo's hard rules:
   `open`, `defaultChecked`, `defaultSelected`, `hidden`, a dialog's `open`, a
   template's and a script's flags all ride it (`bl-5e8c`; until then it wrote
   the attribute's name, `disabled="disabled"`; probe `js/tests/boolset/`). Layout reads the
-  attribute, so a script-hidden element now leaves the views; Firefox's
-  `until-found` keeps the box and hides only its contents, which frot does
-  not (`bl-e2a5`, key `layout`).
+  attribute, so a script-hidden element now leaves the views; `until-found`
+  keeps the box and skips only its contents, as in Firefox (`bl-e2a5`; layout.md, the UA
+  sheet's attribute rules).
 - **`[PutForwards]` is delegation, not reflection** (bl-273b). `style` and
   `classList` are the same *bug* as `id` — getter-only, so the write was a
   silent no-op — but they are not the same *rule*: WebIDL

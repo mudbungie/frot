@@ -4,7 +4,7 @@
 //! Answered for text nodes as much as elements — the box the UA skips is the
 //! parent's, so everything inside it goes, markup or not.
 //!
-//! Three rules, each of them "the parent's box swallows the child":
+//! Four rules, each of them "the parent's box swallows the child":
 //!
 //! - A **`<details>` without `open`** renders only its first `<summary>`
 //!   element child — the disclosure control. Every other child is disclosure
@@ -13,6 +13,9 @@
 //!   while closed. A closed `<details>` with no `<summary>` conceals every
 //!   child — the UA supplies its own disclosure control, which is not in the
 //!   document (`bl-74a6`).
+//! - A **`hidden=until-found`** element (`bl-e2a5`) is `content-visibility:
+//!   hidden` in the UA sheet, as the closed `<details>` body is: its box stays
+//!   ([`Element::hidden`] is false for it) and every child is skipped.
 //! - A **fallback-content element** paints *none* of its children
 //!   ([`crate::tags`], which owns that fact and is also read by the
 //!   recipe-independent subtree skip in `views::text`).
@@ -156,6 +159,7 @@ impl Document {
         };
         matches!(&self.node(parent).kind, NodeKind::Element(el) if !keeps(&el.name))
             || (self.closed_details(parent) && self.first_summary(parent) != Some(id))
+            || matches!(&self.node(parent).kind, NodeKind::Element(el) if el.until_found())
             || self.svg_swallows(parent, id)
     }
 

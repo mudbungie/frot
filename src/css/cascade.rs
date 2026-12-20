@@ -213,8 +213,14 @@ fn resolve(
             });
         }
     }
-    let hidden = el.hidden() && !super::lang::foreign(doc, id);
-    reduce(&applied, el, parent, cx.js, doc.popover_open(id), hidden)
+    reduce(
+        &applied,
+        el,
+        parent,
+        cx.js,
+        doc.popover_open(id),
+        el.hidden(),
+    )
 }
 
 /// Push the declarations of `index`'s rules that match `at` (element `el`) in

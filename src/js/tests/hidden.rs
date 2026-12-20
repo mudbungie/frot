@@ -12,11 +12,11 @@ const PROBE: &str = include_str!("hidden/probe.js");
 const CAPTURE: &str = include_str!("hidden/firefox153.json");
 
 /// Keys frot answers differently, declared residuals, with what frot
-/// answers: `hidden=until-found` is `display: none`, and `contentVisibility`
-/// is not computed (`bl-e2a5`).
+/// answers: `contentVisibility` is not among the properties frot's
+/// `getComputedStyle` computes (js.md §8).
 const DECLARED: [(&str, &str); 1] = [(
     "layout",
-    "a:none:undefined b:none:undefined d:none:undefined p:block:undefined",
+    "a:none:undefined b:block:undefined d:none:undefined p:block:undefined",
 )];
 
 #[test]

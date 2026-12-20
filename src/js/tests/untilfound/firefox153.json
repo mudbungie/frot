@@ -1,0 +1,15 @@
+{
+ "displayC": "block",
+ "displayH": "none",
+ "displayU": "block",
+ "displayV": "block",
+ "focusC": "false",
+ "focusU": "true",
+ "offsetC": "W,L",
+ "offsetU": "W,0",
+ "rectAfter": "0,L,W,L",
+ "rectC": "0,L,W,L",
+ "rectH": "0,0,0,0",
+ "rectU": "0,L,W,0",
+ "rectV": "0,L,W,0"
+}

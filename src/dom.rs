@@ -59,17 +59,31 @@ impl Element {
     }
 
     /// The HTML `hidden` attribute — the single home of the UA rule
-    /// `[hidden] { display: none }` (HTML §15.3.1). `hidden` is a boolean
-    /// attribute, so *presence* is the fact and the value is noise
-    /// (`hidden=""`, `hidden="false"` and `hidden="until-found"` are all
-    /// not-rendered). Two consumers keep it honest and cannot drift: the CSS
-    /// cascade's UA-implicit `display` step (`css::computed`), which routes it
-    /// on to `--css` text, the AX tree and geometry, and the needs detector's
-    /// non-content skip (`needs::not_rendered`), which has no cascade to
-    /// consult without `--css`. [`Document::concealed`] is the structural half
-    /// of the same question — hidden for what the *parent* is.
+    /// `[hidden]:not([hidden=until-found i]) { display: none }` (HTML
+    /// §15.3.1), on an HTML element only. *Presence* is the fact (`hidden=""`
+    /// and `hidden="false"` are not rendered), save for `until-found`, in any
+    /// case, which keeps the box ([`Element::until_found`]). Three consumers
+    /// keep it honest and cannot drift: the CSS cascade's UA-implicit
+    /// `display` step (`css::computed`), which routes it on to `--css` text,
+    /// the AX tree and geometry, focusability (`css::focus`), and the needs
+    /// detector's non-content skip (`needs::not_rendered`), which has no
+    /// cascade to consult without `--css`. [`Document::concealed`] is the
+    /// structural half of the same question — hidden for what the *parent* is.
     pub fn hidden(&self) -> bool {
-        self.attr("hidden").is_some()
+        self.hidden_attr().is_some() && !self.until_found()
+    }
+
+    /// `hidden=until-found`: the UA rule `[hidden=until-found i] {
+    /// content-visibility: hidden }` — the element keeps its box and its
+    /// contents are skipped, which [`Document::concealed`] answers (Firefox
+    /// 153.0esr, `bl-e2a5`).
+    pub fn until_found(&self) -> bool {
+        self.hidden_attr()
+            .is_some_and(|v| v.eq_ignore_ascii_case("until-found"))
+    }
+
+    fn hidden_attr(&self) -> Option<&str> {
+        self.attr("hidden").filter(|_| self.ns == Ns::Html)
     }
 
     /// `<input type=hidden>` — the other half of the same UA "hidden elements"

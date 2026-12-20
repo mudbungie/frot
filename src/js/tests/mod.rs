@@ -88,6 +88,7 @@ mod title;
 mod traverse;
 mod treewalker;
 mod uievent;
+mod untilfound;
 mod usertiming;
 mod window;
 mod winmembers;
