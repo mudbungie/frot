@@ -1,5 +1,5 @@
-//! `selector()`: one complex selector — no list, no dangling combinator —
-//! that frot's selector parser reads, a pseudo-element only in its last
+//! `selector()`: one complex selector — no list — that frot's selector
+//! parser reads (which refuses a dangling combinator), a pseudo-element only in its last
 //! compound, and every pseudo-class
 //! and pseudo-element one Firefox accepts (the table's `@selector` line, at
 //! any depth: `:is(:bogus)` is refused). Arguments of a functional pseudo are
@@ -13,7 +13,6 @@ use crate::css::selparse::{parse_selector, split_top};
 pub(super) fn check(text: &str) -> bool {
     let t = text.trim();
     let b: Vec<char> = t.chars().collect();
-    let dangling = |c: Option<&char>| c.is_some_and(|c| ">+~".contains(*c));
     let last_only = |s: crate::css::selector::Selector| {
         s.parts
             .iter()
@@ -21,11 +20,7 @@ pub(super) fn check(text: &str) -> bool {
             .skip(1)
             .all(|(_, c)| c.pseudo.is_none())
     };
-    split_top(t, ',').len() == 1
-        && !dangling(b.first())
-        && !dangling(b.last())
-        && parse_selector(t).is_some_and(last_only)
-        && names(&b)
+    split_top(t, ',').len() == 1 && parse_selector(t).is_some_and(last_only) && names(&b)
 }
 
 /// Every pseudo name in `b` (strings and escapes skipped).

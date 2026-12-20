@@ -53,12 +53,14 @@ fn malformed_compounds_are_dropped() {
 }
 
 #[test]
-fn lenient_about_bare_pseudo_and_trailing_combinator() {
+fn lenient_about_bare_pseudo_strict_about_combinators() {
     // ":" is kept as an Unsupported simple (never matches, not dropped).
     let s = one(":");
     assert!(s.parts[0].1.simples.contains(&Simple::Unsupported));
-    // A dangling combinator keeps the leading compound.
-    assert_eq!(one("a >").parts.len(), 1);
+    // A leading, trailing or doubled combinator drops the selector.
+    for bad in ["a >", "> a", "a > + b", "+", ""] {
+        assert!(parse_selector_list(bad).is_empty(), "{bad:?} should drop");
+    }
 }
 
 fn eq(val: impl Into<String>) -> AttrTest {
@@ -96,7 +98,7 @@ fn attribute_selectors() {
         }]
     );
     assert_eq!(
-        simples("[a=]"),
+        simples(r#"[a=""]"#),
         vec![Simple::Attr {
             name: "a".into(),
             exact: "a".into(),
@@ -116,6 +118,7 @@ fn malformed_attribute_selectors_drop() {
         "[a b]",
         "[a=b x]",
         "[a!=b]",
+        "[a=]",
     ] {
         assert!(parse_selector_list(bad).is_empty(), "{bad:?} should drop");
     }

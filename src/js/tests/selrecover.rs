@@ -6,10 +6,7 @@
 use super::firefox_misses;
 
 /// Keys frot answers differently, declared residuals, with what frot answers.
-const DECLARED: [(&str, &str); 3] = [
-    // An operator with no value, and a dangling combinator, parse (bl-bf71).
-    ("attrNoVal", "1"),
-    ("combinator", "1"),
+const DECLARED: [(&str, &str); 1] = [
     // No end-of-input recovery in an @supports condition (bl-a7ec).
     ("supportsOpen", "false"),
 ];

@@ -12,20 +12,20 @@
 //! weighs as its most specific argument, as `:is()` does.
 
 use super::selector::{anchored, later_siblings, Combinator, Context, Selector, Simple};
-use super::selparse::{parse_selector, split_top};
+use super::selparse::{parse_relative, split_top};
 use crate::dom::{Document, NodeId, WalkEvent};
 
 /// The argument list of `:has(…)`, or `None` when it is invalid (module
 /// doc). Each selector's leading combinator rides in `parts[0].0`.
 pub(super) fn parse(args: &str) -> Option<Vec<Selector>> {
     let list = split_top(args, ',');
-    list.iter().map(|a| relative(a.trim())).collect()
+    list.iter().map(|a| relative(a)).collect()
 }
 
-/// One relative selector. A leading `>`, `+` or `~` is what the parser
-/// already records as the first compound's combinator; none is a descendant.
+/// One relative selector: its leading `>`, `+` or `~` is the first
+/// compound's combinator; none is a descendant.
 fn relative(arg: &str) -> Option<Selector> {
-    parse_selector(arg).filter(|s| !s.pseudo_element() && !nests(s))
+    parse_relative(arg).filter(|s| !s.pseudo_element() && !nests(s))
 }
 
 /// Whether `sel` holds a `:has()` at any depth.

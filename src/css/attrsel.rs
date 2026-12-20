@@ -79,7 +79,12 @@ pub(super) fn parse_attr(b: &[char], start: usize) -> Option<(Simple, usize)> {
         i = end?;
         s
     } else {
+        // An unquoted value is an identifier, never nothing: `[x=]` is no
+        // selector (Firefox 153.0esr, `bl-bf71`).
         let (v, n) = ident(b, i);
+        if v.is_empty() {
+            return None;
+        }
         i = n;
         v
     };

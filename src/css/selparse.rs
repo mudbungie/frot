@@ -90,22 +90,28 @@ enum Tok {
     Combinator(Combinator),
 }
 
+/// One complex selector: compounds joined by combinators, none leading,
+/// trailing or doubled (`> a`, `a >`, `a > > b` are no selectors; Firefox
+/// 153.0esr, `bl-bf71`).
 pub(super) fn parse_selector(s: &str) -> Option<Selector> {
+    parse_relative(s).filter(|sel| sel.parts[0].0 == Combinator::Descendant)
+}
+
+/// A relative selector (`:has()`'s argument): a complex selector that may
+/// lead with a combinator, which rides in `parts[0].0`.
+pub(super) fn parse_relative(s: &str) -> Option<Selector> {
     let mut parts: Vec<(Combinator, Compound)> = Vec::new();
-    let mut comb = Combinator::Descendant;
+    let mut comb = None;
     for tok in tokenize_combinators(s) {
         match tok {
-            Tok::Combinator(c) => comb = c,
+            Tok::Combinator(c) => comb.replace(c).is_none().then_some(())?,
             Tok::Compound(text) => {
-                parts.push((comb, parse_compound(&text)?));
-                comb = Combinator::Descendant;
+                let c = comb.take().unwrap_or(Combinator::Descendant);
+                parts.push((c, parse_compound(&text)?));
             }
         }
     }
-    if parts.is_empty() {
-        return None;
-    }
-    Some(Selector { parts })
+    (comb.is_none() && !parts.is_empty()).then_some(Selector { parts })
 }
 
 /// Break a complex selector into compound chunks and `>` / `+` / `~` markers.

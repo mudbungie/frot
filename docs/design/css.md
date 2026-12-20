@@ -83,6 +83,15 @@ on Firefox 153.0esr, 50 answers, probe `js/tests/selesc/`. Until this landed
 any escaped name made its selector unparseable, so every Tailwind variant rule
 (`.md\:block`) was dropped under `--css`.
 
+**Invalid selectors** (`bl-bf71`). An attribute operator needs a value —
+`[x=]` and `[x= ]` are no selectors, `[x=""]` and `[x= i]` (the value `i`)
+are — and a combinator stands between two compounds: a leading (`> a`),
+trailing (`a >`) or doubled (`a > + b`) one voids the selector, so a sheet
+drops its rule and `querySelector` throws. Only `:has()` takes a leading
+combinator (`selparse::parse_relative`). Measured on Firefox 153.0esr, probe
+`js/tests/selbad/`. Until this landed frot read `[x=]` as `[x=""]` and `a >`
+as `a`.
+
 **Child-indexed pseudo-classes** (`bl-e987`, `bl-00d1`; `src/css/nth.rs`).
 `:first-child`, `:last-child`, `:only-child`, `:nth-child(An+B)`,
 `:nth-last-child(An+B)`, and the same five counted among siblings of the

@@ -3421,9 +3421,9 @@ it opens one.
    (`selparse::closed`, `bl-7f00`): a string, `[` or `(` still open where it
    ends is closed there, so `a[b` is `a[b]` and `[x="` is `[x=""]`, as in
    Firefox (probe `js/tests/selrecover/`). A stylesheet's selectors are not
-   closed — a sheet's prelude ends at its `{`. Residuals there: `[x=]` and
-   `div >` parse (`bl-bf71`), and an `@supports` condition has no recovery
-   (`bl-a7ec`). A `\` that ends the text is U+FFFD, so `.a\` is the class
+   closed — a sheet's prelude ends at its `{`. `[x=` closes to `[x=]`, which
+   is no selector, so it throws as in Firefox (`bl-bf71`). Residual: an
+   `@supports` condition has no recovery (`bl-a7ec`). A `\` that ends the text is U+FFFD, so `.a\` is the class
    `a\u{fffd}` (`bl-03e4`; escapes in names: css.md "Names and escapes").
 4. **Reporting.** rquickjs prints a caught engine `Error` as
    `Error: <message>\n<stack>`, but a DOMException is not of the engine's
