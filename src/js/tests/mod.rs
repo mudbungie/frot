@@ -102,6 +102,7 @@ mod writable;
 fn test_env() -> Env {
     Env {
         url: "https://example.com/".into(),
+        stands_for: None,
         user_agent: "frot-test/1".into(),
         accept_language: "en-US,en;q=0.5".into(),
         images: false,
@@ -152,6 +153,7 @@ fn drive_at(html: &str, url: &str) -> (Document, Report) {
         html,
         Env {
             url: url.into(),
+            stands_for: None,
             user_agent: "frot-test/1".into(),
             accept_language: "en-US,en;q=0.5".into(),
             images: false,

@@ -379,6 +379,19 @@ the envelope.**
   no header declared one: the round was a script-asked reload (§12.2,
   `bl-14f9`). Its absence is the fact "no header declared this"; it never
   holds anything but a header name.
+  > **Amended 2026-12-19 (`bl-5019`, Mark's ruling: option c).** `declared`
+  > is exactly one of two things: a header **of the delivered response** —
+  > one of `needs::DECLARING`, each of which is in `SURFACED` and therefore
+  > visible in `http.headers` — or the literal **`"location"`**
+  > (`needs::LOCATION`): the header of the *redirect* that led to the
+  > response, declaring it a stand-in by keeping the return address
+  > (`needs.md` §3.1). `location` is not in `SURFACED` and never appears in
+  > `http.headers`, because `http` reports the delivered response; its
+  > evidence in the envelope is `url.requested` against `url.final`. A header
+  > of the response takes precedence when both declare. One test pins both
+  > halves (`needs::challenge_tests`,
+  > `a_declaring_header_is_surfaced_unless_it_is_the_redirects`). No other
+  > key or value was added.
 - `rounds` — navigations **after** the first. `0` when frot stopped without one.
 - `passed` — whether the re-navigation returned a non-challenge response.
 
@@ -1111,6 +1124,11 @@ Decided by Mark, 2026-11-22 (`bl-cc4c` option b, `bl-99b7` option b): a round
 is earned by **what the page's script did** — not by whatever happened to the
 jar while it ran, and not only on a page a header declared.
 
+> **Amended 2026-12-19 (`bl-5019`).** Wherever this section says a document's
+> "own URL", read **the URL the document answers for** (§12.4): its own URL,
+> or — when a redirect declared it a stand-in — the URL it stands in for.
+> The two are the same URL for every case this section was written about.
+
 **The rule, one sentence.** Under `--js`, after a document's scripts run,
 frot re-issues the caller's URL — once per invocation (`CHALLENGE_ROUNDS =
 1`) — iff it was **asked** to and the page's script **earned** it:
@@ -1205,6 +1223,18 @@ measured script needs (`loadend` to a listener) were built with it (`js.md`
 
 ### 12.3 The sequence, in order (`src/run.rs`, `navigate`)
 
+> **As of 2026-12-19 (`bl-5019`)** the order is: 1 GET; 2 a response at 400
+> or above that no header declares a challenge is `http.<code>`; 3 unless a
+> header declared a challenge, a non-document media type is refused and a
+> zero-delay refresh is followed (back to 1's result handling); 4 the
+> navigation has come to rest — a challenge is declared if a header did, or
+> the final URL holds a URL asked for (`declared:"location"`): without
+> `--js` `needs:["js"]`, with the round spent `needs:["human"]`; 5 and 6 as
+> below, reading "the document's URL" as the URL it answers for (§12.4). The
+> only change to an existing case: a header-declared challenge's verdict
+> without `--js` is now reached after the parse instead of before it — the
+> envelope is identical.
+
 1. GET the caller's URL (redirects and zero-delay refreshes as always).
 2. Declared challenge? Without `--js`: `needs:["js"]`. With it, the round
    already spent: `needs:["human"]` (the second challenge is not run).
@@ -1245,3 +1275,53 @@ Pinned: `src/js/syscall/env/reload_tests.rs` (the navigate rule, every
 (`a_sync_xhr_raises_its_events_to_handlers_and_listeners`), and
 `src/run/roundtrip_reload_tests.rs` (the Akamai shape end to end, and every
 way it stops short).
+
+### 12.4 The URL a document answers for (`bl-5019`, 2026-12-19)
+
+`bl-819a` (2026-12-18) made the re-issue request **the document's own
+post-redirect URL**, the way Firefox reloads. `bl-5019` (ruled the next day)
+needs the opposite for a stand-in a redirect declared (`needs.md` §3.1): the
+document's own URL *is* the stand-in (`/splashui/challenge?ru=…`), and what
+must be asked again is the URL it stands in for — eBay's own script ends
+with `location.href = <that URL>`. One rule covers both, with no site branch
+and no second navigation rule:
+
+**Every document answers for exactly one URL: its own — unless a redirect
+declared it a stand-in, and then the URL it stands in for. A script asks for
+its page again by reloading, or by navigating to its document's own URL or to
+the URL it answers for; and what frot re-issues, whoever asked, is the URL
+the document answers for.**
+
+- For a page no redirect declared — a header-declared challenge, Akamai's
+  undeclared interstitial, every case before this — the URL answered for is
+  the document's own, and nothing changed: `bl-819a`'s behaviour, byte for
+  byte.
+- For a redirect-declared stand-in the script's final `location.href =
+  <caller's URL>` is no longer "a navigation elsewhere, never followed"
+  (§12.2): it is the same act as `location.replace(location.href)` on a
+  page that answers for itself — asking again for the page this document
+  stands for.
+- **Earned** (§12.1) is read on the same URL: the request compared before
+  and after the run is the one frot would send *to the URL answered for*, so
+  a cookie scoped to the stand-in's path alone earns nothing.
+
+**On the wire.** A script navigation is sent as the stand-in's document
+navigating there (the stand-in's URL is the referrer, `Sec-Fetch-Site` by
+the two origins, no `Sec-Fetch-User`) — what Firefox sends for
+`location.href = u`. `location.reload()`, or a round the script earned
+without asking, is sent as a reload **of the URL answered for** (no
+referrer, `Sec-Fetch-Site: none`). On a redirect-declared stand-in that
+second case departs from Firefox, which would reload the stand-in's own
+URL; frot asks for the URL the caller wanted, because whether a stand-in's
+URL redirects back once answered is the stand-in's private business and the
+return address is what the server published. Not a measured shape.
+
+**The fragment** of the URL answered for is dropped (no server sees one), so
+a navigation to it with a fragment still asks; the document's own URL with a
+fragment is still a scroll (§12.2).
+
+Built: `needs::stood_for` → `run.rs` (`here`) → `js::Env::stands_for` →
+`reloads` (`src/js/syscall/env.rs`) and `Navigation::reissue(url, from,
+how)`. Pinned: `src/js/syscall/env/reload_tests.rs`
+(`a_navigation_to_the_url_a_stand_in_stands_for_asks_for_the_page_again`),
+`src/run/standin_tests.rs`.

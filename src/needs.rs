@@ -6,8 +6,9 @@
 //! capabilities are surfaced to the caller. Two detectors feed one taxonomy
 //! (`docs/design/needs.md`):
 //!
-//! - [`challenge`] — a **transport** fact: the server declared the response
-//!   a stand-in for the page (§3 of the design; `needs: ["js"]` without `--js`,
+//! - [`challenge`] and [`stood_for`] — a **transport** fact: the server
+//!   declared the response a stand-in for the page, in a header of that
+//!   response or by the redirect that led to it (§3; `needs: ["js"]` without `--js`,
 //!   `needs: ["human"]` once the page's own script has run and not passed it —
 //!   `docs/design/challenge.md`).
 //! - [`detect`] — a **document** fact: the DOM under the recipe carries no
@@ -82,7 +83,8 @@ use crate::fetch::header_value;
 ///
 /// Returns the **name of the declaring header** (lower-case, one of
 /// `envelope::http::SURFACED`), which the envelope's `challenge.declared`
-/// reports. What the caller (`run.rs`) does next is
+/// reports. The fourth declaration is not on the response at all — the
+/// redirect that led to it ([`stood_for`], reported as [`LOCATION`]). What the caller (`run.rs`) does next is
 /// `docs/design/challenge.md`: without `--js` the verdict is `needs:["js"]`;
 /// with it the page's own script runs, and frot re-issues the navigation once
 /// if that script changed the request.
@@ -268,3 +270,6 @@ mod hidden_tests;
 
 #[cfg(test)]
 mod challenge_tests;
+
+mod standin;
+pub use standin::{stood_for, LOCATION};

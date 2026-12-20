@@ -13,6 +13,7 @@ fn sess(url: &str, ua: &str) -> Session {
 fn sess_env(url: &str, ua: &str, accept_language: &str) -> Session {
     let env = Env {
         url: url.into(),
+        stands_for: None,
         user_agent: ua.into(),
         accept_language: accept_language.into(),
         images: false,

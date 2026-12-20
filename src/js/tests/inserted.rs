@@ -16,6 +16,7 @@ const NOWHERE: &str = "file:///nonexistent/page.html";
 fn run_at(url: &str, script: &str, after: &str) -> (String, Report) {
     let env = Env {
         url: url.into(),
+        stands_for: None,
         ..test_env()
     };
     let (doc, report) = drive_env(

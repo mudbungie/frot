@@ -75,6 +75,7 @@ pub(crate) fn dispatch(
     // becomes a hop (`bl-b298` — a typed navigation sends none at any hop).
     let mut lineage = req.lineage.clone();
     let mut body = req.body;
+    let mut via = Vec::new();
     loop {
         // The jar's applicable Cookie for this hop; `apply_caller` still layers a
         // caller `-H Cookie` over it as a single same-origin line (bl-6dad).
@@ -98,6 +99,7 @@ pub(crate) fn dispatch(
         let Some(next) = redirect_target(resp.status, &resp.headers, &current)? else {
             return Ok(FetchResult {
                 final_url: current,
+                via,
                 status: Some(resp.status),
                 bytes: decode::inflate(&resp.headers, resp.body)?,
                 headers: resp.headers,
@@ -106,6 +108,7 @@ pub(crate) fn dispatch(
         };
         spend(hops)?;
         body = body.filter(|_| matches!(resp.status, 307 | 308));
+        via.push(current.clone());
         lineage.redirected(current, header_value(&headers, "referer"));
         current = next;
     }

@@ -28,6 +28,10 @@ pub type SharedDoc = Rc<RefCell<Document>>;
 #[derive(Debug, Clone)]
 pub struct Env {
     pub url: String,
+    /// The URL a redirect declared this document a stand-in for
+    /// (`needs::stood_for`), else `None`: a script navigating there asks for
+    /// the page again (`challenge.md` §12.2).
+    pub stands_for: Option<String>,
     pub user_agent: String,
     /// The effective `Accept-Language` (default persona value, or the caller's
     /// `-H` override — [`crate::fetch::accept_language`]). `navigator.language`/

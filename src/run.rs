@@ -61,20 +61,21 @@ fn navigate(args: &cli::Args, bounds: Bounds, challenge: &mut Option<ChallengeIn
             .status
             .map(|code| HttpInfo::new(code, &fetched.headers));
         let url = UrlBlock::resolved(&args.url, &fetched.final_url);
-        // A server-declared deferral (needs.md §3: Retry-After on a success
-        // response, `cf-mitigated: challenge`, `x-amzn-waf-action: challenge`)
-        // means the real page was never served — at whatever status the
-        // vendor chose to say so (Cloudflare's is 403, `bl-a7c5`).
-        let declared = needs::challenge(fetched.status, &fetched.headers);
-        // After a round, any response that is not a declared challenge is the
-        // challenge passed — whatever that response then turns out to be.
+        // A deferral a header of this response declares (needs.md §3:
+        // Retry-After on a success response, `cf-mitigated: challenge`,
+        // `x-amzn-waf-action: challenge`) means the real page was never
+        // served — at whatever status the vendor chose to say so (`bl-a7c5`).
+        let header = needs::challenge(fetched.status, &fetched.headers);
+        // After a round, a response no header declares a challenge is the
+        // challenge passed — whatever that response then turns out to be
+        // (a stand-in a redirect declared takes it back below).
         challenge
             .iter_mut()
-            .for_each(|c| c.passed = declared.is_none());
+            .for_each(|c| c.passed = header.is_none());
         // A server error (status >= 400) that declares no challenge is not an
         // impression: flip to an error envelope before parsing, still
         // carrying the http block.
-        let refused = fetched.status.filter(|&c| c >= 400 && declared.is_none());
+        let refused = fetched.status.filter(|&c| c >= 400 && header.is_none());
         if let Some(code) = refused {
             let error = ErrorInfo::new(
                 format!("http.{code}"),
@@ -82,14 +83,40 @@ fn navigate(args: &cli::Args, bounds: Bounds, challenge: &mut Option<ChallengeIn
             );
             return Envelope::error(url, args.out, error).with_http(http);
         }
-        // Whether the server asked for the page to be run and the caller's
-        // URL asked again: a declared challenge (`docs/design/challenge.md`
-        // §4.2).
-        let asked = if let Some(header) = declared {
+        // A body the one parser cannot read is not an impression either
+        // (`src/fetch/media.rs`): handing html5ever a PNG fabricates
+        // elements out of chunk headers, so a declared non-text media type
+        // is refused here — pre-parse, every view, `http` block kept.
+        if let Some(media) = declared_non_document(&fetched).filter(|_| header.is_none()) {
+            let error = ErrorInfo::new(
+                kinds::PARSE,
+                format!("response media type {media} is not a document"),
+            );
+            return Envelope::error(url, args.out, error).with_http(http);
+        }
+        let doc = Document::parse(&fetched.text());
+        // A zero-delay refresh declared by the response *as fetched* — its
+        // `Refresh` header or a `<meta http-equiv=refresh>` — is the
+        // declarative spelling of a redirect (`src/refresh.rs`): the
+        // navigation continues to its target and this document is never the
+        // impression — so, like a 3xx body, its scripts are not run. A
+        // challenge a header declared is answered, not redirected.
+        let refresh = crate::refresh::target(&doc, &fetched.final_url, &fetched.headers);
+        if let Some(target) = refresh.filter(|_| header.is_none()) {
+            loaded = nav.follow(&target, &fetched.final_url);
+            continue;
+        }
+        // The navigation has come to rest. A final URL that holds a URL it was
+        // asked for is the redirect declaring this response a stand-in for it
+        // (needs.md §3.1) — the fourth declaration, and the same path.
+        let stood = needs::stood_for(&args.url, &fetched);
+        let declared = header.or(stood.as_ref().map(|_| needs::LOCATION));
+        if let Some(name) = declared {
             // The first header to declare one names it; a block a reload
             // round opened keeps that round's count.
             let info = challenge.get_or_insert_with(ChallengeInfo::default);
-            info.declared.get_or_insert_with(|| header.to_string());
+            info.declared.get_or_insert_with(|| name.to_string());
+            info.passed = false;
             let verdict = |kind| Envelope::needs(url.clone(), args.out, vec![kind], None);
             // No `--js`: a recipe change genuinely helps, so say which.
             if !args.js {
@@ -100,41 +127,17 @@ fn navigate(args: &cli::Args, bounds: Bounds, challenge: &mut Option<ChallengeIn
             if rounds == CHALLENGE_ROUNDS {
                 return verdict(NeedsKind::Human).with_http(http).with_js(answered);
             }
-            true
-        } else {
-            // A body the one parser cannot read is not an impression either
-            // (`src/fetch/media.rs`): handing html5ever a PNG fabricates
-            // elements out of chunk headers, so a declared non-text media type
-            // is refused here — pre-parse, every view, `http` block kept.
-            if let Some(media) = declared_non_document(&fetched) {
-                let error = ErrorInfo::new(
-                    kinds::PARSE,
-                    format!("response media type {media} is not a document"),
-                );
-                return Envelope::error(url, args.out, error).with_http(http);
-            }
-            false
-        };
-        let doc = Document::parse(&fetched.text());
-        // A zero-delay refresh declared by the response *as fetched* — its
-        // `Refresh` header or a `<meta http-equiv=refresh>` — is the
-        // declarative spelling of a redirect (`src/refresh.rs`): the
-        // navigation continues to its target and this document is never the
-        // impression — so, like a 3xx body, its scripts are not run. A
-        // challenge is answered, not redirected.
-        let refresh = crate::refresh::target(&doc, &fetched.final_url, &fetched.headers);
-        if let Some(target) = refresh.filter(|_| !asked) {
-            loaded = nav.follow(&target, &fetched.final_url);
-            continue;
         }
         // frot does what a browser does unattended: it runs the page's own
-        // scripts, and re-issues this document's URL — once — iff it was asked
-        // to (the server declared a challenge, or the script asked to reload
-        // its own document) and the script changed the request frot would
-        // send (§12). It originates nothing and never navigates elsewhere.
-        let here = &fetched.final_url;
+        // scripts, and re-issues the URL this document answers for — its own,
+        // or the one it stands in for — once, iff it was asked to (a challenge
+        // was declared, or the script asked for that URL again) and the script
+        // changed the request frot would send (§12). It originates nothing
+        // and never navigates elsewhere.
+        let (asked, from) = (declared.is_some(), &fetched.final_url);
+        let here = stood.as_deref().unwrap_or(from);
         let before = nav.request(here);
-        let (ran, reload) = run_scripts(args, doc, &fetched, &session, bounds.clone());
+        let (ran, reload) = run_scripts(args, doc, &fetched, &stood, &session, bounds.clone());
         let open = (asked || reload.is_some()) && rounds < CHALLENGE_ROUNDS;
         if open && nav.request(here).earned_since(&before) {
             rounds += 1;
@@ -145,7 +148,7 @@ fn navigate(args: &cli::Args, bounds: Bounds, challenge: &mut Option<ChallengeIn
             answered = ran.1;
             // A declared challenge the script answered without asking to
             // reload is re-issued as a reload: what a browser left on it does.
-            loaded = nav.reissue(here, reload.unwrap_or(Reissue::Reload));
+            loaded = nav.reissue(here, from, reload.unwrap_or(Reissue::Reload));
             continue;
         }
         // A challenge whose scripts did not change the request — failed, ran
@@ -205,6 +208,8 @@ mod media_tests;
 
 #[cfg(test)]
 mod challenge_tests;
+#[cfg(test)]
+mod standin_tests;
 
 #[cfg(test)]
 mod roundtrip_tests;

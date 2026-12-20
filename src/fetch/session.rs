@@ -193,22 +193,24 @@ impl Navigation {
         self.go(target, Lineage::new(Some(from)))
     }
 
-    /// GET the document at `url` again, as `how` asks (`challenge.md` §12,
-    /// `bl-819a`): a [`Reissue::Reload`] as Firefox reloads — no referrer,
-    /// `Sec-Fetch-Site: none`, not user-activated — and a
-    /// [`Reissue::Navigate`] (`location.replace(location.href)`) as the
-    /// document navigating to itself. Same session, jar and hop budget.
-    pub fn reissue(&mut self, url: &str, how: Reissue) -> Result<FetchResult, FetchError> {
+    /// GET `url`, the URL the document at `from` answers for, again
+    /// (`challenge.md` §12): as Firefox reloads — no referrer, `Sec-Fetch-Site:
+    /// none`, not user-activated — or as that document navigating there.
+    pub fn reissue(
+        &mut self,
+        url: &str,
+        from: &str,
+        how: Reissue,
+    ) -> Result<FetchResult, FetchError> {
         match how {
             Reissue::Reload => self.go(url, Lineage::reload()),
-            Reissue::Navigate => self.follow(url, url),
+            Reissue::Navigate => self.follow(url, from),
         }
     }
 
     /// A [`Reading`] of the request a reload of `url` would send right now —
     /// the jar's applicable cookies, the caller `-H` overrides (scoped to the
-    /// caller's URL) — sorted, because it is a reading to compare, not a wire
-    /// order, beside the page script's share of its cookies.
+    /// caller's URL) — sorted to compare, beside the script's share of them.
     pub fn request(&self, url: &str) -> Reading {
         let jar = self.session.jar.lock().unwrap();
         let cookie = jar.header_for(url, &[], Intent::Navigation);
@@ -240,9 +242,9 @@ impl Navigation {
     }
 }
 
-/// How the page's script asked for its document again (`challenge.md` §12):
-/// `location.reload()`, or a navigation to its own URL (`location.replace`,
-/// `assign`, `href =`), which Firefox sends as the document's own navigation.
+/// How the page's script asked for its page again (`challenge.md` §12.2):
+/// `location.reload()`, or a navigation (`location.replace`, `assign`,
+/// `href =`) to the URL its document answers for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reissue {
     Reload,

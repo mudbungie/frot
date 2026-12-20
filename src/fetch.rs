@@ -93,6 +93,9 @@ pub fn accept_language(headers: &[(String, String)]) -> String {
 #[derive(Debug, Clone)]
 pub struct FetchResult {
     pub final_url: String,
+    /// The URLs this request was redirected through on its way to
+    /// `final_url`, in order; empty when the first answer was the last.
+    pub via: Vec<String>,
     /// HTTP status; `None` when no response happened (`file://`).
     pub status: Option<u16>,
     pub headers: Vec<(String, String)>,
@@ -154,6 +157,7 @@ pub(crate) fn fetch_file(url: &url::Url) -> Result<FetchResult, FetchError> {
         .map_err(|e| FetchError::new(kinds::FETCH_FILE, format!("{}: {}", path.display(), e)))?;
     Ok(FetchResult {
         final_url: url.to_string(),
+        via: Vec::new(),
         status: None,
         headers: Vec::new(),
         bytes,

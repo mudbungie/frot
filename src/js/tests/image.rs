@@ -130,6 +130,7 @@ fn an_image_is_never_requested() {
     let beacon = server.mock("GET", mockito::Matcher::Any).expect(0).create();
     let env = Env {
         url: format!("{}/page", server.url()),
+        stands_for: None,
         user_agent: "frot-test/1".into(),
         accept_language: "en-US,en;q=0.5".into(),
         images: false,

@@ -57,12 +57,14 @@ pub(super) fn impression(
 /// `--js-errors` the block also carries the bounded `js.messages` detail (§10).
 /// `bounds` are the run's two §5 budgets, taken through the call signature so
 /// the golden suite can meter its mock-served fixtures on a clock it owns.
-/// The second value is how the page's script asked to reload this document
-/// (`challenge.md` §12) — never, without `--js`.
+/// The second value is how the page's script asked for its page again
+/// (`challenge.md` §12.2) — never, without `--js`. `stands_for` is the URL a
+/// redirect declared this document a stand-in for (`needs::stood_for`).
 pub(super) fn run_scripts(
     args: &cli::Args,
     mut doc: Document,
     fetched: &FetchResult,
+    stands_for: &Option<String>,
     session: &fetch::FetchSession,
     bounds: Bounds,
 ) -> ((Document, Option<JsInfo>), Option<fetch::Reissue>) {
@@ -78,6 +80,7 @@ pub(super) fn run_scripts(
     };
     let env = Env {
         url: fetched.final_url.clone(),
+        stands_for: stands_for.clone(),
         user_agent: fetch::user_agent(&args.headers),
         accept_language: fetch::accept_language(&args.headers),
         images: args.images,

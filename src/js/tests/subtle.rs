@@ -108,6 +108,7 @@ fn an_insecure_page_has_none_of_it() {
         super::StyleSource::Bare,
         super::Env {
             url: "http://example.com/".into(),
+            stands_for: None,
             ..super::test_env()
         },
         &crate::fetch::FetchSession::new(Vec::new()),

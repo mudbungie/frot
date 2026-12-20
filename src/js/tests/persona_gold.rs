@@ -28,6 +28,7 @@ fn navigator_persona_contract_holds() {
     let ua = user_agent(&[]);
     let env = Env {
         url: "https://example.com/".into(),
+        stands_for: None,
         user_agent: ua.clone(),
         accept_language: crate::fetch::accept_language(&[]),
         images: false,
@@ -101,6 +102,7 @@ fn navigator_persona_contract_holds() {
         PERSONA_NAV,
         Env {
             url: "https://example.com/".into(),
+            stands_for: None,
             user_agent: ua,
             accept_language: crate::fetch::accept_language(&[]),
             images: false,

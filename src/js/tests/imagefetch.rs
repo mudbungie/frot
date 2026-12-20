@@ -19,6 +19,7 @@ const ACCEPT: &str = "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.
 fn env(url: &str) -> Env {
     Env {
         url: url.into(),
+        stands_for: None,
         user_agent: "frot-test/1".into(),
         accept_language: "en-US,en;q=0.5".into(),
         images: true,

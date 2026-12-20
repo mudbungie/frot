@@ -123,3 +123,13 @@ fn retry_after_declares_only_on_a_success_response() {
     assert_eq!(challenge(Some(503), &both), Some("cf-mitigated"));
     assert_eq!(challenge(Some(200), &both), Some("retry-after"));
 }
+
+#[test]
+fn a_declaring_header_is_surfaced_unless_it_is_the_redirects() {
+    // `challenge.declared` names a header of the delivered response, which
+    // `http.headers` then shows — or `location`, the redirect's, which it
+    // cannot (`challenge.md` §5.1).
+    let surfaced = crate::envelope::SURFACED;
+    assert!(DECLARING.iter().all(|name| surfaced.contains(name)));
+    assert!(!surfaced.contains(&LOCATION));
+}

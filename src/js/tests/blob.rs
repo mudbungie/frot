@@ -225,6 +225,7 @@ fn blob_urls_are_minted_and_nothing_can_load_one() {
         super::StyleSource::Bare,
         super::Env {
             url: "file:///tmp/page.html".into(),
+            stands_for: None,
             ..super::test_env()
         },
         &crate::fetch::FetchSession::new(Vec::new()),

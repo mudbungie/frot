@@ -49,6 +49,7 @@ fn barrier_origin(parties: usize) -> String {
 fn two_bytes(i: usize) -> Option<FetchResult> {
     Some(FetchResult {
         final_url: format!("http://x/r{i}"),
+        via: Vec::new(),
         status: Some(200),
         headers: Vec::new(),
         bytes: b"ok".to_vec(),

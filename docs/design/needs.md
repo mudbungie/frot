@@ -79,7 +79,9 @@ honest spelling family.
 ## 3. Transport: declared deferral → `needs:["human"]` (bl-6d75)
 
 A challenge interstitial is not sniffed from body copy. It is recognized
-only when **the server itself declares the response is not the resource**:
+only when **the server itself declares the response is not the resource** —
+in a header of that response (the three below), or, since 2026-12-19
+(`bl-5019`), by the redirect that led to it (§3.1):
 
 - **`Retry-After` on a success (< 400) response.** RFC 9110 §10.2.3
   defines `Retry-After` for 503 and 3xx responses; on a 2xx it is the
@@ -180,6 +182,11 @@ Accepted residuals, stated rather than papered over:
 - An undeclared 200-challenge with no deferral header falls through to
   the starvation detector if its body is starved, and otherwise passes as
   `ok`. That residual is the price of refusing a body-copy classifier.
+  > **Narrowed 2026-12-19 (`bl-5019`, Mark's ruling: option c).** A stand-in
+  > reached by a redirect that kept the return address is declared (§3.1) and
+  > no longer passes as `ok`. What still passes: a stand-in served at the
+  > asked URL itself with no declaring header, and every shape §3.1 lists
+  > under "not caught".
 
 **One capture, surfaced (`bl-acec`).** `challenge` reads
 `FetchResult::headers`; the envelope's `http.headers`
@@ -200,6 +207,96 @@ cloudflare`, Amazon's `x-amzn-waf-action: challenge`).
 `x-amzn-waf-action` declaration above, not on `server: CloudFront` — a CDN
 name is not a refusal, and keying off one would flag every genuine page
 CloudFront serves.
+
+### 3.1 A redirect that keeps the return address (`bl-5019`, 2026-12-19)
+
+Ruled by Mark 2026-12-19 (`bl-5019` option c). Measured shape (`bl-c7ad`,
+2026-12-18): `GET /itm/<id>` on eBay answers `307`, `location:
+/splashui/challenge?ap=1&appName=orch&ru=<the item URL, encoded>&iid=…`; that
+URL answers `200` "Checking your browser before you access eBay." with no
+declaring header. frot reported it `status:"ok"`.
+
+**The rule.** When a navigation comes to rest on a URL that holds, as a
+query-parameter value, a URL it was asked for on the way there — the caller's
+URL, or a URL that request was redirected through — the server has declared
+the response a stand-in for that URL: it kept the return address. The
+response takes the declared-challenge path unchanged
+(`challenge.md` §12), with `challenge.declared: "location"`: without `--js`
+`needs:["js"]`; with `--js` the page's scripts run and, if they earn the
+round, the URL stood for is asked once more; an answer that is not a stand-in
+again is the page (`passed:true`), otherwise `needs:["human"]`,
+`passed:false`.
+
+It is a transport fact like the three headers: two URLs compared, no body
+copy, no site name (`src/needs/standin.rs`, `needs::stood_for`).
+
+**Decided, with the reason for each.**
+
+- **"Comes to rest" is after refreshes too.** A response that declares a
+  zero-delay refresh is a redirect hop (`src/refresh.rs`), not a landing, so
+  it is followed first and never judged. A cookie check that redirects out
+  and refreshes straight back (`/a` → `302 /check?ret=/a` → refresh → `/a`)
+  is therefore the page, as before, with no `challenge` block.
+- **Below 400 only.** From 400 up the answer is already honest
+  (`error.kind:"http.<code>"`, never `ok`), and no redirect-declared stand-in
+  has been measured running a script there. A vendor header at 400 or above
+  still declares (`challenge.md` §11.5).
+- **Every redirect status counts — 301 and 308 too.** The ball offered
+  narrowing to 302/303/307. Refused: "moved for good" describes the mapping,
+  not what is served at the target; the false-`needs` shape below
+  (`/new?from=<old>`) is as likely behind a 302, so narrowing would not
+  remove it; and it would reopen false `ok` — the expensive direction — for
+  every stand-in behind a 301. A refresh hop has no status at all.
+- **A URL redirected through counts, not only the caller's.** The ball said
+  "the caller's URL". But `http://` → `https://` → `www.` and then the gate
+  keeps the *last* spelling as the return address; matching the caller's
+  spelling alone would report `ok` for the same stand-in under a trivially
+  different spelling of the URL. `FetchResult::via` carries the hops.
+- **`declared` names a header of the response first.** If the stand-in also
+  carries `retry-after`/`cf-mitigated`/`x-amzn-waf-action`, that is the name
+  — it is in `http.headers` — and existing envelopes are unchanged.
+  `location` is the name only when nothing on the response declares.
+
+**How a value is read** — as the server that wrote it would read it back:
+
+| question | answer | why |
+|---|---|---|
+| percent-decoding | once, as `application/x-www-form-urlencoded` | that is the server's own query parser |
+| absolute value (`ru=https%3A%2F%2F…`) | compared as it stands | it names the URL outright |
+| value starting `/` (`next=/itm/1`, `//host/p`) | resolved against the final URL | where the stand-in's server would send it |
+| any other relative value (`q=shoes`) | never a URL | it is an ordinary value; resolving it would make every search term a path |
+| scheme and host case, default port, empty path | one URL | the `url` parser's equality, the same one `challenge.md` §12.2 uses |
+| fragment, on either side | ignored | no server ever sees one |
+| trailing slash, changed or reordered query | a different URL | they are different resources |
+
+**Not caught** (each is `ok` or the starvation verdict, as before):
+
+- the return address encoded twice, or nested inside another parameter's URL
+  (`/sso?to=%2Fgate%3Fru%3D…`); held in the path or the fragment; held as
+  part of a value (`state=x|<url>`), base64, or a server-side session;
+- a return address that is not the URL asked: a trailing slash added,
+  tracking parameters added or dropped, a path-only value on a different
+  host than the one asked;
+- a caller's query the server did not encode (`ru=<url>?a=1&b=2` is cut at
+  the `&`);
+- a refresh hop followed by a redirect that keeps the refreshed-to URL (only
+  the caller's URL and the current request's own redirects are compared);
+- a stand-in served at the asked URL itself.
+
+**Gets wrong — false `needs`, the accepted cheap direction** (the policy
+quoted under "accepted residuals" above: false `ok` is worse): a redirect to
+the real page that records where the visitor came from
+(`/new?from=<old url>`, a locale redirect `/en/x?redirected_from=/x`). The
+caller sees `url.requested` and `url.final` and can ask for `url.final`
+directly, which no redirect answers.
+
+Login walls (`/login?next=<url>`), consent and age gates
+(`?continue=<url>`) have this shape and are stand-ins: `needs` is true for
+them. None is measured; eBay is the one live shape.
+
+Pinned: `src/needs/standin/tests.rs` (one fixture per row and per "not
+caught" line), `src/run/standin_tests.rs` (the envelope for each way it
+ends, offline).
 
 ## 4. Document: content starvation → `needs:["js"]` (bl-e22e)
 

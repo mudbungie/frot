@@ -91,6 +91,7 @@ fn main() {
         }
         let env = Env {
             url: fetched.final_url.clone(),
+            stands_for: None,
             user_agent: fetch::user_agent(&[]).to_string(),
             accept_language: fetch::accept_language(&[]),
             images: false,

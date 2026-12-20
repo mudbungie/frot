@@ -79,10 +79,11 @@ pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, host: &Host) -> rquickjs::R
     bind!(ctx, g, "__frot_media_matches", |q: String| {
         crate::css::media::matches(&q)
     });
-    let (d, reload, page) = (
+    let (d, reload, page, stood) = (
         denials.clone(),
         host.counters.reload.clone(),
         host.env.url.clone(),
+        host.env.stands_for.clone(),
     );
     // `location.reload()` passes `''` and `true`; a navigation, its URL.
     bind!(
@@ -94,7 +95,7 @@ pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, host: &Host) -> rquickjs::R
             let how = match (own.0, to.0) {
                 (Some(true), _) => Some(Reissue::Reload),
                 (_, to) => to
-                    .filter(|to| reloads(&page, to))
+                    .filter(|to| reloads(&page, stood.as_deref(), to))
                     .map(|_| Reissue::Navigate),
             };
             reload.set(reload.get().or(how));
@@ -103,18 +104,21 @@ pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, host: &Host) -> rquickjs::R
     Ok(())
 }
 
-/// Whether navigating the document at `page` to `to` reloads it (HTML
-/// "navigate": a URL equal to the document's own with fragments excluded is a
-/// fragment navigation only when it *has* a fragment). `to` resolves against
-/// `page`, so `""` is the page itself.
-fn reloads(page: &str, to: &str) -> bool {
-    let Ok(page) = Url::parse(page) else {
+/// Whether navigating the document at `page` to `to` asks for its page again
+/// (`challenge.md` §12.2): `to` is the URL the document answers for — its own
+/// (HTML "navigate": the document's URL with a fragment is a scroll, not a
+/// load), or the one it `stands_for`. `to` resolves against `page`.
+fn reloads(page: &str, stands_for: Option<&str>, to: &str) -> bool {
+    let Ok(mut page) = Url::parse(page) else {
         return false;
     };
-    let mut page = page;
     let to = page.join(to).ok();
     page.set_fragment(None);
-    to.is_some_and(|to| to.fragment().is_none() && to == page)
+    to.is_some_and(|mut to| {
+        let scroll = to.fragment().is_some();
+        to.set_fragment(None);
+        stands_for == Some(to.as_str()) || (!scroll && to == page)
+    })
 }
 
 /// The persona facts the JS prelude reads, as a JSON string (`bl-3972`,
