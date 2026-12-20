@@ -1863,7 +1863,8 @@ Two moves against today's `run.rs`:
   invocations and content-varying. **The residual is pixel realism** (no GL runs);
   a canvas binds one context type for life, so a cross-type `getContext` is null. No
   syscall.
-- **No worker *execution*, no WASM, no media** (§7). The
+- **No worker *execution*, no WASM, no media** (§7). (What lifting "no WASM"
+  would cost was measured 2026-12-19 and nothing was built: §24.) The
   `Worker`/`SharedWorker` *constructors* are present as a coherent masquerade
   (`bl-342a`, §7): `typeof Worker === 'function'`, `new Worker(url)` returns a
   Firefox-shaped instance with native `postMessage`/`terminate`/`onmessage`, but
@@ -3517,3 +3518,153 @@ it opens one.
 - **`NS_ERROR_UNEXPECTED`** (`ce.js`, `cereact.js`) is a Gecko XPCOM
   `Exception` in Firefox, not a DOMException; here it is a DOMException of
   that name, code 0.
+
+## 24. WebAssembly, measured — not built (`bl-a734`, 2026-12-19)
+
+Mark ruled "measure first" on `bl-2b33` (2026-12-19): eBay's stand-in page
+(`challenge.md` §12.4, `needs.md` §3.1) is an Argon2id proof of work that runs
+only in WebAssembly, and `WebAssembly` is absent here (§7, §11). This section
+is the measurement. **Nothing was added to frot's dependencies or binary, no
+budget changed, and no `WebAssembly` object exists.** Everything below was
+measured in scratch crates outside the tree, on one 16-thread laptop under a
+background load average of about 5, rustc 1.95.0 (frot's pin), frot's own
+release profile (`lto = "fat"`, one codegen unit, stripped, `panic = "abort"`),
+target `x86_64-unknown-linux-musl`.
+
+**The workload.** `argon2.wasm` as eBay serves it (25,725 bytes, one fetch; it
+is byte-identical to `dist/argon2.wasm` of the npm package `argon2-browser`
+1.18.0, SHA-256 `0c214988…c901d7`). Parameters from the page: Argon2id, memory
+1024 KiB, 2 passes, parallelism 1, 32-byte hash. The page wants 30 answers
+and keeps a hash when its first byte is at most `0xDF`, so a full answer set
+is about 34 hashes. Each runner hashed the same 34 inputs through the
+module's own exports (`malloc`, `argon2_encodedlen`, `argon2_hash_ext`,
+`free`) and the first digest matched the native one.
+
+### 24.1 What an interpreter costs the binary
+
+| | static stripped binary | added | crates added |
+|---|---|---|---|
+| frot, `main` 13f9f28 | 9,520,536 B (9.08 MiB) | — | — |
+| the same with `wasmi` 2.0.6 linked and driven (`default-features = false`, `std` + `validate`) | 10,700,184 B (10.20 MiB) | **+1,179,648 B (+1.13 MiB, +12.4%)** | **7**: `wasmi`, `wasmi_core`, `wasmi_ir`, `wasmi_collections`, `wasmparser`, `spin`, `libm` (`bitflags` is already in the tree; `Cargo.lock` also gains `string-interner`, never compiled) |
+| scratch binary, no interpreter | 434,736 B | — | — |
+| scratch + `wasmi` 2.0.6 | 1,614,384 B | +1,179,648 B | as above, plus `bitflags` |
+| scratch + `tinywasm` 0.10.0 (`std` + `parser`) | 1,622,608 B | +1,187,872 B | 6: `tinywasm`, `tinywasm-parser`, `tinywasm-types`, `wasmparser`, `libm`, `bitflags` |
+| scratch + `makepad-stitch` 0.1.0 | 729,752 B | +295,016 B | 1 — **but it cannot run this module** (below) |
+
+`wasmi` is pure Rust — no C, no JIT, no build script that compiles anything
+— and its source uses `unsafe`. 10.20 MiB is inside VISION's 5–15 MiB.
+
+The alternatives are not credible today. `tinywasm` 0.10.0 is the same size
+and five to six times slower (below); its 0.12 beta needs rustc 1.100. `makepad-stitch`
+0.1.0, the only release on crates.io, panics while compiling `argon2.wasm`;
+its repository head (a875fdb, 2025-11-20) compiles it but exports no way for
+a host import to reach linear memory, which this module's import needs, and
+a git dependency cannot be published. `wasmtime`'s interpreter was not
+measured.
+
+### 24.2 Argon2id under it
+
+34 hashes, five runs each, CPU time (wall is the same; one thread):
+
+| | 34 hashes | per hash | against native |
+|---|---|---|---|
+| native Rust (`argon2` 0.5, no SIMD) | 46–51 ms | 1.4–1.5 ms | 1× |
+| `wasmi` 2.0.6, scratch binary | 758–844 ms (median 776) | 22–25 ms | about 15× |
+| `wasmi` 2.0.6, linked into the frot copy | 682–751 ms (median 698) | 20–22 ms | about 14× |
+| `tinywasm` 0.10.0 | 4,054–4,819 ms | 119–142 ms | about 85× |
+
+Load and instantiate under `wasmi`: 0.35 ms. The first hash costs about 36 ms
+(functions are translated on first call). Linear memory stayed at its initial
+256 pages (16 MiB): the module's `emscripten_resize_heap` import was called
+**0** times. Its other import, `emscripten_memcpy_big`, was called **209,542
+times** (6,163 per hash, 1,024 bytes each) — in the runners a Rust closure;
+in a real build each is a call from the interpreter into a page function
+(`HEAPU8.copyWithin(dest, src, src + num)`). That many calls of exactly that
+function took **44 ms** in frot's engine today (measured with the stock
+release binary); the crossing from the interpreter into the engine is on top
+and was not measured. So: **about 0.75–0.9 s of CPU for a full answer set**.
+Firefox 153 on the same machine fetched the module at 2.7 s and started its
+answer POST at 3.1 s, so all its hashing fits in 0.4 s (`bl-2b33`).
+
+### 24.3 The JavaScript surface the loader needs (read, not built)
+
+Read from the page's own scripts as captured 2026-12-18: the Emscripten
+loader (15 KB) and the `argon2-browser` library inside the page's bundle.
+
+- `typeof WebAssembly === "object"` — else the loader aborts with `no native
+  wasm support detected`.
+- `new WebAssembly.Memory({initial: 512, maximum: 32767})` — the library
+  constructs it and hands it to the loader. The module imports no memory, so
+  the object is never used, but the constructor must work.
+- `WebAssembly.instantiate(bytes, {a: {a: fn, b: fn}})` with a `Uint8Array`,
+  returning a promise of `{instance, module}`; only `instance.exports` is
+  read. The bytes come from `fetch(url).then(r => r.arrayBuffer())`, cross
+  origin, which frot has. Because the bytes are supplied,
+  `WebAssembly.instantiateStreaming` is never reached.
+- `WebAssembly.RuntimeError` — constructed only when the loader aborts.
+- `instance.exports`: ten functions called with up to 17 numbers and
+  returning a number (`__wasm_call_ctors`, `malloc`, `free`,
+  `argon2_encodedlen`, `argon2_hash_ext`, `argon2_error_message`, and four
+  the page does not call), a **`Memory`** (`c`) and a **`Table`** (`k`, kept,
+  never called at these parameters).
+- `Memory.buffer`: an `ArrayBuffer` that **is** the 16 MiB linear memory, not
+  a copy — the page writes its inputs through `Uint8Array` views of it and
+  reads the hash back through them. `Memory.grow` exists in the loader and
+  was not reached; when it is, the old buffer must detach.
+- Two imports the module calls back: `a.a` (`memcpy_big`, 209,542 calls per
+  answer set) and `a.b` (`resize_heap`, 0 calls).
+- Not needed by this page: `WebAssembly.Module`, `Instance`, `compile`,
+  `validate`, `instantiateStreaming`, `Table`/`Global`/`Tag` constructors.
+- Outside WebAssembly, after the hashes: one JSON `POST` through jQuery's XHR
+  (frot has it), then `location.href = <form action>` when the form's method
+  is `get` — and `form.submit()` when it is not, which frot never performs
+  (`challenge.md` §2).
+
+The hard part is not the list's length. It is the `ArrayBuffer` that aliases
+interpreter memory inside QuickJS, with its lifetime and the 64 MiB engine
+heap limit (§5) to decide, and 200,000 calls from the interpreter back into
+page functions.
+
+### 24.4 The budgets, in numbers
+
+Three things were measured, all CPU, all on this machine:
+
+1. **The page's scripts without any hashing: about 1.4 s.** The four
+   external scripts of the stand-in (150 KB jQuery bundle, 15 KB loader, 4 KB
+   challenge script, 483 KB Akamai sensor), served from loopback to a frot
+   copy with both budgets raised to 60 s, settled after 1.35–1.47 s of
+   process CPU. Stock frot stops at `stopped:"budget"` on the same page, as
+   it does live (`js:{scripts:12, …, stopped:"budget"}`, 2026-12-19). It is a
+   floor: the live page has 12 scripts, 8 of them inline and not captured.
+2. **The hashing: 0.75–0.9 s** (§24.2).
+3. **Network** was not re-measured. `bl-2b33` recorded 0.7 s for the first
+   script alone on a slow uplink and `stopped:"network"` about every other
+   run; the round needs four scripts, the module and two POSTs from two
+   hosts. Firefox took 3.1 s of wall time to the answer POST.
+
+So answering the stand-in costs **about 2.2–2.4 s of CPU** here before the
+listing itself is fetched, against `EXEC_CPU_MS = 1 s` for the whole
+invocation. For eBay to pass, each option of `bl-2b33` would have to be:
+
+- **b1, a challenge round gets its own allowance:** CPU at least 2.4 s on
+  this machine — 5 s to leave a slower host any margin — and network about
+  3 s, for the round only. The page behind it keeps 1 s + 1 s. The worst
+  case of an invocation that meets a challenge goes from about 2 s to about
+  10 s; a page with no declared challenge is unchanged.
+- **b2, raise both for every page:** the two share one allowance, so CPU
+  at least 2.4 s plus whatever the listing needs (unmeasured; 1 s today) —
+  5 s in practice — and network 3–4 s. Every heavy page on the web may then
+  spend 5 s where it spends 1 s now.
+- **b3, leave them:** eBay does not pass, with or without WebAssembly. The
+  page's own scripts use the whole second before the first hash, and the
+  hashing alone would leave 0.1–0.25 s of it.
+
+Both b1 and b2 reverse a standing ruling — VISION's carve-out, *"neither
+bound is ever raised to make a gate pass"*, and §13 OQ-5.
+
+**Still unknown after all of it:** whether Akamai's sensor accepts frot's
+answers, whether the answer POST sets the cookie that earns the round
+(`challenge.md` §12.1), and what the listing page itself needs.
+
+Scratch crates and logs were not kept in the tree; the method above is
+enough to repeat it.
