@@ -5,19 +5,13 @@
 
 use super::firefox_misses;
 
-/// Keys frot answers differently, declared residuals, with what frot answers.
-const DECLARED: [(&str, &str); 1] = [
-    // No end-of-input recovery in an @supports condition (bl-a7ec).
-    ("supportsOpen", "false"),
-];
-
 #[test]
 fn an_unclosed_selector_is_closed_at_its_end_as_in_firefox_153() {
     let wrong = firefox_misses(
         include_str!("selrecover/page.html"),
         include_str!("selrecover/probe.js"),
         include_str!("selrecover/firefox153.json"),
-        &DECLARED,
+        &[],
     );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

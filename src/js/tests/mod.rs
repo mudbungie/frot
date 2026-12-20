@@ -84,6 +84,7 @@ mod slotchange;
 mod srcdoc;
 mod streams;
 mod subtle;
+mod supopen;
 mod template;
 mod title;
 mod traverse;

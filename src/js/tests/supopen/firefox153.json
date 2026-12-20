@@ -1,0 +1,15 @@
+{
+ "andOpen": "true",
+ "bareOpen": "true",
+ "closed": "true",
+ "declOpen": "true",
+ "declStrOpen": "true",
+ "escEnd": "true",
+ "notOpen": "true",
+ "orOpen": "true",
+ "selAttrOpen": "true",
+ "selAttrOpenParen": "false",
+ "selNotOpen": "true",
+ "selOpen": "true",
+ "selStrOpen": "true"
+}

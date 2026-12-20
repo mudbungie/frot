@@ -13,14 +13,17 @@
 //!   balanced (`<general-enclosed>`), which is false;
 //! - keywords are case-insensitive, and an identifier directly followed by `(`
 //!   is a function token — `not(x)` is a function, not a negation;
-//! - an unclosed bracket is closed by the end of the text, as the CSS
-//!   tokenizer closes it.
+//! - a string, `(` or `[` still open where the text ends is closed there, as
+//!   the CSS tokenizer closes it (`selparse::closed`, shared with
+//!   `querySelector`; `selector(a[b` is `selector(a[b])`, `bl-a7ec`).
 //!
 //! A condition that fails to parse is tried once more wrapped in brackets
 //! (CSSOM `supports(conditionText)`), which is how `display: grid` passes.
 
 mod decl;
 mod sel;
+
+use super::selparse::closed;
 
 /// `CSS.supports(property, value)`.
 pub fn declaration(property: &str, value: &str) -> bool {
@@ -32,7 +35,7 @@ pub fn condition(text: &str) -> bool {
     let wrapped = format!("({text})");
     [text, &wrapped]
         .iter()
-        .any(|t| whole(&uncomment(t).chars().collect::<Vec<_>>()) == Some(true))
+        .any(|t| whole(&closed(&uncomment(t)).chars().collect::<Vec<_>>()) == Some(true))
 }
 
 /// `b` read as exactly one condition and nothing else; `None` if it is not.
@@ -71,7 +74,7 @@ fn in_parens(b: &[char], i: usize) -> Option<(bool, usize)> {
     let (name, j) = ident(b, i);
     (b.get(j) == Some(&'(')).then_some(())?;
     let open = j + 1;
-    let (close, end) = block(b, open);
+    let close = block(b, open);
     let inner: String = b[open..close].iter().collect();
     let v = match name.to_ascii_lowercase().as_str() {
         "" => feature(&inner),
@@ -79,7 +82,7 @@ fn in_parens(b: &[char], i: usize) -> Option<(bool, usize)> {
         f @ ("font-format" | "font-tech") => decl::listed(&format!("@{f}"), &inner),
         _ => false,
     };
-    Some((v, end))
+    Some((v, close + 1))
 }
 
 /// What a bracket holds: a nested condition, a declaration, or neither.
@@ -89,20 +92,24 @@ fn feature(inner: &str) -> bool {
 }
 
 /// From just inside an opening bracket at `start`: the index of its closing
-/// bracket (the end of the text if it never closes) and the index past it.
-fn block(b: &[char], start: usize) -> (usize, usize) {
+/// bracket. There always is one — the text was closed ([`closed`]).
+fn block(b: &[char], start: usize) -> usize {
     let mut quoting = crate::css::escape::Quoting::default();
     let mut depth = 0u32;
-    for (k, &c) in b.iter().enumerate().skip(start) {
-        match c {
-            _ if quoting.feed(c) => {}
-            '(' => depth += 1,
-            ')' if depth == 0 => return (k, k + 1),
-            ')' => depth -= 1,
-            _ => {}
+    let closes = |&k: &usize| match b[k] {
+        c if quoting.feed(c) => false,
+        '(' => {
+            depth += 1;
+            false
         }
-    }
-    (b.len(), b.len())
+        ')' if depth == 0 => true,
+        ')' => {
+            depth -= 1;
+            false
+        }
+        _ => false,
+    };
+    (start..b.len()).find(closes).unwrap_or(b.len())
 }
 
 /// The keyword `word` at `i` — an identifier, not a function — and the index

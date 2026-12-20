@@ -38,8 +38,9 @@ pub fn parse_query(list: &str) -> Option<Vec<Selector>> {
 /// still open where the text ends is closed there, innermost first — `a[b` is
 /// `a[b]`, `[x="` is `[x=""]`, `:is([x` is `:is([x])` (measured, Firefox
 /// 153.0esr, `bl-7f00`). A closer that does not close the innermost block is
-/// left to the parser to refuse.
-fn closed(s: &str) -> String {
+/// left to the parser to refuse. An `@supports` condition gets the same
+/// recovery ([`super::supports`], `bl-a7ec`).
+pub(super) fn closed(s: &str) -> String {
     let mut open = Vec::new();
     let mut quoting = Quoting::default();
     for ch in s.chars().filter(|&ch| !quoting.feed(ch)) {

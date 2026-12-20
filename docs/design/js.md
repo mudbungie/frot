@@ -3084,7 +3084,9 @@ syscall, `__frot_css_supports`, and `css/supports.rs` answers:
 2. A condition is parsed by the `<supports-condition>` grammar — `not X`, or
    `X` joined by only `and`s or only `or`s; keywords case-insensitive; an
    identifier directly followed by `(` is a function, so `not(x)` is not a
-   negation; an unclosed bracket is closed by the end of the text. If it does
+   negation; a string, `(` or `[` still open where the text ends is closed
+   there (`selparse::closed`, the recovery a query's selector gets, so
+   `selector(a[b` is true; `bl-a7ec`, probe `js/tests/supopen/`). If it does
    not parse, it is tried once more wrapped in brackets (how `display: grid`
    passes). Anything balanced that is not a condition, a declaration or a
    known function is false (`<general-enclosed>`), and `not` of it is true.
@@ -3433,8 +3435,8 @@ it opens one.
    ends is closed there, so `a[b` is `a[b]` and `[x="` is `[x=""]`, as in
    Firefox (probe `js/tests/selrecover/`). A stylesheet's selectors are not
    closed — a sheet's prelude ends at its `{`. `[x=` closes to `[x=]`, which
-   is no selector, so it throws as in Firefox (`bl-bf71`). Residual: an
-   `@supports` condition has no recovery (`bl-a7ec`). A `\` that ends the text is U+FFFD, so `.a\` is the class
+   is no selector, so it throws as in Firefox (`bl-bf71`). `CSS.supports()`
+   gets the same recovery (`bl-a7ec`, §21). A `\` that ends the text is U+FFFD, so `.a\` is the class
    `a\u{fffd}` (`bl-03e4`; escapes in names: css.md "Names and escapes").
 4. **Reporting.** rquickjs prints a caught engine `Error` as
    `Error: <message>\n<stack>`, but a DOMException is not of the engine's
