@@ -3567,7 +3567,8 @@ Each needs its own ball.
 the recorded Firefox 153.0esr hello byte for byte (§16.7). What a section
 below proposes and what was built differ in three places, each marked where
 it stands: three key shares needed no patch (§16.3), stock rustls is not a
-dev-dependency (§16.4), and the freshness check is `bl-c060` (§16.6).
+dev-dependency (§16.4), and the freshness check asks OSV, not `cargo-audit`
+(§16.6).
 
 **The ruling.** §3.23 measured that Cloudflare challenges frot for its TLS
 ClientHello (the first message a client sends when opening an encrypted
@@ -3962,6 +3963,39 @@ one a month. So: a scheduled job in the fork's repository rebases onto each
 new tag, runs both suites and opens a release; frot bumps. A RustSec
 advisory names `rustls`, not a renamed fork, so frot also needs its own
 tripwire (`bl-c060`): fail when the fork's base is behind upstream.
+
+> **Built 2026-12-21 (`bl-c060`): `make fork-fresh`**
+> (`scripts/fork-fresh.sh`). It reads the fork's version out of `Cargo.lock`
+> — `frot-rustls 0.23.NNSS` sits on rustls `0.23.NN` — and fails when either
+> holds:
+>
+> - **an advisory names that rustls version** — at once. It asks OSV
+>   (`api.osv.dev`, which carries the RustSec database) about
+>   `rustls 0.23.NN`, the name the fork hides.
+> - **upstream has had a newer 0.23.x out for more than 14 days**, counted
+>   from the publication date of the first release after the base, as the
+>   crates.io index gives it. Yanked releases and pre-releases do not count.
+>
+> A fetch that fails or a reply in an unexpected form is "no verdict" (exit
+> 75), never a pass.
+>
+> **Where it runs, and where it does not.** It needs the network, and the
+> gate's builder resolves no names, so it is **not** a step of `make check`
+> and does not block a commit or `bl close`. It runs every day in
+> `.github/workflows/fork-fresh.yml` (a red run there is the alarm) and by
+> hand. That is also the right trigger: frot's tree does not change when
+> upstream publishes, so a gate that only runs on a change would not notice.
+> Inside the gate, offline (`tests/hygiene/fork.rs`): the locked fork version
+> has the readable form and no stock `rustls` is locked beside it; the
+> script's judgement is right on saved replies (current, 14 days behind, 15
+> days behind, named by an advisory, unreadable); and the workflow still
+> calls the target on a schedule.
+>
+> *Not built: `cargo-audit` with the fork mapped to `rustls`,* which the
+> ball also asked for. frot runs no `cargo-audit` anywhere, so there was no
+> audit for the fork to hide from; the OSV question is the same database
+> asked about the one crate whose name changed, with nothing to install.
+> Auditing every dependency is a separate decision.
 
 **Re-pinning to the next ESR** (175, measurable from 2027-06-29, §2):
 

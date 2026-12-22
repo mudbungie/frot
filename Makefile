@@ -1,4 +1,4 @@
-.PHONY: setup build test fmt fmt-check lint cov size leak-scan package posix posix-musl check fidelity-record install-hooks clean
+.PHONY: setup build test fmt fmt-check lint cov size leak-scan package posix posix-musl check fork-fresh fidelity-record install-hooks clean
 
 # The build authority. Every gate step has ONE home here; `make check` is the
 # complete gate and the exact target the noodlezoo builder runs on a staged
@@ -79,6 +79,15 @@ posix-musl:
 # language, ahead of the cargo steps a Rust-less tree would make vacuous), then
 # cheap-to-expensive. This laptop never runs it; the builder does (bl-254b).
 check: size leak-scan fmt-check lint posix cov
+
+# Is the rustls fork frot ships still fresh (scripts/fork-fresh.sh, identity.md
+# §16.6)? Fails when an advisory names the rustls version the fork sits on, or
+# when upstream has had a newer 0.23.x out for more than 14 days. NOT a step of
+# `check`: it asks crates.io and OSV, and the gate's builder resolves no names.
+# It runs daily in .github/workflows/fork-fresh.yml, and here by hand. Its
+# judgement is tested offline, inside the gate (tests/hygiene/fork.rs).
+fork-fresh:
+	scripts/fork-fresh.sh
 
 # Re-record the fidelity oracle's captures (docs/design/fidelity.md): drives a
 # local headless Chrome over tests/fixtures/fidelity/*.html and rewrites the

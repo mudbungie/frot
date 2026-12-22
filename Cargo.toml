@@ -85,6 +85,7 @@ ruzstd = { version = "0.8", default-features = false, features = ["std"] }
 # library name stays `rustls`, so the code reads the same; the version says
 # which upstream it sits on (0.23.4900 = rustls 0.23.49, fork series 00).
 # Upstream fixes arrive by the fork's rebase, not `cargo update` (§6.3, §16.6).
+# `make fork-fresh` fails when the fork falls behind upstream (bl-c060).
 # Kept behind `firefox_tls.rs`; no rustls handshake type leaks past it.
 rustls = { package = "frot-rustls", version = "0.23.4900" }
 webpki-roots = "0.26"

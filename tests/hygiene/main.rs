@@ -29,6 +29,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod fmt;
+mod fork;
 mod licensing;
 mod persona;
 mod size;

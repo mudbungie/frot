@@ -1,0 +1,31 @@
+name: fork-fresh
+
+# The tripwire for frot's rustls fork (identity.md §16.6, bl-c060). frot ships
+# `frot-rustls`; an advisory against `rustls` does not match that name, and a
+# fork gets a fix only when it is rebased. `make fork-fresh` fails when an
+# advisory names the rustls version the fork sits on, or when the fork has been
+# behind upstream's 0.23.x for more than 14 days.
+#
+# It is here, on a clock, and not in the gate, because it needs the network
+# and the gate's builder has none; and because the tree does not change when
+# upstream publishes — only a clock notices. A red run of this workflow is the
+# alarm. It blocks nothing by itself: the remedy is a rebase of the fork, then
+# a version bump here.
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fork-fresh:
+    name: the fork is not behind upstream rustls
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: make fork-fresh

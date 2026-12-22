@@ -26,6 +26,8 @@ Task tracking is `bl` (see `bl --skill`). One agent takes a task all the way thr
 
 The gate judges the **tree**, never the index: every step sweeps `git ls-files`, and the builder's verdict is keyed on the tree hash, so a docs-only commit pays for clippy, the POSIX suite and coverage too — or hits the verdict cache. A gate keyed on the staged set silently skipped on every `bl close`, whose worktree is already committed (bl-0066, bl-a68b).
 
+`make fork-fresh` is deliberately **not** in the gate: it asks crates.io and OSV whether `frot-rustls` (frot's fork of rustls, `docs/design/identity.md` §16.6) is behind upstream or sits on a version an advisory names, and the builder has no network. `.github/workflows/fork-fresh.yml` runs it daily; a red run there means rebase the fork and bump it. Its logic is tested offline in `tests/hygiene/fork.rs`.
+
 ## Build
 
 ```
@@ -36,6 +38,7 @@ make test               # cargo test
 make cov                # cargo llvm-cov, requires 100% lines and regions
 make lint               # cargo clippy with -D warnings
 make build              # release build
+make fork-fresh         # is the rustls fork behind upstream? (network; not in the gate)
 ```
 
 ## Design constraints driving everything
