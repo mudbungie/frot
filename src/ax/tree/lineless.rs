@@ -79,7 +79,7 @@ pub fn kept(doc: &Document, id: NodeId, el: &Element, styles: Option<&Styles>) -
         | Display::TableCell => has_line(doc, id, styles),
         _ => false,
     };
-    let positioned = || styles.is_some_and(|s| s.positioned(id));
+    let positioned = || styles.is_some_and(|s| s.position(id).absolute());
     let authored = || crate::ax::role::explicit(doc, id, el).is_some();
     el.attrs.iter().any(held) || authored() || (el.name != "span" && (positioned() || line()))
 }

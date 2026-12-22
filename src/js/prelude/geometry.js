@@ -128,12 +128,36 @@
     return shape(Object.create(DOMRect.prototype), r[0], r[1], r[2], r[3]);
   };
 
-  function offset(index) {
+  // offsetParent is a query, held nowhere (layout.md §6.1): `null` for a
+  // box-less element, <body>, and an element no ancestor qualifies for.
+  // offsetTop/offsetLeft are the box's origin measured from the offset
+  // parent's — from the viewport's when there is none.
+  function offsetParent(id) {
+    var p = g.__frot_offset_parent(id);
+    return p == null ? null : p;
+  }
+  function size(index) {
     return function () {
       return box(slots(this).id)[index];
     };
   }
-  attrs(H, { offsetTop: offset(1), offsetLeft: offset(0), offsetWidth: offset(2), offsetHeight: offset(3) });
+  function edge(index) {
+    return function () {
+      var id = slots(this).id;
+      var p = offsetParent(id);
+      return box(id)[index] - (p === null ? 0 : box(p)[index]);
+    };
+  }
+  attrs(H, {
+    offsetParent: function () {
+      var p = offsetParent(slots(this).id);
+      return p === null ? null : g.__frot_wrap(p);
+    },
+    offsetTop: edge(1),
+    offsetLeft: edge(0),
+    offsetWidth: size(2),
+    offsetHeight: size(3),
+  });
 
   // --- getComputedStyle ------------------------------------------------------
   // Two interfaces, as on the binary: `CSSStyleDeclaration` holds the generic
@@ -150,7 +174,7 @@
   // can neither list 383 honestly nor pass its four off as that list. `length`
   // is 0 and the indices are absent; `item()` answers "" for every index, which
   // is what a real one answers past its end.
-  var PROPS = { display: 'display', visibility: 'visibility', order: 'order', flexDirection: 'flex-direction' };
+  var PROPS = { display: 'display', visibility: 'visibility', position: 'position', order: 'order', flexDirection: 'flex-direction' };
 
   // The three refusals, message-exact. `%` takes the property name for the two
   // that name it; the cssText setter's message names none, so its phrase has no

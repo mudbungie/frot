@@ -251,8 +251,8 @@ fn query_and_console<'js>(
     Ok(())
 }
 
-/// Geometry syscalls (js.md §8): the box read and the computed-style subset,
-/// both routed through the per-generation [`SharedGeometry`] cache. Each is
+/// Geometry syscalls (js.md §8): the box read, the offset parent and the
+/// computed-style subset, all routed through the per-generation [`SharedGeometry`] cache. Each is
 /// total over any `NodeId` — a box-less node yields the all-zero rect, an
 /// unknown property `""` (the totality tested in `super::geometry::tests`).
 fn geometry<'js>(ctx: &Ctx<'js>, g: &rquickjs::Object<'js>, h: &Host) -> rquickjs::Result<()> {
@@ -260,6 +260,10 @@ fn geometry<'js>(ctx: &Ctx<'js>, g: &rquickjs::Object<'js>, h: &Host) -> rquickj
     bind!(ctx, g, "__frot_rect", {
         let (d, ge) = (doc.clone(), geo.clone());
         move |id: u32| ge.borrow_mut().rect(&d.borrow(), id)
+    });
+    bind!(ctx, g, "__frot_offset_parent", {
+        let (d, ge) = (doc.clone(), geo.clone());
+        move |id: u32| ge.borrow_mut().offset_parent(&d.borrow(), id)
     });
     bind!(ctx, g, "__frot_computed_style", {
         let (d, ge) = (doc.clone(), geo.clone());

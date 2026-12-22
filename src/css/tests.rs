@@ -160,5 +160,36 @@ fn an_out_of_flow_box_is_blockified() {
     let t = Document::parse("<table></table><p style='float:left;position:absolute'></p>");
     let styles = compute(&t);
     assert_eq!(styles.display(t.find_by_tag("table")[0]), Display::Table);
-    assert!(styles.positioned(t.find_by_tag("p")[0]));
+    assert!(styles.position(t.find_by_tag("p")[0]).absolute());
+}
+
+/// `bl-a111`: `position` is a computed keyword, not a lump. A value Firefox
+/// 153 drops as invalid leaves the valid one it would have beaten, `inherit`
+/// is the parent's — for the box's `display` too — and a pseudo-element's
+/// parent is its element.
+#[test]
+fn position_is_computed_and_what_a_box_contains_is_derived() {
+    let doc = Document::parse(
+        "<style>i::before{content:'x';position:inherit}</style>\
+         <div style='position:absolute'><span style='position:inherit'>1</span></div>\
+         <i style='position:fixed;position:bogus'>2</i><b style='will-change:position'>3</b>\
+         <u style='filter:blur(1px);position:sticky'>4</u><s style='transform:scale(2)'>5</s>",
+    );
+    let styles = compute(&doc);
+    let one = |tag: &str| doc.find_by_tag(tag)[0];
+    let got =
+        ["span", "i", "b", "u", "s"].map(|t| (styles.position(one(t)), styles.containing(one(t))));
+    assert_eq!(
+        got,
+        [
+            (Position::Absolute, Containing::Absolute),
+            (Position::Fixed, Containing::Absolute),
+            (Position::Static, Containing::Absolute),
+            (Position::Sticky, Containing::Fixed),
+            (Position::Static, Containing::None),
+        ]
+    );
+    assert_eq!(styles.display(one("span")), Display::Block);
+    assert_eq!(styles.before_display(one("i")), Display::Block);
+    assert!(styles.out_of_flow(one("span")) && !styles.out_of_flow(one("u")));
 }

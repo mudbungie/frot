@@ -103,14 +103,22 @@ impl Geometry {
         vec![r.x, r.y, r.w, r.h]
     }
 
+    /// The offset parent of `id` ([`layout::offset_parent`]) — the
+    /// `__frot_offset_parent` syscall, `None` being `null`.
+    pub(super) fn offset_parent(&mut self, doc: &Document, id: NodeId) -> Option<NodeId> {
+        let c = self.current(doc);
+        layout::offset_parent(doc, &c.styles, &c.layout, id)
+    }
+
     /// A computed value for the js.md §8 subset — `display`, `visibility`,
-    /// `order`, `flex-direction`, exactly what the cascade computes — or `""`
+    /// `position`, `order`, `flex-direction`, exactly what the cascade computes — or `""`
     /// for every other property (no full computed-style set is faked).
     pub(super) fn computed(&mut self, doc: &Document, id: NodeId, prop: &str) -> String {
         let cs = self.current(doc).styles.get(id);
         match prop {
             "display" => display_keyword(cs.display).to_string(),
             "visibility" => visibility_keyword(cs.visibility).to_string(),
+            "position" => cs.position.keyword().to_string(),
             "order" => cs.order.to_string(),
             "flex-direction" => flex_keyword(cs.flex_direction).to_string(),
             _ => String::new(),

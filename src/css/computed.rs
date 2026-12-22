@@ -8,7 +8,7 @@
 use super::content;
 use super::selector::{Pseudo, Specificity};
 use super::transform::TextTransform;
-use super::{ComputedStyle, Display, FlexDirection, Flow, Visibility};
+use super::{ComputedStyle, Containing, Display, FlexDirection, Position, Visibility};
 use crate::dom::Element;
 use crate::tags::is_block;
 
@@ -54,6 +54,7 @@ pub fn reduce(
         el,
         parent.text_transform,
     );
+    let position = Position::of(applied, None, parent.position);
     let display = display(applied, el, js, parent, [shown, hidden]);
     ComputedStyle {
         display,
@@ -63,12 +64,14 @@ pub fn reduce(
         visibility: visibility(applied, parent.visibility),
         before: generated(applied, Pseudo::Before, el),
         after: generated(applied, Pseudo::After, el),
-        before_display: pseudo_display(applied, Pseudo::Before, display),
-        after_display: pseudo_display(applied, Pseudo::After, display),
-        flow: flow(applied, None),
+        before_display: pseudo_display(applied, Pseudo::Before, display, position),
+        after_display: pseudo_display(applied, Pseudo::After, display, position),
+        position,
+        containing: Containing::of(applied, display),
+        floated: floated(applied, None),
         unmarked: super::list::unmarked(applied, parent.unmarked),
         pseudo_out_of_flow: [Pseudo::Before, Pseudo::After]
-            .map(|p| flow(applied, Some(p)) != Flow::In),
+            .map(|p| out_of_flow(applied, Some(p), position)),
         text_transform: transform,
         pseudo_transform: [Pseudo::Before, Pseudo::After]
             .map(|p| transform.pseudo(ranked(applied, Some(p), "text-transform"))),
@@ -134,35 +137,37 @@ fn display(
         None if hidden || closed || (js && el.name == "noscript") => Display::None,
         None => implicit_display(&el.name),
     };
-    display.blockified(flow(applied, None) != Flow::In || parent.items)
+    display.blockified(out_of_flow(applied, None, parent.position) || parent.items)
 }
 
 /// The computed `display` of a pseudo-element's box: its own declaration
 /// (`inherit` is its element's display, `element`), else `inline`;
 /// blockified when the pseudo-element is out of flow or a flex or grid item
 /// of its element (Chrome 158, `bl-da9d`).
-fn pseudo_display(applied: &[Applied], pseudo: Pseudo, element: Display) -> Display {
+fn pseudo_display(
+    applied: &[Applied],
+    pseudo: Pseudo,
+    element: Display,
+    position: Position,
+) -> Display {
     display_winner(applied, Some(pseudo), element)
         .unwrap_or_default()
-        .blockified(flow(applied, Some(pseudo)) != Flow::In || element.has_items())
+        .blockified(out_of_flow(applied, Some(pseudo), position) || element.has_items())
 }
 
-/// How the box stands in flow ([`Flow`]): absolutely positioned (`position:
-/// absolute | fixed`), else floated, else in flow. Measured in Chrome 158
-/// (`bl-346e`): either way out of flow computes `display: block` for a span
-/// and puts it on a line of its own in `innerText`.
-fn flow(applied: &[Applied], pseudo: Option<Pseudo>) -> Flow {
-    let is = |name: &str, values: &[&str]| {
-        winner(applied, pseudo, name)
-            .is_some_and(|v| values.contains(&v.trim().to_ascii_lowercase().as_str()))
-    };
-    if is("position", &["absolute", "fixed"]) {
-        Flow::Positioned
-    } else if is("float", &["left", "right", "inline-start", "inline-end"]) {
-        Flow::Float
-    } else {
-        Flow::In
-    }
+/// Whether the box is out of flow: absolutely positioned or floated;
+/// `inherited` is the `position` of the box's parent — a pseudo-element's is
+/// its element. Measured in Chrome 158 (`bl-346e`): either way computes
+/// `display: block` for a span and puts it on a line of its own in `innerText`.
+fn out_of_flow(applied: &[Applied], pseudo: Option<Pseudo>, inherited: Position) -> bool {
+    Position::of(applied, pseudo, inherited).absolute() || floated(applied, pseudo)
+}
+
+/// Whether the winning `float` floats the box.
+fn floated(applied: &[Applied], pseudo: Option<Pseudo>) -> bool {
+    let sides = ["left", "right", "inline-start", "inline-end"];
+    winner(applied, pseudo, "float")
+        .is_some_and(|v| sides.contains(&v.trim().to_ascii_lowercase().as_str()))
 }
 
 /// UA-implicit `display` when no rule sets it: `datalist`, `area` and `rp` →

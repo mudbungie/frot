@@ -574,7 +574,8 @@ in-flow block/inline so the page still lays out approximately:
 - **Floats** (`float`) — laid out in normal flow; no float shapes, no text wrap
   around them.
 - **Positioning** (`position: absolute|fixed|sticky|relative`) — laid out as
-  `static`; `top/left/right/bottom` and relative offsets ignored.
+  `static`; `top/left/right/bottom` and relative offsets ignored. The computed
+  `position` is known all the same and answers `offsetParent` (§6.1).
 - **CSS Grid** (`display:grid`) — laid out as a block (`inline-grid` as an
   inline-block, §2); its items are blockified, nothing more.
 - **Tables as layout** (`display:table*`, the table sizing algorithm) — coerced
@@ -661,6 +662,100 @@ produce a degraded result that looks complete." For layout the honest posture is
 - We do **not** add an envelope field counting coerced elements — that is
   schema growth for a fact the documented coercion table already makes
   deterministic. (Considered and rejected.)
+
+### 6.1 Offset parents (`bl-a111`, 2026-12-20)
+
+`offsetParent` is the ancestor an element's `offsetTop`/`offsetLeft` are
+measured from. jQuery's `position()`, Popper and scroll helpers walk the chain;
+frot answered `undefined`.
+
+*Positioned*: computed `position` is not `static`.
+*Containing block*: the box an absolutely positioned box would be placed in.
+*Fixed containing block*: the same for a `position: fixed` box — normally the
+viewport, but a transformed or filtered ancestor captures it.
+
+**What it took.** The cascade knew one lumped fact, "absolute or fixed"
+(`Flow::Positioned`), kept only to say a box is out of flow. It could not tell
+`relative` from `static`, so every child of a `position: relative` container
+would have answered `<body>`. The lump is gone, not joined by a second one:
+
+- `ComputedStyle::position` is the computed keyword (`static`, `relative`,
+  `absolute`, `fixed`, `sticky`). "Out of flow" is now derived from it and from
+  `floated` where it is asked (`Styles::out_of_flow`); nothing stores it.
+- `ComputedStyle::containing` is what the properties *other than* `position`
+  make of the box: `None`, `Absolute` or `Fixed` — an ordered scale, "which
+  absolutely positioned descendants this box contains".
+- `Styles::containing(id)` is the whole answer, derived: the larger of that and
+  what `position` gives (`Absolute` for any positioned box).
+- `layout::offset_parent(doc, styles, layout, id)` is a query over the three
+  tables. Nothing about offset parents is stored anywhere.
+
+**The rule, in the order it runs** (`src/layout/offset.rs`):
+
+1. No box (`display: none` on it or an ancestor, `display: contents`, detached,
+   unslotted, the contents of a collapsed `<select>`, `<head>`'s) → `null`.
+2. An HTML `<body>` → `null`.
+3. Climb the shadow-including ancestors — parent, and from a shadow root to its
+   host; a slotted element therefore never sees the shadow tree it is slotted
+   into. The first ancestor **with a box** wins if any of:
+   - it contains what the element would be: `Styles::containing` is at least
+     `Absolute` — or at least `Fixed`, when the element is `position: fixed`;
+   - it is `<body>`, and the element is not `fixed`;
+   - it is an HTML `<td>`, `<th>` or `<table>`, and the element is itself no
+     containing block (`Styles::containing` is `None`).
+4. Nothing won → `null`. That is `<html>`, and a `fixed` box nothing captures.
+
+**What makes a containing block** — every row measured on Firefox 153.0esr
+through `offsetParent`, by which box a child or a `fixed` grandchild reports:
+
+| property | `containing` | on an inline box |
+|---|---|---|
+| `position` not `static` | `Absolute` | yes |
+| `will-change: position` | `Absolute` | yes |
+| `filter`, `-webkit-filter`, `backdrop-filter` not `none`; `will-change` naming `filter` or `backdrop-filter` | `Fixed` | yes |
+| `transform` (`-webkit-`, `-moz-`), `translate`, `rotate`, `scale`, `perspective` (`-webkit-`), `offset-path` not `none` | `Fixed` | no |
+| `transform-style: preserve-3d` (`-webkit-`) | `Fixed` | no |
+| `contain` naming `layout`, `paint`, `strict` or `content` | `Fixed` | no |
+| `content-visibility: auto` or `hidden` | `Fixed` | no |
+| `will-change` naming `transform` (`-webkit-`, `-moz-`), `translate`, `rotate`, `scale`, `perspective`, `offset-path`, `transform-style` or `contain` | `Fixed` | no |
+
+Measured to do nothing: `contain: size | style | inline-size`,
+`container-type`, `opacity`, `overflow`, `isolation`, `mix-blend-mode`,
+`clip-path`, `mask`, `zoom`, `display: flex`, `visibility: hidden`,
+`-webkit-backdrop-filter`, `position: -webkit-sticky`, and `will-change` naming
+`opacity`, `top`, `scroll-position` or `content-visibility`. An identity
+transform (`translateX(0)`) counts; `transform: none` does not. CSS tables
+(`display: table-cell`) are not offset parents; only the three HTML tags are.
+
+**Offsets.** `offsetTop`/`offsetLeft` are the box's origin minus the offset
+parent's origin — the viewport's when it is `null`. `offsetWidth`/`offsetHeight`
+and `getBoundingClientRect` are unchanged. `--out bboxes` is unchanged: no box
+moved.
+
+**What this does not make true.** Layout still *places* nothing by `position`
+(§6): a `relative` box is not shifted, a `sticky` one never sticks, an
+`absolute` or `fixed` box stays in flow at its static position and takes room.
+So the offset parent is Firefox's, and the offset from it is right exactly
+where frot's flow is right. Containing-block *resolution* — placing an absolute
+box inside its containing block — was weighed and left out: it needs `top`,
+`left`, `right`, `bottom`, `width`, `height` and the margins, none of which the
+cascade computes (§6 "Box model"), so there is nothing to place a box *with*.
+It is the box model's ball, not this one's.
+
+Pinned by `src/js/tests/offsetparent/`: Firefox 153.0esr's `offsetParent` for
+317 elements and its `offsetTop`/`offsetLeft` for 196 of them. Declared there,
+not matched:
+
+- An absolutely positioned child of `<html>` (not of `<body>`) answers `null`;
+  Firefox falls back to `<body>`.
+- A value Firefox drops as invalid (`transform: bogus`) still counts for every
+  property but `position`, whose keywords are checked. The cascade resolves no
+  `var()`, so `transform: var(--x)` counts whatever `--x` holds.
+- `inherit` on the properties in the table (not on `position`) computes as off.
+- `<td>`, `<th>` and `<table>` are told by tag alone; Firefox also wants the
+  box to be a table cell or table, so `td { display: block }` is not one there.
+- Offsets inside a table, of an inline box, and of or after an absolutely
+  positioned box differ as §6 says they will.
 
 ## 7. `bboxes` output shape
 

@@ -24,7 +24,10 @@ use crate::dom::{Document, NodeId, NodeKind};
 
 mod flex;
 mod inline;
+mod offset;
 mod select;
+
+pub use offset::offset_parent;
 
 /// Viewport width in px — hard-coded, not configurable (design §4). Load-bearing
 /// once geometry lands (inline line-breaks and block widths derive from it);

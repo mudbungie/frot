@@ -1654,17 +1654,25 @@ that, a page walking any of them read frot's implementation instead.
 ## 8. Geometry reads — the third layout trigger
 
 VISION names JS as the third layout trigger. `offsetWidth`/`offsetHeight`/
-`offsetTop`/`offsetLeft`/`getBoundingClientRect`/`getComputedStyle` route
-through two narrow geometry syscalls — a box read (`__frot_rect`, one `[x,y,w,h]`
-the prelude shapes into every `DOMRect`/`offset*`) and a computed-style read
-(`__frot_computed_style`) — both served from the per-generation cache:
+`offsetTop`/`offsetLeft`/`offsetParent`/`getBoundingClientRect`/`getComputedStyle`
+route through three narrow geometry syscalls — a box read (`__frot_rect`, one
+`[x,y,w,h]` the prelude shapes into every `DOMRect`/`offset*`), the offset
+parent (`__frot_offset_parent`, a node or `null`) and a computed-style read
+(`__frot_computed_style`) — all served from the per-generation cache:
 
 - On demand it computes `Styles` + `Layout` for the **current generation** —
   authored CSS under `--css`, `css::compute_bare` without it (the same rule
   `bboxes` already established) — and caches until the next mutation (§2).
 - `getComputedStyle` exposes only what the cascade actually computes
-  (`display`, `visibility`, the flex reorder keys); unknown properties return
-  `""`. No pretense of a full computed-style set.
+  (`display`, `visibility`, `position`, the flex reorder keys); unknown
+  properties return `""`. No pretense of a full computed-style set.
+- `offsetParent` (`bl-a111`) is Firefox 153's answer, a query held nowhere —
+  the rule, the measured table of what makes a containing block, and what
+  stays different are `layout.md` §6.1. `offsetTop`/`offsetLeft` are measured
+  from it: the box's origin minus the offset parent's, the viewport's when it
+  is `null`. It is an `HTMLElement` accessor (getter only, enumerable,
+  configurable, between `style` and `offsetTop`), so an SVG or MathML element
+  has none, as measured.
 - `clientWidth`/`clientHeight` equal `offsetWidth`/`offsetHeight`: frot's model
   is borderless and scrollbar-less (`layout.md` §6 parses no border/padding), so
   content box == border box. The one exception is the `documentElement`, which

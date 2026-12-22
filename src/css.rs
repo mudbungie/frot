@@ -28,6 +28,7 @@ pub mod media;
 mod nth;
 mod paint;
 mod parse;
+mod position;
 mod pseudo;
 mod query;
 mod quote;
@@ -53,6 +54,7 @@ pub use focus::{
 pub use import::imports;
 pub use lang::{foreign, language};
 pub use paint::Paint;
+pub use position::{Containing, Position};
 pub use query::{matches_any, query_all, UnsupportedSelector};
 pub use quote::Quotes;
 pub(crate) use selparse::split_top;
@@ -70,17 +72,6 @@ pub enum Visibility {
     #[default]
     Visible,
     Hidden,
-}
-
-/// How a box stands in its parent's flow. Absolutely positioned (`position:
-/// absolute | fixed`) wins over a float; `relative` and `sticky` stay in
-/// flow.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Flow {
-    #[default]
-    In,
-    Float,
-    Positioned,
 }
 
 /// Computed `flex-direction` — the flex container's main axis. Only consumed by
@@ -136,10 +127,15 @@ pub struct ComputedStyle {
     pub before_display: Display,
     /// Computed `display` of the `::after` box.
     pub after_display: Display,
-    /// Whether the box is in flow, floated or absolutely positioned. A box
-    /// out of flow is blockified ([`Display::blockified`]) and yet does not
-    /// make its parent's other children block-level.
-    pub flow: Flow,
+    /// Computed `position`. Layout places nothing by it (`layout.md` §6).
+    pub position: Position,
+    /// What the properties other than `position` make the box the containing
+    /// block of ([`Styles::containing`] is the whole answer).
+    pub containing: Containing,
+    /// Computed `float` is not `none`. A box out of flow — floated or
+    /// absolutely positioned — is blockified ([`Display::blockified`]) and
+    /// yet does not make its parent's other children block-level.
+    pub floated: bool,
     /// Computed (inherited) `list-style-type` is `none`: a list-item box
     /// with no marker (`list.rs`).
     pub unmarked: bool,
@@ -261,14 +257,25 @@ impl Styles {
         self.get(id).quoted
     }
 
-    /// Whether `id`'s box is out of flow ([`ComputedStyle::flow`]).
+    /// Whether `id`'s box is out of flow: floated or absolutely positioned.
     pub fn out_of_flow(&self, id: NodeId) -> bool {
-        self.get(id).flow != Flow::In
+        self.get(id).floated || self.position(id).absolute()
     }
 
-    /// Whether `id`'s box is absolutely positioned ([`Flow::Positioned`]).
-    pub fn positioned(&self, id: NodeId) -> bool {
-        self.get(id).flow == Flow::Positioned
+    /// Computed `position` of `id`.
+    pub fn position(&self, id: NodeId) -> Position {
+        self.get(id).position
+    }
+
+    /// Which absolutely positioned descendants `id`'s box would be the
+    /// containing block of: any positioned box holds `absolute` ones, and
+    /// [`ComputedStyle::containing`] says what else it holds.
+    pub fn containing(&self, id: NodeId) -> Containing {
+        let by_position = match self.position(id) {
+            Position::Static => Containing::None,
+            _ => Containing::Absolute,
+        };
+        self.get(id).containing.max(by_position)
     }
 
     /// Whether `id`'s box, as a list item, has a marker

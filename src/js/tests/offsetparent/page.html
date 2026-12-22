@@ -1,0 +1,131 @@
+<!doctype html>
+<html><head id="head"><meta charset="utf-8"><title id="title">offsetParent</title></head>
+<body style="margin:0;font:16px/20px monospace">
+<div id="plain">a <span id="plainspan">b</span></div>
+<div id="nest" style="position:relative"><div id="nestpad">x</div><div id="nestmid"><div id="nestkid">k <b id="nestb">b</b></div></div></div>
+<div id="rel" style="position:relative"><div id="relkid">k</div></div>
+<div id="sticky" style="position:sticky"><div id="stickykid">k</div></div>
+<div id="posupper" style="POSITION: RELATIVE"><div id="posupperkid">k</div></div>
+<div id="posbogus" style="position:bogus"><div id="posboguskid">k</div></div>
+<div id="posrelbogus" style="position:relative;position:bogus"><div id="posrelboguskid">k</div></div>
+<div id="posinitial" style="position:initial"><div id="posinitialkid">k</div></div>
+<div id="posunset" style="position:unset"><div id="posunsetkid">k</div></div>
+<div id="posrevert" style="position:revert"><div id="posrevertkid">k</div></div>
+<div id="poswebkit" style="position:-webkit-sticky"><div id="poswebkitkid">k</div></div>
+<div id="transform" style="transform:translateX(1px)"><div id="transformkid">k</div></div>
+<div id="tfidentity" style="transform:translateX(0)"><div id="tfidentitykid">k</div></div>
+<div id="tfimportant" style="transform:translateX(1px) !important;transform:none"><div id="tfimportantkid">k</div></div>
+<div id="transformnone" style="transform:none"><div id="transformnonekid">k</div></div>
+<div id="tfinitial" style="transform:initial"><div id="tfinitialkid">k</div></div>
+<div id="webkittf" style="-webkit-transform:translateX(1px)"><div id="webkittfkid">k</div></div>
+<div id="moztf" style="-moz-transform:translateX(1px)"><div id="moztfkid">k</div></div>
+<div id="translate" style="translate:1px"><div id="translatekid">k</div></div>
+<div id="translatenone" style="translate:none"><div id="translatenonekid">k</div></div>
+<div id="rotate" style="rotate:1deg"><div id="rotatekid">k</div></div>
+<div id="scale" style="scale:1.01"><div id="scalekid">k</div></div>
+<div id="perspective" style="perspective:100px"><div id="perspectivekid">k</div></div>
+<div id="perspnone" style="perspective:none"><div id="perspnonekid">k</div></div>
+<div id="webkitpersp" style="-webkit-perspective:10px"><div id="webkitperspkid">k</div></div>
+<div id="offsetpath" style="offset-path:path('M0 0L1 1')"><div id="offsetpathkid">k</div></div>
+<div id="offsetray" style="offset-path:ray(45deg)"><div id="offsetraykid">k</div></div>
+<div id="filter" style="filter:blur(0px)"><div id="filterkid">k</div></div>
+<div id="filternone" style="filter:none"><div id="filternonekid">k</div></div>
+<div id="webkitfilter" style="-webkit-filter:blur(1px)"><div id="webkitfilterkid">k</div></div>
+<div id="backdrop" style="backdrop-filter:blur(1px)"><div id="backdropkid">k</div></div>
+<div id="bdnone" style="backdrop-filter:none"><div id="bdnonekid">k</div></div>
+<div id="webkitbackdrop" style="-webkit-backdrop-filter:blur(1px)"><div id="webkitbackdropkid">k</div></div>
+<div id="containlayout" style="contain:layout"><div id="containlayoutkid">k</div></div>
+<div id="containpaint" style="contain:paint"><div id="containpaintkid">k</div></div>
+<div id="containstrict" style="contain:strict;height:20px"><div id="containstrictkid">k</div></div>
+<div id="containcontent" style="contain:content"><div id="containcontentkid">k</div></div>
+<div id="containmulti" style="contain:size PAINT;height:20px"><div id="containmultikid">k</div></div>
+<div id="containsize" style="contain:size;height:20px"><div id="containsizekid">k</div></div>
+<div id="containstyle" style="contain:style"><div id="containstylekid">k</div></div>
+<div id="containinline" style="contain:inline-size"><div id="containinlinekid">k</div></div>
+<div id="containnone" style="contain:none"><div id="containnonekid">k</div></div>
+<div id="cvauto" style="content-visibility:auto"><div id="cvautokid">k</div></div>
+<div id="cvhidden" style="content-visibility:hidden;height:20px"><div id="cvhiddenkid">k</div></div>
+<div id="cvvisible" style="content-visibility:visible"><div id="cvvisiblekid">k</div></div>
+<div id="ts3d" style="transform-style:preserve-3d"><div id="ts3dkid">k</div></div>
+<div id="tsflat" style="transform-style:flat"><div id="tsflatkid">k</div></div>
+<div id="webkitts" style="-webkit-transform-style:preserve-3d"><div id="webkittskid">k</div></div>
+<div id="wctransform" style="will-change:transform"><div id="wctransformkid">k</div></div>
+<div id="wcupper" style="will-change:TRANSFORM"><div id="wcupperkid">k</div></div>
+<div id="wcmulti" style="will-change:opacity, transform"><div id="wcmultikid">k</div></div>
+<div id="wcwebkit" style="will-change:-webkit-transform"><div id="wcwebkitkid">k</div></div>
+<div id="wcmoz" style="will-change:-moz-transform"><div id="wcmozkid">k</div></div>
+<div id="wctranslate" style="will-change:translate"><div id="wctranslatekid">k</div></div>
+<div id="wcrotate" style="will-change:rotate"><div id="wcrotatekid">k</div></div>
+<div id="wcscale" style="will-change:scale"><div id="wcscalekid">k</div></div>
+<div id="wcperspective" style="will-change:perspective"><div id="wcperspectivekid">k</div></div>
+<div id="wcoffset" style="will-change:offset-path"><div id="wcoffsetkid">k</div></div>
+<div id="wcts" style="will-change:transform-style"><div id="wctskid">k</div></div>
+<div id="wccontain" style="will-change:contain"><div id="wccontainkid">k</div></div>
+<div id="wcfilter" style="will-change:filter"><div id="wcfilterkid">k</div></div>
+<div id="wcbackdrop" style="will-change:backdrop-filter"><div id="wcbackdropkid">k</div></div>
+<div id="wcposition" style="will-change:position"><div id="wcpositionkid">k</div></div>
+<div id="wcopacity" style="will-change:opacity"><div id="wcopacitykid">k</div></div>
+<div id="wccv" style="will-change:content-visibility"><div id="wccvkid">k</div></div>
+<div id="wctop" style="will-change:top"><div id="wctopkid">k</div></div>
+<div id="wcscroll" style="will-change:scroll-position"><div id="wcscrollkid">k</div></div>
+<div id="wcauto" style="will-change:auto"><div id="wcautokid">k</div></div>
+<div id="ctsize" style="container-type:size;height:20px"><div id="ctsizekid">k</div></div>
+<div id="ctinline" style="container-type:inline-size"><div id="ctinlinekid">k</div></div>
+<div id="opacity" style="opacity:0.5"><div id="opacitykid">k</div></div>
+<div id="overflow" style="overflow:hidden"><div id="overflowkid">k</div></div>
+<div id="isolation" style="isolation:isolate"><div id="isolationkid">k</div></div>
+<div id="mix" style="mix-blend-mode:multiply"><div id="mixkid">k</div></div>
+<div id="clippath" style="clip-path:inset(0)"><div id="clippathkid">k</div></div>
+<div id="mask" style="mask:linear-gradient(black,black)"><div id="maskkid">k</div></div>
+<div id="zoom" style="zoom:1"><div id="zoomkid">k</div></div>
+<div id="flexc" style="display:flex"><div id="flexckid">k</div></div>
+<div id="hidden" style="visibility:hidden"><div id="hiddenkid">k</div></div>
+<div id="inheritwrap" style="position:relative"><div id="inheritpos" style="position:inherit"><div id="inheritposkid">k</div></div></div>
+<div id="none" style="display:none;position:relative"><div id="nonekid">k</div></div>
+<div id="contents" style="display:contents"><div id="contentskid">k</div></div>
+<div id="relcontents" style="display:contents;position:relative"><div id="relcontentskid">k</div></div>
+<div><span id="irel" style="position:relative">s <b id="irelkid">k</b></span></div>
+<div><span id="isticky" style="position:sticky">s <b id="istickykid">k</b></span></div>
+<div><span id="ifilter" style="filter:blur(0px)">s <b id="ifilterkid">k</b></span></div>
+<div><span id="ibackdrop" style="backdrop-filter:blur(1px)">s <b id="ibackdropkid">k</b></span></div>
+<div><span id="iwcfilter" style="will-change:filter">s <b id="iwcfilterkid">k</b></span></div>
+<div><span id="iwcbackdrop" style="will-change:backdrop-filter">s <b id="iwcbackdropkid">k</b></span></div>
+<div><span id="iwcposition" style="will-change:position">s <b id="iwcpositionkid">k</b></span></div>
+<div><span id="itransform" style="transform:translateX(1px)">s <b id="itransformkid">k</b></span></div>
+<div><span id="itranslate" style="translate:1px">s <b id="itranslatekid">k</b></span></div>
+<div><span id="ipersp" style="perspective:10px">s <b id="iperspkid">k</b></span></div>
+<div><span id="icontain" style="contain:paint">s <b id="icontainkid">k</b></span></div>
+<div><span id="icv" style="content-visibility:auto">s <b id="icvkid">k</b></span></div>
+<div><span id="its" style="transform-style:preserve-3d">s <b id="itskid">k</b></span></div>
+<div><span id="iwctransform" style="will-change:transform">s <b id="iwctransformkid">k</b></span></div>
+<div><span id="iwccontain" style="will-change:contain">s <b id="iwccontainkid">k</b></span></div>
+<div><span id="ioffset" style="offset-path:ray(45deg)">s <b id="ioffsetkid">k</b></span></div>
+<div><span id="ibtransform" style="display:inline-block;transform:translateX(1px)">s <b id="ibtransformkid">k</b></span></div>
+<div id="csstable" style="display:table"><div id="cssrow" style="display:table-row"><div id="csscell" style="display:table-cell">c <u id="csscellu">u</u></div></div></div>
+<div id="host"><span id="slotted">s</span></div>
+<div id="relhost" style="position:relative"><span id="relslotted">s</span></div>
+<div id="deep" style="position:relative"><div id="deephost"><span id="deepslotted">s</span></div></div>
+<div id="unslottedhost"><span id="unslotted">s</span></div>
+<select id="select"><option id="option">o</option></select><script id="script"></script><template id="template"></template>
+<svg id="svg" width="10" height="20" style="display:block"><rect id="rect" width="5" height="5"/></svg>
+<table id="table" style="border-collapse:collapse"><caption id="caption">c</caption><tbody id="tbody"><tr id="tr"><td id="td" style="padding:0">c <u id="tdu">u</u></td><th id="th" style="padding:0">h <u id="thu">u</u></th></tr></tbody></table>
+<table style="border-collapse:collapse"><tr><td style="padding:0"><div id="reltd" style="position:relative">r <i id="reltdkid">k</i></div><div id="tftd" style="transform:translateX(1px)">t</div></td></tr></table>
+<div id="relwrap" style="position:relative"><table id="intable" style="border-collapse:collapse"><tr><td id="intd" style="padding:0"><div id="intdkid">k</div><div id="intdrel" style="position:relative">k</div></td></tr></table></div>
+<table id="reltable" style="position:relative;border-collapse:collapse"><tr id="reltr"><td id="relcell" style="position:relative;padding:0"><b id="relcellb">b</b></td></tr></table>
+<table id="tftable" style="border-collapse:collapse"><tr id="tftr" style="transform:translateX(1px)"><td id="tfcell" style="padding:0"><b id="tfcellb">b</b></td></tr></table>
+<div id="abs" style="position:absolute"><div id="abskid">k</div></div>
+<div id="fixed" style="position:fixed"><div id="fixedkid">k</div></div>
+<table style="border-collapse:collapse"><tr><td style="padding:0"><div id="abstd" style="position:absolute">a</div></td></tr></table>
+<div id="frel" style="position:relative"><div id="frelmid"><div id="frelabs" style="position:absolute">a</div><div id="frelfixed" style="position:fixed">f</div></div></div>
+<div id="fabs2" style="position:sticky"><div id="fabs2mid"><div id="fabs2abs" style="position:absolute">a</div><div id="fabs2fixed" style="position:fixed">f</div></div></div>
+<div id="fwcposition" style="will-change:position"><div id="fwcpositionmid"><div id="fwcpositionabs" style="position:absolute">a</div><div id="fwcpositionfixed" style="position:fixed">f</div></div></div>
+<div id="ftransform" style="transform:translateX(1px)"><div id="ftransformmid"><div id="ftransformabs" style="position:absolute">a</div><div id="ftransformfixed" style="position:fixed">f</div></div></div>
+<div id="ffilter" style="filter:blur(0px)"><div id="ffiltermid"><div id="ffilterabs" style="position:absolute">a</div><div id="ffilterfixed" style="position:fixed">f</div></div></div>
+<div id="fcontain" style="contain:paint"><div id="fcontainmid"><div id="fcontainabs" style="position:absolute">a</div><div id="fcontainfixed" style="position:fixed">f</div></div></div>
+<div id="fcv" style="content-visibility:auto"><div id="fcvmid"><div id="fcvabs" style="position:absolute">a</div><div id="fcvfixed" style="position:fixed">f</div></div></div>
+<div id="fwctransform" style="will-change:transform"><div id="fwctransformmid"><div id="fwctransformabs" style="position:absolute">a</div><div id="fwctransformfixed" style="position:fixed">f</div></div></div>
+<div id="fwcfilter" style="will-change:filter"><div id="fwcfiltermid"><div id="fwcfilterabs" style="position:absolute">a</div><div id="fwcfilterfixed" style="position:fixed">f</div></div></div>
+<div id="fpersp" style="perspective:10px"><div id="fperspmid"><div id="fperspabs" style="position:absolute">a</div><div id="fperspfixed" style="position:fixed">f</div></div></div>
+<div><span id="firel" style="position:relative">s <b id="firelfixed" style="position:fixed">f</b></span></div>
+<div><span id="fifilter" style="filter:blur(0px)">s <b id="fifilterfixed" style="position:fixed">f</b></span></div>
+</body></html>

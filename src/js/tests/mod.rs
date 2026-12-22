@@ -70,6 +70,7 @@ mod netbudget;
 mod newrequired;
 mod nodeiter;
 mod ns;
+mod offsetparent;
 mod perf;
 mod persona_gold;
 mod popattr;
