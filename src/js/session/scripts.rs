@@ -19,7 +19,7 @@ impl Session {
 
     /// [`run_task`](Self::run_task) in a frame's realm, or the top's (`bl-b34e`).
     pub fn run_task_in(&self, realm: Option<usize>, src: &str) -> Result<String, EvalError> {
-        self.engine.eval_in(realm, src, true)
+        self.engine.eval_in(realm, None, src, true)
     }
 
     /// Evaluate one page **classic script** — the element `id`'s — inside the
@@ -32,15 +32,20 @@ impl Session {
     /// budget trip, or a nested evaluation — because the restore is the host's,
     /// not something the script could skip.
     /// `window` is the frame it was inserted into, `None` the top (`bl-b34e`).
+    /// `name` is an external script's own URL — the base its `import()`s
+    /// resolve against (`bl-675a`); an inline script has none.
     pub fn run_script(
         &self,
         window: Option<&Window>,
         id: NodeId,
+        name: Option<&str>,
         src: &str,
     ) -> Result<String, EvalError> {
         let current = window.map_or(&self.current, |w| &w.current);
         let prior = current.replace(Some(id));
-        let out = self.engine.eval_in(window.map(|w| w.realm), src, false);
+        let out = self
+            .engine
+            .eval_in(window.map(|w| w.realm), name, src, false);
         current.set(prior);
         out
     }

@@ -197,19 +197,7 @@ impl Engine {
     /// prelude is written in; page input goes through
     /// [`eval_script`](Self::eval_script) or [`eval_module`](Self::eval_module).
     pub fn eval_armed(&self, src: &str) -> Result<String, EvalError> {
-        self.eval_global(None, src, true)
-    }
-
-    /// [`eval_armed`](Self::eval_armed) (`strict`) or
-    /// [`eval_script`](Self::eval_script) in the frame `realm`'s window, or the
-    /// top's (`bl-b34e`): a script inserted into a frame runs in it.
-    pub fn eval_in(
-        &self,
-        realm: Option<usize>,
-        src: &str,
-        strict: bool,
-    ) -> Result<String, EvalError> {
-        self.eval_global(realm, src, strict)
+        self.eval_in(None, None, src, true)
     }
 
     /// The context `realm` names: a frame's ([`Realms`]), or the top's.
@@ -225,16 +213,22 @@ impl Engine {
     /// on the generated `__sveltekit_*` global its untyped inline script assigns
     /// undeclared). ES modules stay strict by definition ([`eval_module`]).
     pub fn eval_script(&self, src: &str) -> Result<String, EvalError> {
-        self.eval_global(None, src, false)
+        self.eval_in(None, None, src, false)
     }
 
-    /// Global-code eval in the named language mode, draining the microtask queue,
-    /// returning the result coerced to a string. Once the budget has tripped the
-    /// result is [`EvalError::Budget`] regardless of the eval's own outcome — so
-    /// a JS `try/catch` that swallows the interrupt still stops the loop.
-    fn eval_global(
+    /// Global-code eval in the frame `realm`'s window, or the top's (`bl-b34e`):
+    /// [`eval_armed`](Self::eval_armed) when `strict`, else a page classic
+    /// script. `name` is the script's own URL when it has one — an external
+    /// script's — and becomes the file name its functions carry: what a stack
+    /// frame shows and what `import()` resolves against (js.md §4.1, `bl-675a`).
+    /// Drains the microtask queue and returns the result coerced to a string.
+    /// Once the budget has tripped the result is [`EvalError::Budget`] whatever
+    /// the eval's own outcome — a JS `try/catch` that swallows the interrupt
+    /// still stops the loop.
+    pub fn eval_in(
         &self,
         realm: Option<usize>,
+        name: Option<&str>,
         src: &str,
         strict: bool,
     ) -> Result<String, EvalError> {
@@ -247,6 +241,7 @@ impl Engine {
             opts.strict = strict;
             opts.backtrace_barrier = false;
             opts.promise = false;
+            opts.filename = name.map(str::to_string);
             ctx.eval_with_options::<Value, _>(src, opts)
                 .catch(&ctx)
                 .map(|v| coerce_string(&ctx, v))

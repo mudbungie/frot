@@ -19,22 +19,36 @@ use rquickjs::{Ctx, Error, Module, Result};
 use url::Url;
 
 use super::engine::{declare, Engine};
+use super::script::document_base;
 use super::subfetch::{Outcome, SharedSubfetch};
+use super::syscall::SharedDoc;
 
 /// Wire the module loader onto `engine`, resolving and loading through the shared
 /// §6 cache. Called once at [`super::Session`] construction, before any module
-/// evaluates.
-pub fn install(engine: &Engine, subfetch: &SharedSubfetch) {
-    engine.set_loader(SubfetchResolver, SubfetchLoader(subfetch.clone()));
+/// evaluates. `doc` and `page_url` are the document base URL's two facts.
+pub fn install(engine: &Engine, subfetch: &SharedSubfetch, doc: &SharedDoc, page_url: &str) {
+    let resolver = SubfetchResolver {
+        doc: doc.clone(),
+        page_url: page_url.to_string(),
+    };
+    engine.set_loader(resolver, SubfetchLoader(subfetch.clone()));
 }
 
-/// Resolve a module specifier against the importing module's URL (js.md §4.1/§6).
-/// A relative reference (`/`, `./`, `../`) or an absolute-URL specifier joins
-/// against `base` (the entry module's page URL, or a dependency's own resolved
-/// URL — so nested imports chain correctly). A *bare* specifier has no import map
-/// here, so it is unresolvable exactly as in a browser without one, and fails as
-/// a counted §10 error rather than being silently guessed at.
-struct SubfetchResolver;
+/// Resolve a module specifier against the importing script's base URL (js.md
+/// §4.1/§6). A relative reference (`/`, `./`, `../`) or an absolute-URL
+/// specifier joins against `base`, the file name of the code that imports: a
+/// module's URL (an inline one's document base URL, a dependency's own
+/// resolved URL — so nested imports chain correctly) or an external classic
+/// script's. Code with no URL of its own — an inline classic script, an event
+/// handler attribute, `eval` — carries a name that is not a URL, and its
+/// `import()` resolves against the document base URL (`bl-675a`). A *bare*
+/// specifier has no import map here, so it is unresolvable exactly as in a
+/// browser without one, and fails as a counted §10 error rather than being
+/// silently guessed at.
+struct SubfetchResolver {
+    doc: SharedDoc,
+    page_url: String,
+}
 
 impl Resolver for SubfetchResolver {
     fn resolve<'js>(
@@ -52,6 +66,7 @@ impl Resolver for SubfetchResolver {
             ));
         }
         Url::parse(base)
+            .or_else(|_| Url::parse(&document_base(&self.doc.borrow(), &self.page_url)))
             .and_then(|b| b.join(name))
             .map(|u| u.to_string())
             .map_err(|_| Error::new_resolving(base, name))

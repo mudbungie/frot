@@ -500,6 +500,45 @@ during parse. So:
    failed/refused/non-2xx module fetch is likewise one counted error. Module
    evaluation is async by spec — top-level `await` and dynamic `import()` settle
    through the §5 microtask drain / settle loop under the one wall-clock deadline.
+   - **`import()` from classic-script code resolves against that script's base
+     URL (`bl-675a`, 2026-12-21).** In the order it happens: an external classic
+     script is evaluated under its own fetched URL as its file name, so every
+     function it defines carries that URL (a stack frame shows it, as a
+     browser's does); an inline script, an event-handler attribute and the
+     prelude keep the engine's default name, which is not a URL. When `import()`
+     runs, the engine hands the resolver the file name of the calling function.
+     The resolver joins the specifier against that name if it parses as a URL,
+     else against the document base URL (`script::document_base`, the same
+     fact an inline module is named by) — code with no script URL has the
+     document's. A bare specifier is refused as before. Before this, the
+     non-URL name failed even an absolute specifier ("Error resolving module …
+     from 'eval_script'"), and no request was sent. Measured on Firefox
+     153.0esr over a loopback site (page `/p/index.html`, external script
+     `/p/js/ext.js`, every case importing `./m.js`; with `<base href="/b/">`
+     the script's `src` resolves to `/b/js/ext.js`):
+
+     | `import('./m.js')` called from | no `<base>` | `<base href="/b/">` | frot |
+     |---|---|---|---|
+     | inline script: top level, timer callback, listener, handler property, microtask | `/p/m.js` | `/b/m.js` | same |
+     | inline script's function, called by the external script | `/p/m.js` | `/b/m.js` | same |
+     | external script: top level, timer callback, listener, handler property, microtask | `/p/js/m.js` | `/b/js/m.js` | same |
+     | external script's function, called by an inline script | `/p/js/m.js` | `/b/js/m.js` | same |
+     | handler attribute (`onclick="…"`), in markup or set by either script | `/p/m.js` | `/b/m.js` | same |
+     | `eval`, `new Function`, string timer — made by the inline script | `/p/m.js` | `/b/m.js` | same (string timers do not run) |
+     | `eval`, `new Function`, string timer — made by the external script | `/p/js/m.js` | `/b/js/m.js` | **`/p/m.js`, `/b/m.js`** |
+     | `import('/abs/m.js')`, either script | `/abs/m.js` | `/abs/m.js` | same |
+     | `import('bare')`, either script | rejects, `TypeError` | rejects | rejects |
+     | inline script that inserts `<base href="/b/">` (page `/d/`), importing afterwards, also from a later timer | `/d/m.js` | — | **`/b/m.js`** |
+     | the next inline script on that page | `/b/m.js` | — | same |
+
+     So Firefox fixes a script's base URL when the script is prepared, and a
+     function keeps its script's, whoever calls it. Two declared residuals,
+     both in bold above: QuickJS names `eval`/`new Function` code `<input>`
+     rather than after its caller, so from an external script it gets the
+     document's base; and an inline script's base is read when the import
+     runs, not when the script started, so a `<base>` it inserts itself moves
+     its own later imports. The rule is executable:
+     `js::loader::tests::classic`.
    - **Language mode is the script kind's, never the host's (`bl-0679`).** A
      classic script runs **sloppy** unless its own source opts in with a `'use
      strict'` directive, which the parser honours as always; an ES module is

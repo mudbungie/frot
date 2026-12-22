@@ -85,9 +85,10 @@ fn execute(
         Script::Inline {
             module: false,
             body,
-        } => run_script(session, win, id, &body, report),
+        } => run_script(session, win, id, None, &body, report),
         Script::Inline { module: true, body } => {
-            run_module(session, realm, &script::module_base(session), &body, report)
+            let base = script::document_base(&session.document(), session.page_url());
+            run_module(session, realm, &base, &body, report)
         }
     }
 }
@@ -112,7 +113,7 @@ fn run_external(
             "load"
         }
         subfetch::Outcome::Got(f) if f.ok => {
-            run_script(session, win, id, &f.text(), report);
+            run_script(session, win, id, Some(&f.url), &f.text(), report);
             "load"
         }
         // Captured by its spec, so `--js-errors` names which bundle went dark.
@@ -130,14 +131,17 @@ fn run_external(
 /// Evaluate one classic script body under the run's bounds, tallying it (§5).
 /// `id` is the `<script>` element it came from — inline or external, it is what
 /// `document.currentScript` reports for the length of the evaluation (§4.1).
+/// `name` is an external script's fetched URL, which its `import()`s resolve
+/// against; an inline script's resolve against the document base URL.
 fn run_script(
     session: &Session,
     win: Option<&Window>,
     id: NodeId,
+    name: Option<&str>,
     body: &str,
     report: &mut Report,
 ) {
-    tally(session, report, session.run_script(win, id, body));
+    tally(session, report, session.run_script(win, id, name, body));
 }
 
 /// Evaluate one ES module (`name` = its URL, the import base, js.md §4.1) under

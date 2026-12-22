@@ -286,3 +286,15 @@ fn a_banked_deadline_opens_only_what_the_last_window_left() {
     d.arm();
     assert!(d.expired());
 }
+
+#[test]
+fn a_named_script_s_frames_carry_its_name() {
+    // bl-675a: an external classic script is evaluated under its URL, which is
+    // what its stack frames show and its `import()`s resolve against.
+    let engine = Engine::new();
+    let stack = |name| engine.eval_in(None, name, "new Error('x').stack", false);
+    assert!(stack(Some("https://example.com/a.js"))
+        .unwrap()
+        .contains("(https://example.com/a.js:1:"));
+    assert!(stack(None).unwrap().contains("(eval_script:1:"));
+}

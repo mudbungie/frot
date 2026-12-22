@@ -12,8 +12,6 @@ use crate::base;
 use crate::dom::{Document, NodeId, NodeKind};
 use crate::fetch::Intent;
 
-use super::Session;
-
 /// A discovered `<script>`, classified for execution (§4.1). `module` marks a
 /// `type="module"` script: it is evaluated as a real ES module (imports resolve
 /// through the §6 loader) rather than run as a classic script.
@@ -105,13 +103,13 @@ pub(super) fn prepare(
     Some(script)
 }
 
-/// The base an *inline* `type="module"` script's imports resolve against (§4.1):
-/// the document base URL, or the page URL when there is no absolute one to
-/// derive it from. Held in no field — the document is the fact, so it is asked
-/// each time.
-pub(super) fn module_base(session: &Session) -> String {
-    base::base_url(&session.document(), session.page_url())
-        .map_or_else(|| session.page_url().to_string(), |u| u.to_string())
+/// The base the imports of a script with no URL of its own resolve against
+/// (§4.1) — an inline `type="module"` script's, and a classic script's
+/// `import()` (`loader`): the document base URL, or the page URL when there is
+/// no absolute one to derive it from. Held in no field — the document is the
+/// fact, so it is asked each time.
+pub(super) fn document_base(doc: &Document, page_url: &str) -> String {
+    base::base_url(doc, page_url).map_or_else(|| page_url.to_string(), |u| u.to_string())
 }
 
 /// Classify a `<script>` per §4.1, resolving an external `src` against the

@@ -99,7 +99,9 @@ percent-encoding = "2"
 # --js engine (Phase 4). Vendored quickjs-ng C compiled by `cc` with
 # pregenerated bindings — no bindgen, no cmake, no system dep. Kept behind
 # `src/js/engine.rs`; no rquickjs type leaks past that module.
-rquickjs = { version = "0.12", default-features = false, features = ["loader"] }
+# `std` is a feature, not a crate: it is what gives `EvalOptions` the `filename`
+# an external classic script is evaluated under (js.md §4.1, bl-675a).
+rquickjs = { version = "0.12", default-features = false, features = ["loader", "std"] }
 # `CLOCK_THREAD_CPUTIME_ID` for the §5 compute budget (js.md §5, bl-8dc0): the
 # unit of frot's own work is CPU time, and `std` exposes no process/thread CPU
 # clock. Already in the tree transitively under tokio/rustls, so a direct

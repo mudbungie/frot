@@ -133,7 +133,7 @@ impl Session {
         let pending = syscall::Pending::default();
         // The ES-module resolver/loader (js.md §4.1/§6) rides the same §6 cache as
         // fetch/XHR/external-src, installed before any module evaluates.
-        super::loader::install(&engine, &subfetch);
+        super::loader::install(&engine, &subfetch, &doc, &env.url);
         let page_url = env.url.clone();
         syscall::install(
             &engine,
@@ -174,7 +174,7 @@ impl Session {
     }
 
     /// The final page URL — the anchor the document base URL derives from
-    /// ([`script::module_base`], js.md §4.1).
+    /// ([`script::document_base`], js.md §4.1).
     pub(super) fn page_url(&self) -> &str {
         &self.page_url
     }
