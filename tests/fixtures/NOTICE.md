@@ -100,6 +100,7 @@ App code: **MIT** — © 2025 Innei
 | `needs/*.html` | Hand-authored here (`needs/README.md`) | frot's own `MIT OR Apache-2.0` |
 | `fidelity/*.html`, `fidelity/*.css`, `fidelity/*.js` | Hand-authored here, one page per defect class (a `.js` is a script a page loads) (`docs/design/fidelity.md` §4) | frot's own `MIT OR Apache-2.0` |
 | `wasm/*.wat`, `wasm/README.md` | Hand-authored here, one module per interpreter behaviour (`docs/design/js.md` §26) | frot's own `MIT OR Apache-2.0` |
+| `wasm/probe/*.wat` | Hand-authored here: the sources of the modules `src/js/tests/wasm/probe.js` carries as base64 (`wasm/README.md`) | frot's own `MIT OR Apache-2.0` |
 | `wasm/*.hex` | **DERIVED** — each `.wat` assembled by `wat2wasm` and written as hex text (`wasm/README.md`) | frot's own `MIT OR Apache-2.0` |
 | `fidelity/*.json` | **DERIVED** — recorded from the pages above by `scripts/fidelity-record`; the stamp in each names the Chrome version and date | frot's own `MIT OR Apache-2.0` |
 | `fidelity/saved/*.json` | **DERIVED** — recorded the same way from the saved real pages of §4 | the licence of the page each one sits beside (§4) |

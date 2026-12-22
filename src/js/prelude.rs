@@ -53,8 +53,7 @@ pub const SOURCE: &str = concat!(
     include_str!("prelude/attr.js"),
     include_str!("prelude/attrmap.js"),
     // DOMTokenList (bl-3a36): classList/relList as the spec-named interface —
-    // after elem2.js (extends the same Element prototype), before anything reads
-    // classList.
+    // after elem2.js (extends the same Element prototype), before any reader.
     include_str!("prelude/tokenlist.js"),
     "\n",
     include_str!("prelude/geometry.js"),
@@ -79,8 +78,7 @@ pub const SOURCE: &str = concat!(
     // node.js and doc.js call it, so it is in place before any page script.
     include_str!("prelude/adopt.js"),
     "\n",
-    // doc.js (bl-6da7): the `document` object's members, split off elem2.js
-    // on the seam that file already named.
+    // doc.js (bl-6da7): the `document` object's members, split off elem2.js.
     include_str!("prelude/doc.js"),
     "\n",
     // form.js (bl-09c8): document.URL/forms, form owners, form.elements;
@@ -154,8 +152,7 @@ pub const SOURCE: &str = concat!(
     "\n",
     include_str!("prelude/url.js"),
     "\n",
-    // TextEncoder/TextDecoder (bl-53b7): UTF-8 both ways, pure JS over brand.js;
-    // position is free.
+    // TextEncoder/TextDecoder (bl-53b7): UTF-8 both ways; position is free.
     include_str!("prelude/encoding.js"),
     "\n",
     // Blob + blob: URLs (bl-78c5): after encoding.js (its UTF-8 codec) and
@@ -286,6 +283,9 @@ pub const SOURCE: &str = concat!(
     // tasks on loop.js's queue; before frame.js, which takes `__frot_loop`.
     include_str!("prelude/message.js"),
     "\n",
+    include_str!("prelude/wasm.js"), // WebAssembly (js.md §26): values, calls
+    include_str!("prelude/wasmobj.js"), // … Memory, Table, Global
+    include_str!("prelude/wasmmod.js"), // … Module, Instance; before frame.js
     // Iframe windows (bl-54ac, js.md §14): after loop.js, whose agent state it
     // hands every window it opens, and dom.js/elem.js (HTMLIFrameElement).
     include_str!("prelude/frame.js"),

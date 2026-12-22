@@ -7,8 +7,8 @@
 //! rather than exceptions:
 //!
 //! - `compile` → `[handle]`, or `["", why]`;
-//! - `instantiate` → `[["", start]]` then one `[name, kind, handle]` per
-//!   export (`start` is the start function's handle or `""`), or one row
+//! - `instantiate` → `[["", start]]` then one `[name, kind, handle, index]`
+//!   per export (`start` is the start function's handle or `""`), or one row
 //!   `["link", why]`, `["range", ""]` or `["trap", code]`;
 //! - `call`/`resume` → `[0, …results]`, `[1, depth, slot, …args]` (stopped at
 //!   a page function: run it and `resume(depth, [result])`, or `unwind(depth)`
@@ -52,9 +52,10 @@ fn bytes<'a>(view: &'a Bytes<'_>) -> &'a [u8] {
 
 impl<'js> FromJs<'js> for Num {
     fn from_js(_ctx: &Ctx<'js>, value: Value<'js>) -> rquickjs::Result<Self> {
-        Ok(match value.as_big_int() {
-            Some(big) => Num::Big(big.clone().to_i64().unwrap_or_default()),
-            None => Num::Number(value.as_number().unwrap_or(f64::NAN)),
+        Ok(match (value.as_big_int(), value.as_number()) {
+            (Some(big), _) => Num::Big(big.clone().to_i64().unwrap_or_default()),
+            (None, Some(number)) => Num::Number(number),
+            (None, None) => Num::Null,
         })
     }
 }
@@ -64,6 +65,7 @@ impl<'js> IntoJs<'js> for Num {
         match self {
             Num::Number(x) => x.into_js(ctx),
             Num::Big(x) => BigInt::from_i64(ctx.clone(), x).map(BigInt::into_value),
+            Num::Null => Ok(Value::new_null(ctx.clone())),
         }
     }
 }
@@ -85,7 +87,9 @@ fn rows(linked: Result<Linked, Refusal>) -> Vec<Vec<String>> {
         Ok(linked) => {
             let start = linked.start.map_or(String::new(), |h| h.to_string());
             let exports = linked.exports.into_iter();
-            let exports = exports.map(|(name, kind, h)| vec![name, kind.into(), h.to_string()]);
+            let exports = exports.map(|(name, kind, h, index)| {
+                vec![name, kind.into(), h.to_string(), index.to_string()]
+            });
             std::iter::once(vec![String::new(), start])
                 .chain(exports)
                 .collect()
@@ -148,11 +152,12 @@ pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, h: &Host) -> rquickjs::Resu
         let d = door.clone();
         move |depth: u32| d.wasm.borrow_mut().unwind(depth)
     });
-    memory(ctx, g, &door)
+    memory(ctx, g, &door)?;
+    objects::install(ctx, g, &door)
 }
 
 /// The memory syscalls: `memory(initial, maximum)` (`maximum` below zero for
-/// none) answers a handle or −1; `pages`; `grow`, the size before or −1; and
+/// none) answers a handle or −1; `grow`, the size before or −1; and
 /// `buffer`, the `ArrayBuffer` that is the memory (§26.2).
 fn memory<'js>(ctx: &Ctx<'js>, g: &Object<'js>, door: &Door) -> rquickjs::Result<()> {
     bind!(ctx, g, "__frot_wasm_memory", {
@@ -162,10 +167,6 @@ fn memory<'js>(ctx: &Ctx<'js>, g: &Object<'js>, door: &Door) -> rquickjs::Result
             let made = d.enter(&ctx, |w| w.memory_new(initial, maximum));
             made.map_or(-1.0, f64::from)
         }
-    });
-    bind!(ctx, g, "__frot_wasm_pages", {
-        let d = door.clone();
-        move |h: u32| d.wasm.borrow().pages(h) as f64
     });
     bind!(ctx, g, "__frot_wasm_grow", {
         let d = door.clone();
@@ -188,6 +189,8 @@ fn memory<'js>(ctx: &Ctx<'js>, g: &Object<'js>, door: &Door) -> rquickjs::Result
     });
     Ok(())
 }
+
+mod objects;
 
 #[cfg(test)]
 mod tests;

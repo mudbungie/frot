@@ -3,7 +3,6 @@
 use wasmi::errors::HostError;
 use wasmi::{Error, Func, ResumableCall, ResumableCallHostTrap, Val, ValType};
 
-use super::value::typed_all;
 use super::{Num, Wasm, FUEL_SLICE};
 
 /// What a call came to.
@@ -28,7 +27,7 @@ pub enum Step {
 #[derive(Debug)]
 pub(super) struct Asked {
     pub(super) slot: u32,
-    pub(super) args: Vec<Num>,
+    pub(super) args: Vec<Val>,
 }
 
 impl std::fmt::Display for Asked {
@@ -54,13 +53,13 @@ impl Wasm {
     /// The host function that stands for the page function in `slot`.
     pub(super) fn asker(&mut self, slot: u32, ty: wasmi::FuncType) -> Func {
         Func::new(&mut self.store, ty, move |_caller, args, _results| {
-            let args = args.iter().map(Num::from).collect();
+            let args = args.to_vec();
             Err(Error::host(Asked { slot, args }))
         })
     }
 
     /// The function behind handle `f`.
-    fn func(&self, f: u32) -> Func {
+    pub(super) fn func(&self, f: u32) -> Func {
         self.externs[f as usize]
             .into_func()
             .expect("a function handle")
@@ -70,18 +69,14 @@ impl Wasm {
     /// colon — `i` i32, `I` i64, `f` f32, `d` f64, `F` funcref, `r` externref,
     /// `v` v128 — for the prelude to coerce by.
     pub fn signature(&self, f: u32) -> String {
-        let ty = self.func(f).ty(&self.store);
-        let letters = |types: &[wasmi::ValType]| -> String {
-            types.iter().map(|t| super::reflect::letter(*t)).collect()
-        };
-        format!("{}:{}", letters(ty.params()), letters(ty.results()))
+        super::reflect::signature(&self.func(f).ty(&self.store))
     }
 
     /// Call function `f`.
     pub fn call(&mut self, f: u32, args: &[Num]) -> Step {
         let func = self.func(f);
         let ty = func.ty(&self.store);
-        let ins = typed_all(ty.params(), args);
+        let ins = self.vals(ty.params(), args);
         let mut outs = vec![Val::I32(0); ty.results().len()];
         let state = func.call_resumable(&mut self.store, &ins, &mut outs);
         // An import called directly is not a pause inside `wasmi`: it is the
@@ -102,13 +97,14 @@ impl Wasm {
         match self.paused.pop().expect("a paused call") {
             Paused::Inside(call, outs) => {
                 let ty = call.host_func().ty(&self.store);
-                let ins = typed_all(ty.results(), results);
+                let ins = self.vals(ty.results(), results);
                 let mut outs = vec![Val::I32(0); outs];
                 let state = call.resume(&mut self.store, &ins, &mut outs);
                 self.step(state, outs)
             }
             Paused::Itself(types) => {
-                Step::Done(typed_all(&types, results).iter().map(Num::from).collect())
+                let typed = self.vals(&types, results);
+                Step::Done(self.nums(&typed))
             }
         }
     }
@@ -120,7 +116,8 @@ impl Wasm {
     }
 
     /// Record a call stopped at page function `slot`.
-    fn ask(&mut self, slot: u32, args: Vec<Num>, paused: Paused) -> Step {
+    fn ask(&mut self, slot: u32, args: Vec<Val>, paused: Paused) -> Step {
+        let args = self.nums(&args);
         self.paused.push(paused);
         let depth = self.paused.len() as u32 - 1;
         Step::Asked { depth, slot, args }
@@ -134,7 +131,7 @@ impl Wasm {
         loop {
             match state {
                 Ok(ResumableCall::Finished) => {
-                    return Step::Done(outs.iter().map(Num::from).collect());
+                    return Step::Done(self.nums(&outs));
                 }
                 Ok(ResumableCall::HostTrap(call)) => {
                     let asked: &Asked = call.host_error().downcast_ref().expect("an import");

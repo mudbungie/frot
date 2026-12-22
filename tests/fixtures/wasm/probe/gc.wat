@@ -1,0 +1,1 @@
+(module (type $s (struct (field i32))) (func (result (ref $s)) (struct.new $s (i32.const 1))))

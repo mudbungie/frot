@@ -7,6 +7,7 @@ use super::*;
 use crate::js::engine::{Backing, Clock};
 use wasmi::ValType;
 
+mod objects;
 mod start;
 
 const CAP: usize = 64 << 20;
@@ -68,7 +69,7 @@ fn compile_refuses_garbage_with_a_reason() {
 fn a_module_declares_its_imports_exports_and_sections() {
     let (mut w, _) = store();
     let m = w.compile(&fixture("named")).unwrap();
-    assert_eq!(w.imports(m)[0], ["env", "cb", "function"]);
+    assert_eq!(w.imports(m)[0], ["env", "cb", "function", "i:i"]);
     assert_eq!(w.exports(m)[0], ["mem", "memory"]);
     assert_eq!(w.exports(m)[1], ["add", "function"]);
     assert_eq!(w.sections(m, "name").len(), 1);
@@ -84,7 +85,7 @@ fn a_module_declares_its_imports_exports_and_sections() {
         ValType::FuncRef,
         ValType::ExternRef,
     ]
-    .map(reflect::letter)
+    .map(value::letter)
     .iter()
     .collect();
     assert_eq!(kinds, "iIfdvFr");
@@ -105,10 +106,7 @@ fn every_number_type_crosses_both_ways() {
     assert_eq!(done(&mut w, &l, "pair", &[]), [n(7.0), Num::Big(8)]);
     assert_eq!(done(&mut w, &l, "nothing", &[]), []);
     assert_eq!(done(&mut w, &l, "takes", &[n(9.0)]), [n(1.0)]);
-    let Num::Number(null) = done(&mut w, &l, "ref", &[])[0] else {
-        panic!("a reference reads as a number until stage 2")
-    };
-    assert!(null.is_nan());
+    assert_eq!(done(&mut w, &l, "ref", &[]), [Num::Null]);
 }
 
 #[test]
@@ -158,6 +156,26 @@ fn stops_nest_and_a_throwing_page_function_unwinds_them() {
     assert!(w.paused.is_empty());
 }
 
+/// `prelude/wasm.js` words a trap by its code: the codes are `wasmi`'s
+/// discriminants, so an upgrade that moves one fails here.
+#[test]
+fn trap_codes_are_the_ones_the_prelude_words() {
+    use wasmi::TrapCode as T;
+    let codes = [
+        T::UnreachableCodeReached,
+        T::MemoryOutOfBounds,
+        T::TableOutOfBounds,
+        T::IndirectCallToNull,
+        T::IntegerDivisionByZero,
+        T::IntegerOverflow,
+        T::BadConversionToInteger,
+        T::StackOverflow,
+        T::BadSignature,
+    ];
+    let numbers: Vec<u8> = codes.into_iter().map(|code| code as u8).collect();
+    assert_eq!(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+}
+
 #[test]
 fn a_trap_reports_its_code() {
     let (mut w, l, _) = calc();
@@ -180,8 +198,7 @@ fn a_spinning_module_stops_at_the_cpu_budget_and_not_before() {
 fn instantiation_refusals_are_told_apart() {
     let (mut w, _) = store();
     let calc = w.compile(&fixture("calc")).unwrap();
-    // Too few imports, and an import of the wrong kind.
-    assert!(matches!(w.instantiate(calc, &[]), Err(Refusal::Link(_))));
+    // An import of the wrong kind is refused in the interpreter's words.
     let mem = w.memory_new(1, None).unwrap();
     let wrong = w.instantiate(calc, &[f64::from(mem), -1.0]);
     assert!(matches!(wrong, Err(Refusal::Link(_))));
@@ -225,9 +242,9 @@ fn memories_are_charged_to_the_cap() {
     let (mut w, _) = store();
     assert_eq!(w.charged(), 0);
     let m = w.memory_new(1, Some(2)).unwrap();
-    assert_eq!((w.pages(m), w.charged()), (1, 65536));
+    assert_eq!(w.charged(), 65536);
     assert_eq!(w.grow(m, 1), Some(1));
-    assert_eq!((w.pages(m), w.charged()), (2, 131072));
+    assert_eq!(w.charged(), 131072);
     // Past its own maximum; limits that are no memory type; past the cap.
     assert_eq!(w.grow(m, 1), None);
     assert_eq!(w.memory_new(2, Some(1)), None);

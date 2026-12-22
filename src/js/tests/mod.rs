@@ -99,6 +99,7 @@ mod treewalker;
 mod uievent;
 mod untilfound;
 mod usertiming;
+mod wasm;
 mod webkitmatch;
 mod window;
 mod winmembers;

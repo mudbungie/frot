@@ -20,7 +20,9 @@
   // than faked, so feature detection sees what frot can actually do.
   var Headers = iface('Headers', null, function (inst, args) {
     var m = Object.create(null);
+    // HeadersInit: pairs, another Headers, or a record.
     var pairs = args[0] || [];
+    if (!Array.isArray(pairs)) pairs = Object.entries(slots(pairs).m || pairs);
     for (var i = 0; i < pairs.length; i++)
       m[String(pairs[i][0]).toLowerCase()] = pairs[i][1];
     slots(inst).m = m;
@@ -117,7 +119,14 @@
     return new g.TextDecoder().decode(b);
   });
   var Response = iface('Response', null, function (inst, args) {
-    extract(Object.assign(slots(inst), { ok: true, status: 200, statusText: '', url: '' }), args[0]);
+    var init = args[1] || {}, status = init.status === undefined ? 200 : init.status;
+    var st = Object.assign(slots(inst), { ok: status >= 200 && status < 300, status: status,
+      statusText: init.statusText === undefined ? '' : String(init.statusText), url: '' });
+    extract(st, args[0]);
+    // The init's headers, under the Content-Type the body implies if they name none.
+    var implied = st.headers.get('content-type');
+    st.headers = new Headers(init.headers || []);
+    if (implied && !st.headers.has('content-type')) slots(st.headers).m['content-type'] = implied;
   });
   ops(Response.prototype, {
     clone: function clone() {

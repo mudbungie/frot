@@ -84,7 +84,7 @@ impl Aliases {
             let list = self.clone();
             let guarded = move |ctx: Ctx<'js>, this: This<Value<'js>>, args: Rest<Value<'js>>| {
                 if list.holds(&ctx, &this.0) {
-                    let refusal = "can't transfer a WebAssembly.Memory buffer";
+                    let refusal = "cannot transfer WebAssembly/asm.js ArrayBuffer";
                     return Err(Exception::throw_type(&ctx, refusal));
                 }
                 let real = list.0.reals.borrow()[at].clone().restore(&ctx);

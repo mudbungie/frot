@@ -14,6 +14,7 @@
 /// frot does not for this reason (§26.6).
 pub(super) const NAME: &str = "\u{0}start";
 
+const IMPORT: u8 = 2;
 const EXPORT: u8 = 7;
 const START: u8 = 8;
 
@@ -51,23 +52,68 @@ pub(super) fn export(wasm: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The names a module exports, in the order it declares them — the order a
-/// page enumerates them in, which `wasmi` does not keep. For a binary the
+/// One export as a module declares it: its name, and its index in the index
+/// space of its kind (a function's is the name a page sees it under).
+pub(super) type Exported = (String, u32);
+
+/// What a module exports, in the order it declares them — the order a page
+/// enumerates them in, which `wasmi` does not keep. For a binary the
 /// validator has accepted.
-pub(super) fn names(wasm: &[u8]) -> Vec<String> {
+pub(super) fn exports(wasm: &[u8]) -> Vec<Exported> {
     let Some((_, Section(_, body, _))) = find(wasm, EXPORT) else {
         return Vec::new();
     };
     let read = |at| unleb(wasm, at).expect("a validated module");
     let (count, mut at) = read(body);
-    let mut names = Vec::new();
+    let mut exports = Vec::new();
     for _ in 0..count {
         let (len, name) = read(at);
-        names.push(String::from_utf8_lossy(&wasm[name..name + len]).into_owned());
+        let text = String::from_utf8_lossy(&wasm[name..name + len]).into_owned();
         // The kind byte, then the index.
-        at = read(name + len + 1).1;
+        let (index, after) = read(name + len + 1);
+        exports.push((text, index as u32));
+        at = after;
     }
-    names
+    exports
+}
+
+/// For each import as `wasmi` lists it — functions, then tables, memories and
+/// globals — its place in the order the module declares them, which is the
+/// order a page sees and is asked for them in. For a validated binary.
+pub(super) fn imports(wasm: &[u8]) -> Vec<usize> {
+    let Some((_, Section(_, body, _))) = find(wasm, IMPORT) else {
+        return Vec::new();
+    };
+    let read = |at| unleb(wasm, at).expect("a validated module");
+    // Past a number whose value does not matter here, however long.
+    let skip = |at: usize| at + 1 + wasm[at..].iter().take_while(|b| **b & 0x80 != 0).count();
+    // Past limits: a flags byte, a minimum, and a maximum if bit 0 says so.
+    let limits = |at: usize| match wasm[at] & 1 {
+        0 => skip(at + 1),
+        _ => skip(skip(at + 1)),
+    };
+    let (count, mut at) = read(body);
+    let mut kinds = Vec::new();
+    for _ in 0..count {
+        for _ in 0..2 {
+            let (len, name) = read(at);
+            at = name + len;
+        }
+        kinds.push(wasm[at]);
+        // The kind byte, then what it imports: a type index; an element type
+        // and limits; limits; a value type and a mutability.
+        at = match wasm[at] {
+            0 => skip(at + 1),
+            1 => limits(at + 2),
+            2 => limits(at + 1),
+            _ => at + 3,
+        };
+    }
+    // The kind bytes count up in `wasmi`'s order, so a stable sort by kind
+    // is its listing.
+    let mut order: Vec<usize> = (0..kinds.len()).collect();
+    order.sort_by_key(|i| kinds[*i]);
+    order
 }
 
 /// The first section with id `wanted` and the export section before it, if

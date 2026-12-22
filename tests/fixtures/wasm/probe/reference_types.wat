@@ -1,0 +1,1 @@
+(module (table 1 externref) (func (param externref) (result externref) local.get 0))

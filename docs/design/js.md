@@ -4267,7 +4267,7 @@ replay of eBay's captured stand-in (its HTML, four scripts and
   by tail calls the compiler does not eliminate and a long loop overflows the
   native stack (met in the first test run).
 - **Shape.** `src/js/wasm.rs` is the only file that names `wasmi`; the
-  syscalls (`src/js/syscall/wasm.rs`, fourteen `__frot_wasm_*` names) pass
+  syscalls (`src/js/syscall/wasm.rs`, fourteen `__frot_wasm_*` names; twenty-three since stage 2, §26.12) pass
   numbers and bytes. Handles are indices into one list of wasm objects; one
   object has one handle however often it is exported, which is what makes
   `a.exports.mem === b.exports.mem` possible in stage 2.
@@ -4281,4 +4281,52 @@ replay of eBay's captured stand-in (its HTML, four scripts and
   does not fit (`LinkError`), a memory or table past the cap (`RangeError`),
   an out-of-bounds data or element segment (`RuntimeError`).
 - **Not in stage 1:** the `WebAssembly` global, table and global objects,
-  reference values (a reference crosses as a placeholder), trap messages.
+  reference values (a reference crosses as a placeholder), trap messages —
+  §26.12.
+
+### 26.12 As built: stage 2 (`bl-62f0`)
+
+The `WebAssembly` global: `src/js/prelude/wasm.js` (values, the call loop,
+the three error types), `wasmobj.js` (`Memory`, `Table`, `Global`),
+`wasmmod.js` (`Module`, `Instance`, the five entry points).
+
+- **Pinned.** `src/js/tests/wasm/probe.js` was run on Firefox 153.0esr and
+  its 338 answers kept (`firefox153.json`); `src/js/tests/wasm.rs` runs the
+  same probe in frot. 313 agree. The 25 that differ are each written in that
+  test with what frot answers instead: the six absent members and the
+  namespace key order they change (`Tag`, `Exception`, `JSTag`, `promising`,
+  `Suspending`, `SuspendError`); `Memory.prototype.toResizableBuffer` /
+  `toFixedLengthBuffer`; seven proposals that do not validate (exceptions,
+  exnref, function references, GC, SIMD, relaxed SIMD, threads); a shared
+  memory; two `CompileError` texts; `Module`'s own-key order (a JavaScript
+  function's `prototype` cannot follow properties defined after it); and
+  three engine wordings (`not a constructor`, the read-only message's quote
+  marks, an error's own property names).
+- **The syscalls are not on the window.** They trust the handles they are
+  given, so `wasm.js` takes every `__frot_wasm_*` off the global object as
+  it loads and the three files share them in a closure. A page cannot call
+  one. (Stage 1 left them reachable; nothing shipped in between.)
+- **References.** Rust still holds no JavaScript value: a `funcref` crosses
+  as the function's handle, an `externref` as an id the prelude gives the
+  value (one id per value, one store entry per id), a null as `null`.
+- **Import order.** `wasmi` lists imports by kind; a page reads
+  `Module.imports()` and is asked for its import object's members in declared
+  order, so that order is read from the binary's import section at compile
+  time, as export order already was.
+- **Link errors** an import can earn by its type are Firefox's, checked
+  before `wasmi` is asked: `imported function 'env.f' signature mismatch`,
+  `imported global mutability mismatch`, `imported global type mismatch`,
+  `imported Memory with incompatible size`, `imported Table with incompatible
+  size`. The two `… with incompatible maximum size` texts are SpiderMonkey's
+  message for that case, not measured here.
+- **When the asynchronous entry points settle.** Measured: `micro, timer,
+  compile, wasm` — a `compile()` settles after a zero timer set in the same
+  turn, an `instantiate()` begun before it settles after it. frot reproduces
+  the order with two and three task hops.
+- **`Response` and `Headers` init.** `new Response(body, {status, statusText,
+  headers})` was ignoring its second argument, and `Headers` took only a list
+  of pairs; `instantiateStreaming` reads both, so both now honour them. What
+  Firefox refuses there (a status out of range, a forbidden header name) is
+  not measured: `bl-a2ec`.
+- **The transfer guard's message** is Firefox's: `cannot transfer
+  WebAssembly/asm.js ArrayBuffer`.

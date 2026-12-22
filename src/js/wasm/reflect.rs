@@ -1,19 +1,30 @@
 //! What a module declares: its imports, exports and custom sections.
 
-use wasmi::{ExternType, ValType};
+use wasmi::{ExternType, FuncType, ValType};
+
+use super::value::letter;
 
 use super::Wasm;
 
-/// One letter per value type (the alphabet of [`Wasm::signature`]).
-pub(super) fn letter(ty: ValType) -> char {
+/// A function type as [`Wasm::signature`] writes it.
+pub(super) fn signature(ty: &FuncType) -> String {
+    let letters = |types: &[ValType]| -> String { types.iter().map(|t| letter(*t)).collect() };
+    format!("{}:{}", letters(ty.params()), letters(ty.results()))
+}
+
+/// What the prelude must know of an import's type to link it: a function's
+/// signature, a global's letter and mutability (`1` or `0`), else nothing.
+fn detail(ty: &ExternType) -> String {
     match ty {
-        ValType::I32 => 'i',
-        ValType::I64 => 'I',
-        ValType::F32 => 'f',
-        ValType::F64 => 'd',
-        ValType::V128 => 'v',
-        ValType::FuncRef => 'F',
-        ValType::ExternRef => 'r',
+        ExternType::Func(ty) => signature(ty),
+        ExternType::Global(ty) => {
+            format!(
+                "{}{}",
+                letter(ty.content()),
+                u8::from(ty.mutability().is_mut())
+            )
+        }
+        _ => String::new(),
     }
 }
 
@@ -28,28 +39,31 @@ pub(super) fn kind(ty: &ExternType) -> &'static str {
 }
 
 impl Wasm {
-    /// Module `m`'s imports, in order: `[module, name, kind]`.
+    /// Module `m`'s imports, in order: `[module, name, kind, type]`.
     pub fn imports(&self, m: u32) -> Vec<Vec<String>> {
-        let (module, _) = &self.modules[m as usize];
-        module
-            .imports()
-            .map(|i| vec![i.module().into(), i.name().into(), kind(i.ty()).into()])
-            .collect()
+        let compiled = &self.modules[m as usize];
+        let mut rows = vec![Vec::new(); compiled.imports.len()];
+        for (import, place) in compiled.module.imports().zip(&compiled.imports) {
+            let (module, name) = (import.module().into(), import.name().into());
+            rows[*place] = vec![module, name, kind(import.ty()).into(), detail(import.ty())];
+        }
+        rows
     }
 
     /// Module `m`'s exports, in order: `[name, kind]`.
     pub fn exports(&self, m: u32) -> Vec<Vec<String>> {
-        let (module, names) = &self.modules[m as usize];
-        let kind = |name: &String| kind(&module.get_export(name).expect("a declared export"));
-        names
-            .iter()
-            .map(|n| vec![n.clone(), kind(n).into()])
-            .collect()
+        let (module, exports) = (
+            &self.modules[m as usize].module,
+            &self.modules[m as usize].exports,
+        );
+        let kind = |name: &str| kind(&module.get_export(name).expect("a declared export"));
+        let row = |(name, _): &(String, u32)| vec![name.clone(), kind(name).into()];
+        exports.iter().map(row).collect()
     }
 
     /// The contents of module `m`'s custom sections called `name`.
     pub fn sections(&self, m: u32, name: &str) -> Vec<Vec<u8>> {
-        let (module, _) = &self.modules[m as usize];
+        let module = &self.modules[m as usize].module;
         module
             .custom_sections()
             .filter(|s| s.name() == name)

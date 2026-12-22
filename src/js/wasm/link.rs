@@ -3,7 +3,7 @@
 use wasmi::errors::{ErrorKind, InstantiationError};
 use wasmi::{Error, Extern, Instance, TrapCode};
 
-use super::{reflect, start, Wasm};
+use super::{fit, reflect, start, Wasm};
 
 /// Why a module did not instantiate, as the JavaScript API tells them apart.
 #[derive(Debug, PartialEq)]
@@ -16,9 +16,10 @@ pub enum Refusal {
     Trap(u8),
 }
 
-/// An instance's exports — `(name, kind, handle)` — and its start function.
+/// An instance's exports — `(name, kind, handle, index)`, the index the
+/// export's own in its kind's index space — and its start function.
 pub struct Linked {
-    pub exports: Vec<(String, &'static str, u32)>,
+    pub exports: Vec<(String, &'static str, u32, u32)>,
     pub start: Option<u32>,
 }
 
@@ -35,20 +36,31 @@ impl Wasm {
         handle
     }
 
-    /// Instantiate module `m`. `imports` has one number per declared import:
+    /// Instantiate module `m`. `imports` has one number per import, in the
+    /// order the module declares them:
     /// a handle (zero or more) for a wasm object the page passed, or `-(slot +
     /// 1)` for a page function, which becomes a stop at `slot` (§26.3).
     pub fn instantiate(&mut self, m: u32, imports: &[f64]) -> Result<Linked, Refusal> {
-        let (module, names) = self.modules[m as usize].clone();
-        let wanted: Vec<_> = module.imports().map(|i| i.ty().clone()).collect();
+        let compiled = self.modules[m as usize].clone();
+        let (module, declared) = (compiled.module, compiled.exports);
         let mut given = Vec::new();
-        for (ty, import) in wanted.iter().zip(imports) {
-            given.push(match ty.func() {
-                Some(ty) if *import < 0.0 => {
+        for (wanted, place) in module.imports().zip(&compiled.imports) {
+            let import = imports[*place];
+            let object = match wanted.ty().func() {
+                Some(ty) if import < 0.0 => {
                     Extern::Func(self.asker((-import - 1.0) as u32, ty.clone()))
                 }
-                _ => self.externs[*import as usize],
-            });
+                _ => self.externs[import as usize],
+            };
+            given.push(object);
+        }
+        // The first misfit in the order the module declares its imports.
+        let fits = module.imports().zip(&given).zip(&compiled.imports);
+        let misfits = fits.filter_map(|((wanted, object), place)| {
+            Some((place, fit::misfit(&self.store, &wanted, object)?))
+        });
+        if let Some((_, why)) = misfits.min_by_key(|(place, _)| **place) {
+            return Err(Refusal::Link(why));
         }
         let instance = Instance::new(&mut self.store, &module, &given).map_err(refusal)?;
         let handle = |wasm: &mut Self, name: &str| {
@@ -58,13 +70,13 @@ impl Wasm {
         };
         // A page's own export of the private name means no rewrite happened:
         // a rewritten module with one would not have compiled (`start`).
-        let start = match names.iter().any(|n| n == start::NAME) {
+        let start = match declared.iter().any(|(n, _)| n == start::NAME) {
             true => None,
             false => handle(self, start::NAME).map(|(_, h)| h),
         };
-        let exports = names.into_iter().map(|name| {
+        let exports = declared.into_iter().map(|(name, index)| {
             let (kind, h) = handle(self, &name).expect("a declared export");
-            (name, kind, h)
+            (name, kind, h, index)
         });
         let linked = Linked {
             exports: exports.collect(),

@@ -26,13 +26,15 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use wasmi::{CompilationMode, Config, Engine, Extern, Module, Store};
+use wasmi::{CompilationMode, Config, Engine, Extern, ExternRef, Module, Store};
 
 use super::engine::Deadline;
 
 mod charge;
+mod fit;
 mod link;
 mod memory;
+mod objects;
 mod reflect;
 mod run;
 mod start;
@@ -49,19 +51,32 @@ pub use view::View;
 /// machine, so a module overruns the budget by at most that.
 const FUEL_SLICE: u64 = 1_000_000;
 
+/// A compiled module, and what its binary alone says of it.
+#[derive(Clone)]
+struct Compiled {
+    module: Module,
+    /// What it exports, in declared order.
+    exports: Vec<start::Exported>,
+    /// For each import as `wasmi` lists it, its place in declared order.
+    imports: Vec<usize>,
+}
+
 /// The engine's one store, shared by the syscall closures of every window.
 pub type SharedWasm = Rc<RefCell<Wasm>>;
 
 /// Everything WebAssembly an invocation holds.
 pub struct Wasm {
     store: Store<charge::Charge>,
-    /// Each compiled module, and the names it exports in declared order.
-    modules: Vec<(Module, Vec<String>)>,
+    /// Each compiled module, and what it exports in declared order.
+    modules: Vec<Compiled>,
     /// Every wasm object a script holds; a handle is an index here.
     externs: Vec<Extern>,
     /// A wasm object's identity → its handle, so one object is one handle
     /// however many times it is exported (`link::Wasm::intern`).
     ids: HashMap<String, u32>,
+    /// The external reference standing for each of the prelude's values, by
+    /// the id the prelude gave it (`value::Wasm::reference`).
+    outside: HashMap<u32, ExternRef>,
     /// Calls stopped at an import, innermost last.
     paused: Vec<run::Paused>,
     cpu: Deadline,
@@ -80,6 +95,7 @@ impl Wasm {
             modules: Vec::new(),
             externs: Vec::new(),
             ids: HashMap::new(),
+            outside: HashMap::new(),
             paused: Vec::new(),
             cpu,
         }
@@ -101,7 +117,13 @@ impl Wasm {
         let exported = start::export(bytes);
         let compiled = exported.as_deref().unwrap_or(bytes);
         let module = Module::new(self.store.engine(), compiled).map_err(|e| e.to_string())?;
-        self.modules.push((module, start::names(bytes)));
+        let (exports, imports) = (start::exports(bytes), start::imports(bytes));
+        let compiled = Compiled {
+            module,
+            exports,
+            imports,
+        };
+        self.modules.push(compiled);
         Ok(self.modules.len() as u32 - 1)
     }
 

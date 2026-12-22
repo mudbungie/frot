@@ -1,6 +1,7 @@
-//! The WebAssembly syscalls driven raw, as `syscall/tests.rs` drives the rest:
-//! the binding layer is covered here, the page-facing API by the prelude's
-//! tests.
+//! The WebAssembly syscalls, driven through the API the prelude builds on
+//! them — the only way to one: the prelude takes them off the window
+//! (`prelude/wasm.js`). What Firefox answers is `js/tests/wasm.rs`'s; here is
+//! what a probe cannot show — the budget, the heap, the aliased buffer.
 
 use std::time::Duration;
 
@@ -36,14 +37,13 @@ fn sess() -> Session {
     sess_on(Deadline::compute())
 }
 
-/// `globalThis.<name>` = fixture `name` compiled; `<name>_x` = its exports by
-/// name once instantiated with `imports`.
+/// `globalThis.<name>` = the exports of fixture `name`, instantiated with
+/// the import object `imports`.
 fn load(s: &Session, name: &str, imports: &str) {
     let bytes = fixture(name);
     s.eval(&format!(
-        "globalThis.{name} = +__frot_wasm_compile(new Uint8Array({bytes:?}))[0];\
-         globalThis.{name}_rows = __frot_wasm_instantiate({name}, {imports});\
-         globalThis.{name}_x = Object.fromEntries({name}_rows.slice(1).map(r => [r[0], +r[2]]));"
+        "globalThis.{name}_m = new WebAssembly.Module(new Uint8Array({bytes:?}));\
+         globalThis.{name} = new WebAssembly.Instance({name}_m, {imports}).exports;"
     ))
     .unwrap();
 }
@@ -55,6 +55,23 @@ fn json(s: &Session, src: &str) -> String {
     .unwrap()
 }
 
+/// What evaluating `src` throws, as `Name: message`.
+fn thrown(s: &Session, src: &str) -> String {
+    let caught = format!(
+        "(() => {{ try {{ {src} }} catch (e) {{ return e.constructor.name + ': ' + e.message }} }})()"
+    );
+    s.eval(&caught).unwrap()
+}
+
+const CALC: &str = "{ env: { cb: x => x * 2, note() {} } }";
+
+#[test]
+fn no_syscall_is_left_on_the_window() {
+    let s = sess();
+    let left = "Object.getOwnPropertyNames(globalThis).filter(k => k.startsWith('__frot_wasm'))";
+    assert_eq!(json(&s, left), "[]");
+}
+
 #[test]
 fn a_module_is_validated_compiled_and_described() {
     let s = sess();
@@ -64,111 +81,120 @@ fn a_module_is_validated_compiled_and_described() {
     assert_eq!(
         json(
             &s,
-            "[__frot_wasm_validate(b), __frot_wasm_validate(new Uint8Array(4))]"
+            "[WebAssembly.validate(b), WebAssembly.validate(new Uint8Array(4))]"
         ),
         "[true,false]"
     );
-    assert_eq!(json(&s, "__frot_wasm_compile(b)"), r#"["0"]"#);
-    let refused = json(&s, "__frot_wasm_compile(new Uint8Array(4))");
-    assert!(
-        refused.starts_with(r#"["","#) && refused.contains("magic"),
-        "{refused}"
+    s.eval("globalThis.m = new WebAssembly.Module(b)").unwrap();
+    // The validator's own words, for any refusal but the magic number.
+    let refused = thrown(
+        &s,
+        "new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 9, 0, 0, 0]))",
+    );
+    assert!(refused.starts_with("CompileError: "), "{refused}");
+    assert_eq!(
+        json(&s, "WebAssembly.Module.imports(m)[1]"),
+        r#"{"module":"env","name":"note","kind":"function"}"#
     );
     assert_eq!(
-        json(&s, "__frot_wasm_imports(0)[1]"),
-        r#"["env","note","function"]"#
+        json(&s, "WebAssembly.Module.exports(m)[0]"),
+        r#"{"name":"mem","kind":"memory"}"#
     );
-    assert_eq!(json(&s, "__frot_wasm_exports(0)[0]"), r#"["mem","memory"]"#);
-    assert_eq!(json(&s, "__frot_wasm_sections(0, 'name').length"), "1");
+    let sections = "WebAssembly.Module.customSections(m, 'name')";
     assert_eq!(
-        json(&s, "__frot_wasm_sections(0, 'name')[0].length > 9"),
-        "true"
+        json(
+            &s,
+            &format!("[{sections}.length, {sections}[0].byteLength > 9]")
+        ),
+        "[1,true]"
     );
     // A detached view has no bytes: not a module.
     s.eval("b.buffer.transfer()").unwrap();
-    assert_eq!(json(&s, "__frot_wasm_validate(b)"), "false");
+    assert_eq!(json(&s, "WebAssembly.validate(b)"), "false");
 }
 
 #[test]
 fn instantiation_answers_exports_or_the_refusal() {
     let s = sess();
-    load(&s, "calc", "[-1, -2]");
+    load(&s, "calc", CALC);
     assert_eq!(
-        json(&s, "calc_rows.slice(0, 3)"),
-        r#"[["",""],["mem","memory","0"],["add","function","1"]]"#
+        json(
+            &s,
+            "Object.keys(calc).slice(0, 2).map(k => [k, typeof calc[k], calc[k].name])"
+        ),
+        r#"[["mem","object",null],["add","function","2"]]"#
     );
-    load(&s, "start", "[-1]");
+    // A start function runs, and its private export never shows.
+    s.eval("globalThis.seen = []").unwrap();
+    load(&s, "start", "{ env: { cb: x => (seen.push(x), x) } }");
     assert_eq!(
-        json(&s, "start_rows"),
-        r#"[["","16"],["seen","function","17"]]"#
+        json(&s, "[seen.length, Object.keys(start)]"),
+        r#"[1,["seen"]]"#
     );
-    load(&s, "huge", "[]");
-    assert_eq!(json(&s, "huge_rows"), r#"[["range",""]]"#);
-    load(&s, "oob", "[]");
-    assert_eq!(json(&s, "oob_rows[0][0]"), r#""trap""#);
+    let made = |name: &str, imports: &str| {
+        let bytes = fixture(name);
+        let module = format!("new WebAssembly.Module(new Uint8Array({bytes:?}))");
+        thrown(
+            &s,
+            &format!("new WebAssembly.Instance({module}, {imports})"),
+        )
+    };
+    assert!(made("huge", "{}").starts_with("RangeError: "));
+    assert_eq!(made("oob", "{}"), "RuntimeError: index out of bounds");
+    let f = "{ env: { f: calc.wide, m: calc.mem } }";
     assert_eq!(
-        json(&s, "__frot_wasm_instantiate(calc, [])[0][0]"),
-        r#""link""#
+        made("wants", f),
+        "LinkError: imported function 'env.f' signature mismatch"
     );
 }
 
 #[test]
 fn a_call_answers_results_a_stop_or_a_trap() {
     let s = sess();
-    load(&s, "calc", "[-1, -2]");
-    assert_eq!(json(&s, "__frot_wasm_signature(calc_x.wide)"), r#""I:I""#);
-    assert_eq!(json(&s, "__frot_wasm_call(calc_x.add, [2, 3])"), "[0,5]");
+    load(&s, "calc", "{ env: { cb: x => hook(x), note() {} } }");
+    s.eval("globalThis.hook = x => x * 2").unwrap();
+    assert_eq!(json(&s, "[calc.add(2, 3), calc.wide(41n)]"), r#"[5,"42n"]"#);
+    assert_eq!(json(&s, "calc.via(5)"), "11");
+    // A page function that calls back in, and one that throws from two
+    // calls deep: both stopped calls are abandoned, and the next is clean.
+    let deep =
+        "globalThis.hook = x => { if (x === 6) throw new RangeError('no'); return calc.via(6) }";
+    s.eval(deep).unwrap();
+    assert_eq!(thrown(&s, "calc.via(5)"), "RangeError: no");
+    s.eval("globalThis.hook = x => x").unwrap();
+    assert_eq!(json(&s, "calc.via(1)"), "2");
     assert_eq!(
-        json(&s, "__frot_wasm_call(calc_x.wide, [41n])"),
-        r#"[0,"42n"]"#
+        thrown(&s, "calc.boom()"),
+        "RuntimeError: unreachable executed"
     );
-    assert_eq!(json(&s, "__frot_wasm_call(calc_x.via, [5])"), "[1,0,0,5]");
-    assert_eq!(json(&s, "__frot_wasm_call(calc_x.via, [6])"), "[1,1,0,6]");
-    assert_eq!(json(&s, "__frot_wasm_unwind(1)"), "undefined");
-    assert_eq!(json(&s, "__frot_wasm_resume(0, [10])"), "[0,11]");
-    assert_eq!(json(&s, "__frot_wasm_call(calc_x.boom, []).length"), "2");
-    assert_eq!(json(&s, "__frot_wasm_call(calc_x.boom, [])[0]"), "2");
     assert_eq!(row(Step::Budget), [Num::Number(3.0)]);
 }
 
 #[test]
 fn a_spent_budget_inside_a_module_ends_the_run_as_any_script_does() {
     let s = sess_on(Deadline::on(Clock::cpu(), Duration::from_millis(20)));
-    load(&s, "calc", "[-1, -2]");
-    // What the prelude does with a `[3]`: stop where the engine's own
-    // interrupt ends the run.
-    let run = s.eval("if (__frot_wasm_call(calc_x.spin, [])[0] === 3) for (;;) {}");
-    assert!(matches!(run, Err(EvalError::Budget)));
+    load(&s, "calc", CALC);
+    assert!(matches!(s.eval("calc.spin()"), Err(EvalError::Budget)));
 }
 
 #[test]
 fn a_memory_buffer_is_the_memory_until_it_grows() {
     let s = sess();
-    load(&s, "calc", "[-1, -2]");
-    s.eval("globalThis.m = calc_x.mem; globalThis.b = __frot_wasm_buffer(m)")
+    load(&s, "calc", CALC);
+    s.eval("globalThis.m = calc.mem; globalThis.b = m.buffer")
         .unwrap();
-    assert_eq!(
-        json(
-            &s,
-            "[b.byteLength, b === __frot_wasm_buffer(m), __frot_wasm_pages(m)]"
-        ),
-        "[65536,true,1]"
-    );
+    assert_eq!(json(&s, "[b.byteLength, b === m.buffer]"), "[65536,true]");
     // A page write is what the module reads, and the reverse.
-    s.eval("new Uint8Array(b)[5] = 200; __frot_wasm_call(calc_x.poke, [6, 201])")
+    s.eval("new Uint8Array(b)[5] = 200; calc.poke(6, 201)")
         .unwrap();
     assert_eq!(
-        json(
-            &s,
-            "[__frot_wasm_call(calc_x.peek, [5])[1], new Uint8Array(b)[6]]"
-        ),
+        json(&s, "[calc.peek(5), new Uint8Array(b)[6]]"),
         "[200,201]"
     );
     // The page cannot take the bytes away, and the guard reads as the engine's.
-    let refused = "(() => { try { b.transfer() } catch (e) { return e.message } })()";
     assert_eq!(
-        json(&s, refused),
-        r#""can't transfer a WebAssembly.Memory buffer""#
+        thrown(&s, "b.transfer()"),
+        "TypeError: cannot transfer WebAssembly/asm.js ArrayBuffer"
     );
     let t = "ArrayBuffer.prototype.transfer";
     let shape = format!(
@@ -177,35 +203,30 @@ fn a_memory_buffer_is_the_memory_until_it_grows() {
     assert_eq!(json(&s, &shape), r#"[true,"transfer",0,false]"#);
     // The module grows its memory: the old buffer is gone before the call
     // returns, and the new one carries the bytes.
-    assert_eq!(json(&s, "__frot_wasm_call(calc_x.more, [1])"), "[0,1]");
-    s.eval("globalThis.c = __frot_wasm_buffer(m)").unwrap();
+    assert_eq!(json(&s, "calc.more(1)"), "1");
+    s.eval("globalThis.c = m.buffer").unwrap();
     assert_eq!(
         json(&s, "[b.byteLength, c.byteLength, new Uint8Array(c)[5]]"),
         "[0,131072,200]"
     );
     // The page grows it — by nothing, which still detaches — then past its
     // maximum, which changes nothing.
-    assert_eq!(json(&s, "[__frot_wasm_grow(m, 0), c.byteLength]"), "[2,0]");
-    s.eval("globalThis.d = __frot_wasm_buffer(m)").unwrap();
-    assert_eq!(
-        json(&s, "[__frot_wasm_grow(m, 5), d.byteLength]"),
-        "[-1,131072]"
-    );
+    assert_eq!(json(&s, "[m.grow(0), c.byteLength]"), "[2,0]");
+    s.eval("globalThis.d = m.buffer").unwrap();
+    assert!(thrown(&s, "m.grow(5)").starts_with("RangeError: "));
+    assert_eq!(json(&s, "d.byteLength"), "131072");
 }
 
 #[test]
-fn a_page_made_memory_is_charged_to_the_engine_heap() {
+fn page_made_objects_are_charged_to_the_engine_heap() {
     let s = sess();
-    assert_eq!(json(&s, "__frot_wasm_memory(1, 2)"), "0");
-    assert_eq!(
-        json(
-            &s,
-            "[__frot_wasm_memory(2, 1), __frot_wasm_memory(2000, -1)]"
-        ),
-        "[-1,-1]"
-    );
+    let memory = |pages: u32| format!("new WebAssembly.Memory({{ initial: {pages} }})");
+    assert!(thrown(&s, &memory(2000)).starts_with("RangeError: "));
+    let table = "new WebAssembly.Table({ element: 'anyfunc', initial: 9000000 })";
+    assert_eq!(thrown(&s, table), "RuntimeError: too many table elements");
     // 900 pages are 56 MiB of the 64: the heap has 8 left, and 16 do not fit.
-    assert_eq!(json(&s, "__frot_wasm_memory(900, -1)"), "1");
+    s.eval(&format!("globalThis.kept = {}", memory(900)))
+        .unwrap();
     let big = s.eval("new Uint8Array(16 << 20).length");
     assert!(matches!(big, Err(EvalError::Exception(_))), "{big:?}");
     assert_eq!(json(&s, "new Uint8Array(1 << 20).length"), "1048576");

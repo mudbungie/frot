@@ -21,11 +21,6 @@ impl Wasm {
         Some(self.intern(Extern::Memory(memory)))
     }
 
-    /// Memory `h`'s size in pages.
-    pub fn pages(&self, h: u32) -> u64 {
-        self.memory(h).size(&self.store)
-    }
-
     /// Grow memory `h` by `delta` pages, answering its size before — `None`
     /// when its maximum or the cap refuses.
     pub fn grow(&mut self, h: u32, delta: u32) -> Option<u64> {
