@@ -2251,6 +2251,84 @@ harness.
 > curl-impersonate's, whose encrypted-client-hello placeholder length is
 > random where Firefox's is fixed (§16.1).
 
+### 3.24 The challenge rate with Firefox's ClientHello (`bl-e5c7`, 2026-12-21)
+
+**Question.** §3.23 found Cloudflare challenging frot for its ClientHello.
+frot now sends Firefox 153's, byte for byte (§16, `bl-b225`). Is it still
+challenged?
+
+**Answer.** Not more than Firefox is. On medium.com the build before the
+switch was challenged 13 times in 16 and the build after it 0 in 32. On
+npmjs.com/package/react: 16 in 16 before, 3 in 32 after. The pinned
+Firefox, in the same rounds, was challenged 0 in 33 and 4 in 31. So the
+ClientHello was the cause, and what is left on npmjs.com is a rate the real
+browser shares from this egress at this hour.
+
+**Method.** §3.23's: one machine, one egress (no address recorded), every
+request a fresh client with no cookie and no session ticket, variants in
+shuffled order within a round, the two sites alternating 20 s apart, so one
+site saw a request every 40 s. Script: `identity-evidence/capture/measure.py`.
+
+- **before** — the release build (static musl) of `main` at `a6f6d34`, the
+  last commit on stock rustls 0.23.42. `--out text`, no `--js`.
+- **after** — the same build of the tree `bl-b225` landed (`71adbb7`), on
+  `frot-rustls` 0.23.4900.
+- **rig** — the Firefox 153.0esr tarball, headless, a fresh profile per
+  request, Marionette, page-load strategy `eager`.
+
+Challenged, for frot: HTTP 403 with `cf-mitigated: challenge` (frot reports
+it `status: "needs"`, `needs: ["js"]`). For the rig: the navigation's
+`responseStatus` is 403 or the title starts "Just a moment".
+
+Two runs. **Run 1**, 10:41–11:13 UTC: all three variants, 16 rounds, 96
+requests. **Run 2**, 11:28–11:58 UTC, after a 15-minute pause: after and
+rig only, 16 rounds, 64 requests — to see the two without the before build's
+29 challenged requests arriving from the same address in the same minutes.
+
+Challenged / requests:
+
+| client | TLS | medium.com | npmjs.com |
+|---|---|---|---|
+| **rig — real Firefox**, run 1 | Firefox | 0/16 | 1/15 |
+| **frot before** (stock rustls), run 1 | rustls's own | **13/16** | **16/16** |
+| **frot after** (fork), run 1 | Firefox's, byte for byte | **0/16** | **2/16** |
+| rig, run 2 | Firefox | 0/17 | 3/16 |
+| frot after, run 2 | Firefox's, byte for byte | 0/16 | 1/16 |
+
+One rig request to npmjs.com in run 1 was lost (Firefox did not open its
+control port in time), hence 15. Run 2 hung on a rig start after 57
+requests and was stopped; two more rounds at 11:57 completed it, which is
+why the rig has 17 on medium.com.
+
+**What it shows, and how sure that is.**
+
+1. **The before row reproduces §3.23** (8/16 and 14/16 there; 13/16 and
+   16/16 here). The egress still earns the challenge for stock rustls's
+   hello, three weeks on. *Strong.*
+2. **The ClientHello was the cause.** Same binary but for the TLS library,
+   same rounds: 29 of 32 challenged before, 2 of 32 in the same run (3 of 64 over both) after. *Strong.*
+3. **frot is not told apart from Firefox.** 3 in 32 against
+   4 in 31 on npmjs.com, 0/32 against 0/33 on medium.com. The samples are
+   too small to say the two rates are equal — only that this measurement
+   cannot separate them. *Moderate.*
+4. **Firefox itself is challenged sometimes**, which §3.23 never saw (0 in
+   48). Run 2, without the before build, did not make it
+   rarer (rig 3/16, against 1/15 in run 1), so the before build's traffic is
+   not the explanation; this egress, on this day, is. Whatever Cloudflare
+   scores there — the address's history most plausibly — is outside the
+   request and so outside frot.
+5. **Not tested:** a second egress; `--js` (the challenge frot does meet is
+   declared, `needs: ["js"]`, and the round trip is `challenge.md`'s); any
+   site but these two.
+
+**Against the pass line.** `bl-e5c7` asked for frot 0 of 16 on each site
+with the rig at 0 of 16. On medium.com that holds. On npmjs.com neither frot
+nor the rig was at zero, so the line as written is not met and cannot be:
+it assumed Firefox is never challenged. The ball's fallback — "if frot is
+still challenged, that is the trigger for §7 stage C" (Firefox's HTTP/2
+preface) — is read here as **not fired**: stage C would be justified by frot
+doing worse than Firefox, and that is not what was measured.
+
 ## 4. The one profile
 
 `BrowserProfile` is a single `const` (proposed home: `src/fetch/profile.rs`).
@@ -2874,7 +2952,7 @@ residual hides. Three things break the tie:
 |---|---|---|---|
 | **A** | stock rustls 0.23 + aws-lc-rs (no craft layer — Option C, §6.1); PQ group first, cipher/kx order from the profile | `["http/1.1"]` | **LANDED** (commit `17fed75`). Also landed the `BrowserProfile` single-source-of-truth. The ClientHello order/set is a declared residual, not crafted. |
 | **B** | `h2` over hyper wired; ALPN flipped to `["h2","http/1.1"]`; ureq dropped | `["h2","http/1.1"]` | **LANDED** (commit `337a6f0`). ALPN-selected h2 and h1 fallback both verified against local TLS servers. `m,s,a,p` and the ClientHello residuals are asserted, not hidden (§12). |
-| **C** (follow-up ball) | `m,p,a,s` + HEADERS PRIORITY | unchanged | **Prefer upstreaming** a small API to `h2` (`pseudo_order`, `headers_priority`). Fork only if upstream declines, and record it here if so. *(2026-12-01, `bl-29b5`, §16.8: not part of the byte-exact ClientHello work — Firefox's ClientHello passed with frot's HTTP/2, 0 of 16. Its trigger is `bl-e5c7` still showing challenges after the switch.)* |
+| **C** (follow-up ball) | `m,p,a,s` + HEADERS PRIORITY | unchanged | **Prefer upstreaming** a small API to `h2` (`pseudo_order`, `headers_priority`). Fork only if upstream declines, and record it here if so. *(2026-12-01, `bl-29b5`, §16.8: not part of the byte-exact ClientHello work — Firefox's ClientHello passed with frot's HTTP/2, 0 of 16. Its trigger is `bl-e5c7` still showing challenges after the switch. 2026-12-21, §3.24: it did not fire — frot is challenged no more often than the Firefox control.)* |
 
 **The reframe that removes the flag.** Do not ask "should we offer h2?". The
 profile *declares* `alpn: ["h2","http/1.1"]` (§4.1), and **I2 makes it a build
@@ -3742,7 +3820,7 @@ estimated 300 to 400 more lines, most of them tests.
 > upstream tag `v/0.23.49`, one patch commit, one commit of fork files, one
 > generated identity commit (`main` at `976f0639`, tag
 > `frot-rustls/0.23.4900`). The fork's test suite passed before publication
-> (600 tests); its GitHub workflow had not run once when this was written.
+> (600 tests), and its GitHub workflow's first run, on that push, passed.
 > What changed against the plan above:
 >
 > - **Upstream moved.** rustls 0.23.49 added `ClientConfig::kx_selector`
@@ -4082,6 +4160,11 @@ the same-hour control. Pass: frot 0 of 16 on each site, control 0 of 16,
 and the last stock-rustls release still challenged as before (8/16 and
 14/16 in §3.23).
 
+> **Measured 2026-12-21: §3.24.** frot went from 13/16 and 16/16 challenged
+> to 0/32 and 3/32, and is not told apart from the Firefox control (0/33
+> and 4/31). The pass line as written above was not met by
+> frot — nor by Firefox, which the line assumed is never challenged.
+
 ### 16.8 HTTP/2 stays out
 
 §3.23 rows 9 and 10 put Firefox's ClientHello in front of frot's HTTP/2
@@ -4092,6 +4175,10 @@ frot's HTTP/2, not frot; and exact Firefox TLS followed by a non-Firefox
 HTTP/2 preface is a pairing no Firefox produces, which a stricter defence
 could key on. `bl-e5c7` is the test: if frot is still challenged after the
 switch, that result is stage C's trigger.
+
+> **2026-12-21 (§3.24): the trigger did not fire.** With Firefox's
+> ClientHello in front of its own HTTP/2 preface, frot is challenged as often
+> as the pinned Firefox is — which is not never. Stage C stays unbuilt.
 
 ### 16.9 Why not Firefox's own TLS library
 
