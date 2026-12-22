@@ -517,6 +517,12 @@ negotiable to make a gate pass**: a PoW is pure compute, so a PoW that outruns
 bigger number. If a target is measured to need more, that is a
 finding to record, not a constant to raise quietly.
 
+> **Amended 2026-12-21 (`bl-cd37`, js.md §26.7; assumed from the WebAssembly
+> ruling, not ruled itself).** A *declared* challenge now runs on its own
+> allowance — 5 s CPU, 3 s network — and the page behind it on the ordinary
+> one, whole. What follows still describes a reload round a script asked
+> for (§12), which nothing declared: those two documents share one budget.
+>
 > **As built 2026-11-17 (`bl-15ff`) — one budget per invocation, made
 > literal.** The arithmetic above counts one JS run, but a passed challenge
 > means **two** documents run: the challenge, then the page behind it. Giving

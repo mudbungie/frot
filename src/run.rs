@@ -137,7 +137,10 @@ fn navigate(args: &cli::Args, bounds: Bounds, challenge: &mut Option<ChallengeIn
         let (asked, from) = (declared.is_some(), &fetched.final_url);
         let here = stood.as_deref().unwrap_or(from);
         let before = nav.request(here);
-        let (ran, reload) = run_scripts(args, doc, &fetched, &stood, &session, bounds.clone());
+        // A declared challenge runs on its own allowance; every other
+        // document shares the invocation's (js.md §26.7).
+        let allowance = declared.map_or_else(|| bounds.clone(), |_| bounds.challenge());
+        let (ran, reload) = run_scripts(args, doc, &fetched, &stood, &session, allowance);
         let open = (asked || reload.is_some()) && rounds < CHALLENGE_ROUNDS;
         if open && nav.request(here).earned_since(&before) {
             rounds += 1;

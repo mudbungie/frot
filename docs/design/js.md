@@ -2098,7 +2098,14 @@ the falsifiable check on §1.
   deadline before quiescence; post-bl-c7e9, chunk-heavy sites like linear.app
   additionally convert their refused-chunk errors into `settled: false`, as
   that ball predicted.) **Resolved: no — the ceiling is accepted; the budget
-  stands at 1 s.** Four reasons, in force order:
+  stands at 1 s.** *Amended 2026-12-21 (`bl-cd37`, §26.7): this answer still
+  stands for every ordinary page — option b2, raising it, was not taken. One
+  thing changed: a document a header or a redirect **declared a challenge**
+  no longer runs on this budget but on its own (5 s CPU, 3 s network),
+  because the measured proof of work costs about 2.6 s of CPU and so could
+  never be answered inside 1 s. That is an assumption drawn from the
+  WebAssembly ruling, not a ruling of its own; reverting `bl-cd37` undoes
+  it.* Four reasons, in force order:
   1. With the count cap gone (bl-c7e9), the deadline is the *single* work
      limiter by design. Its value is the product promise — VISION's success
      criterion is "sub-second once JS is in play" — so it is a contract, not a
@@ -4186,8 +4193,16 @@ with its full ordinary budget instead of the challenge's leftovers.
   wall time to the answer POST.
 
 This amends `VISION.md`'s carve-out ("neither bound is ever raised to make a
-gate pass") and §13 OQ-5; both are rewritten by the ball that lands it, not
-by this one.
+gate pass") and §13 OQ-5.
+
+**As built (`bl-cd37`).** `js::Bounds::challenge()` answers a new, unspent
+pair of budgets on the invocation's own clocks; `run::navigate` hands it to
+the scripts of a declared challenge document and the invocation's `Bounds`
+to every other document. Nothing else moved: no flag, no envelope key.
+Pinned in `src/run/roundtrip_guard_tests.rs`: a challenge costing 4.5 s is
+answered and the page behind it settles on 0.9 s; that page stops on
+`budget` at 1.1 s; a challenge costing 5.1 s is the honest stop; an
+undeclared page and the reload it asked for still share one ordinary second.
 
 ### 26.8 Measured in the spike (`bl-6564`, 2026-12-21; nothing from it merged)
 

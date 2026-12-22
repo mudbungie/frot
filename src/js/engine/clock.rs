@@ -31,6 +31,14 @@ use crate::fetch::TIMEOUT_SECS;
 /// Host-independent — the same verdict on an idle laptop and a saturated CI box.
 pub const EXEC_CPU_MS: u64 = 1_000;
 
+/// What a document a header or a redirect declared a challenge runs on
+/// instead (js.md §26.7; the measured proof of work costs about 2.6 s).
+/// **Assumed** from the WebAssembly ruling (`bl-cd37`), not ruled itself.
+pub const CHALLENGE_CPU_MS: u64 = 5_000;
+
+/// The network half of a declared challenge's allowance (js.md §26.7).
+pub const CHALLENGE_NET_MS: u64 = 3_000;
+
 /// §5/§6 network budget: the wall time one run may spend *on the wire*. Elapsed
 /// time, because network wait is not frot's work — but only the wire's elapsed,
 /// not the run's (bl-79dc): see [`NetBudget`].
@@ -150,6 +158,11 @@ impl Deadline {
             budget: Arc::new(AtomicU64::new(budget.as_nanos() as u64)),
             at: Arc::new(AtomicU64::new(u64::MAX)),
         }
+    }
+
+    /// A new, unspent budget on this deadline's clock.
+    pub fn fresh(&self, budget: Duration) -> Self {
+        Self::on(self.clock.clone(), budget)
     }
 
     /// Open the window: `budget` from now on this clock. §5 arms once per run,

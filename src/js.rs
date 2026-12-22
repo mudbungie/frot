@@ -88,8 +88,10 @@ impl Report {
 ///
 /// One `Bounds` is one **invocation's** allowance. A clone shares both meters,
 /// and [`run`] banks what a finished run left, so an invocation that runs two
-/// documents — a declared challenge, then the page behind it (`challenge.md`
-/// §7) — spends one budget across both, never two.
+/// documents — a page whose script asked to reload, then what came back
+/// (`challenge.md` §12) — spends one budget across both, never two. The one
+/// document that does not draw on it is a *declared* challenge, which runs on
+/// [`Bounds::challenge`] (js.md §26.7).
 #[derive(Clone)]
 pub struct Bounds {
     /// Compute, spent on a CPU clock.
@@ -105,6 +107,17 @@ impl Bounds {
         Bounds {
             cpu: Deadline::compute(),
             net: NetBudget::network(),
+        }
+    }
+
+    /// The allowance of a document a header or a redirect declared a
+    /// challenge (js.md §26.7): its own, on these same clocks, so the page
+    /// behind it starts with this invocation's budget whole.
+    pub fn challenge(&self) -> Self {
+        let ms = std::time::Duration::from_millis;
+        Bounds {
+            cpu: self.cpu.fresh(ms(engine::CHALLENGE_CPU_MS)),
+            net: NetBudget::on(self.net.clock(), ms(engine::CHALLENGE_NET_MS)),
         }
     }
 }

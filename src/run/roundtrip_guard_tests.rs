@@ -4,7 +4,9 @@
 
 use super::golden_tests::capture_bounded;
 use super::*;
-use crate::js::engine::{Clock, Deadline, NetBudget, EXEC_CPU_MS, NET_BUDGET_MS};
+use crate::js::engine::{
+    Clock, Deadline, NetBudget, CHALLENGE_CPU_MS, CHALLENGE_NET_MS, EXEC_CPU_MS, NET_BUDGET_MS,
+};
 use crate::js::Bounds;
 use mockito::Matcher::Missing;
 use std::time::Duration;
@@ -47,26 +49,74 @@ fn a_page_that_declares_no_challenge_is_byte_identical_and_fetched_once() {
     page.assert();
 }
 
-#[test]
-fn a_proof_of_work_that_outruns_the_budget_is_an_honest_stop() {
-    // The compute bound is never raised to pass a gate (challenge.md §7 ii):
-    // the run stops on `budget`, nothing was minted, and frot says so.
+/// A request that stands for `ms` of compute on a clock the test owns.
+fn work(clock: &Clock, ms: u64) -> impl Fn(&mockito::Request) -> Vec<u8> + Send + Sync + 'static {
+    let clock = clock.clone();
+    move |_| {
+        clock.advance(Duration::from_millis(ms));
+        Vec::new()
+    }
+}
+
+/// A script that spends what `/work<n>` stands for, then runs long enough for
+/// the engine to look at the clock. Distinct URLs: a repeated one would be
+/// served from the invocation cache.
+fn burn(n: u8) -> String {
+    format!(
+        "var x = new XMLHttpRequest(); x.open('GET', '/work{n}'); x.send(); \
+         for (var i = 0; i < 1e6; i++) {{}}"
+    )
+}
+
+/// A declared challenge that burns `/work1` and mints a cookie, and the page
+/// behind it, which burns `/work2`; each `/work` stands for the given compute.
+/// Answers the envelope.
+fn round(declared: bool, challenge_ms: u64, page_ms: u64) -> Value {
+    let cpu = Clock::manual();
     let mut server = mockito::Server::new();
-    let gate = server
-        .mock("GET", "/")
-        .with_status(202)
-        .with_header("x-amzn-waf-action", "challenge")
-        .with_body("<script>while (true) {}</script>")
-        .expect(1)
+    let _one = server
+        .mock("GET", "/work1")
+        .with_body_from_request(work(&cpu, challenge_ms))
+        .create();
+    let _two = server
+        .mock("GET", "/work2")
+        .with_body_from_request(work(&cpu, page_ms))
+        .create();
+    let gate = server.mock("GET", "/?page").match_header("cookie", Missing);
+    let gate = match declared {
+        true => gate
+            .with_status(202)
+            .with_header("x-amzn-waf-action", "challenge")
+            .with_body(format!(
+                "<script>{} document.cookie = 'waf=1';</script>",
+                burn(1)
+            )),
+        false => gate.with_body(format!(
+            "<script>{} document.cookie = 'waf=1'; location.reload();</script>",
+            burn(1)
+        )),
+    };
+    let _gate = gate.create();
+    let _page = server
+        .mock("GET", "/?page")
+        .match_header("cookie", "waf=1")
+        .with_body(format!("<p>the real page</p><script>{}</script>", burn(2)))
         .create();
     let bounds = Bounds {
-        cpu: Deadline::on(Clock::cpu(), Duration::from_millis(20)),
+        cpu: Deadline::on(cpu, Duration::from_millis(EXEC_CPU_MS)),
         net: net(),
     };
-    let (code, out) = capture_bounded(&[&server.url(), "--js", "--out", "text"], bounds);
-    gate.assert();
-    let v = envelope(&out);
+    let url = format!("{}/?page", server.url());
+    let (code, out) = capture_bounded(&[&url, "--js", "--out", "text"], bounds);
     assert_eq!(code, 0);
+    envelope(&out)
+}
+
+#[test]
+fn a_proof_of_work_that_outruns_its_allowance_is_an_honest_stop() {
+    // The challenge allowance is a bound too (js.md §26.7): past it the run
+    // stops on `budget`, nothing was minted, and frot says so.
+    let v = round(true, CHALLENGE_CPU_MS + 100, 0);
     assert_eq!(v["needs"], serde_json::json!(["human"]));
     assert_eq!(
         v["challenge"],
@@ -77,56 +127,48 @@ fn a_proof_of_work_that_outruns_the_budget_is_an_honest_stop() {
 }
 
 #[test]
-fn the_challenge_and_the_page_behind_it_spend_one_compute_budget() {
-    // Two documents run in this invocation; the page gets what the challenge
-    // left, never a fresh allowance. Each `/work` stands for 600 ms of compute
-    // on a clock the test owns: together they exceed the one shipping budget, so
-    // the *page's* run is the one that stops.
-    let cpu = Clock::manual();
-    let work = |clock: Clock| {
-        move |_: &mockito::Request| {
-            clock.advance(Duration::from_millis(600));
-            Vec::new()
-        }
-    };
-    // Distinct URLs: a repeated one would be served from the invocation cache.
-    let burn =
-        |n: u8| format!("var x = new XMLHttpRequest(); x.open('GET', '/work{n}'); x.send();");
-    let mut server = mockito::Server::new();
-    let both = server
-        .mock("GET", mockito::Matcher::Regex("^/work".into()))
-        .with_body_from_request(work(cpu.clone()))
-        .expect(2)
-        .create();
-    let _gate = server
-        .mock("GET", "/?page")
-        .match_header("cookie", Missing)
-        .with_status(202)
-        .with_header("x-amzn-waf-action", "challenge")
-        .with_body(format!(
-            "<script>{} document.cookie = 'waf=1';</script>",
-            burn(1)
-        ))
-        .create();
-    let _page = server
-        .mock("GET", "/?page")
-        .match_header("cookie", "waf=1")
-        .with_body(format!(
-            "<p>the real page</p><script>{} for (var i = 0; i < 1e6; i++) {{}}</script>",
-            burn(2)
-        ))
-        .create();
-    let bounds = Bounds {
-        cpu: Deadline::on(cpu, Duration::from_millis(EXEC_CPU_MS)),
-        net: net(),
-    };
-    let url = format!("{}/?page", server.url());
-    let (_, out) = capture_bounded(&[&url, "--js", "--out", "text"], bounds);
-    both.assert();
-    let v = envelope(&out);
+fn a_declared_challenge_runs_on_its_own_allowance_and_the_page_on_the_ordinary_one() {
+    // A challenge that costs more than the ordinary budget, inside its own,
+    // is answered — and the page behind it has the ordinary budget whole.
+    let v = round(true, CHALLENGE_CPU_MS - 500, EXEC_CPU_MS - 100);
     assert_eq!(v["challenge"]["passed"], true, "{v}");
     assert_eq!(v["out"], "the real page");
+    assert_eq!(v["js"]["settled"], true, "{v}");
+    // The ordinary budget is not raised: the page that outruns it stops.
+    let v = round(true, 100, EXEC_CPU_MS + 100);
+    assert_eq!(v["out"], "the real page");
     assert_eq!(v["js"]["stopped"], "budget", "{v}");
+}
+
+#[test]
+fn an_undeclared_page_and_its_reload_spend_one_ordinary_budget() {
+    // No header and no redirect declared anything, so nothing here runs on
+    // the challenge allowance: two documents, 600 ms each, one 1 s budget —
+    // the second is the one that stops.
+    let v = round(false, 600, 600);
+    assert_eq!(
+        v["challenge"],
+        serde_json::json!({"rounds": 1, "passed": true})
+    );
+    assert_eq!(v["out"], "the real page");
+    assert_eq!(v["js"]["stopped"], "budget", "{v}");
+}
+
+#[test]
+fn the_challenge_allowance_is_five_seconds_of_cpu_and_three_of_network() {
+    let clock = Clock::manual();
+    let ours = Bounds {
+        cpu: Deadline::on(clock.clone(), Duration::from_millis(EXEC_CPU_MS)),
+        net: net(),
+    };
+    let theirs = ours.challenge();
+    assert_eq!(theirs.net.left(), Duration::from_millis(CHALLENGE_NET_MS));
+    assert_eq!(ours.net.left(), Duration::from_millis(NET_BUDGET_MS));
+    theirs.cpu.arm();
+    clock.advance(Duration::from_millis(CHALLENGE_CPU_MS - 1));
+    assert!(!theirs.cpu.expired());
+    clock.advance(Duration::from_millis(1));
+    assert!(theirs.cpu.expired());
 }
 
 #[test]

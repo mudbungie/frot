@@ -23,7 +23,9 @@ mod named;
 mod pattern;
 mod realm;
 pub(crate) use caught::{caught_text, uncaught};
-pub use clock::{Clock, Deadline, NetBudget, EXEC_CPU_MS, NET_BUDGET_MS};
+pub use clock::{
+    Clock, Deadline, NetBudget, CHALLENGE_CPU_MS, CHALLENGE_NET_MS, EXEC_CPU_MS, NET_BUDGET_MS,
+};
 pub(crate) use module::declare;
 pub use pattern::pattern_matches;
 pub use realm::{Aliases, Backing, Realms};
