@@ -116,10 +116,35 @@
     if (ns !== XHTML) return FOREIGN[ns] || Element.prototype;
     return byTag[tag] || (tag.indexOf('-') < 0 ? g.HTMLUnknownElement : HTMLElement).prototype;
   }
+  // --- Named properties (js.md §25) -----------------------------------------
+  // A host is an object that answers `host[name]`, for a name it does not
+  // own, with what the arena says the name names right now (`__frot_named`):
+  // a form (`kind` 'form'), a document, or a window's named properties
+  // object ('window', which answers for this window's document). Nothing is
+  // kept. A form's names come before its prototype's members; the other two
+  // answer only a name their prototype chain lacks. The resolver must not
+  // read a property of its own host: that read would come back here.
+  var namedObject = g.__frot_named_object, protoOfObject = Object.getPrototypeOf;
+  delete g.__frot_named_object;
+  function host(proto, kind) {
+    var form = kind === 'form', win = kind === 'window';
+    return namedObject(proto, function (name) {
+      if (typeof name !== 'string' || (!form && name in protoOfObject(this))) return undefined;
+      var ids = g.__frot_named(win ? g.__frot_document : slots(this).id, name, win);
+      if (ids.length > 1) {
+        return form ? Object.setPrototypeOf(wrapAll(ids), g.RadioNodeList.prototype) : collect(HTMLCollection, ids);
+      }
+      if (!ids.length) return undefined;
+      var frame = !form && g.__frot_tag(ids[0]) === 'iframe' && g.__frot_attr(ids[0], 'name') === name;
+      return frame ? wrap(ids[0]).contentWindow : wrap(ids[0]);
+    }, win);
+  }
   function wrap(id) {
     if (id === null || id === undefined) return null;
     var w = wrappers[id];
-    return w !== undefined ? w : adopt(Object.create(protoOf(id)), id);
+    if (w !== undefined) return w;
+    var proto = protoOf(id), kind = proto === byTag.form ? 'form' : proto === KIND.document && 'document';
+    return adopt(kind ? host(proto, kind) : Object.create(proto), id);
   }
   // An existing wrapper — another window's, being adopted (adopt.js) — made
   // the wrapper of this arena's `id`.
@@ -137,7 +162,7 @@
       Object.defineProperty(g['HTML' + n + 'Element'].prototype, key, desc);
     });
   }
-  [['__frot_wrap', wrap], ['__frot_tagdef', tagdef], ['__frot_rebind', rebind]].forEach(function (p) {
+  [['__frot_wrap', wrap], ['__frot_tagdef', tagdef], ['__frot_rebind', rebind], ['__frot_named_host', host]].forEach(function (p) {
     Object.defineProperty(g, p[0], { value: g.__frot_brand(p[1], p[0]), configurable: true, writable: true });
   });
 

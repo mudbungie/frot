@@ -19,6 +19,7 @@ use rquickjs::{CatchResultExt, Coerced, Context, Ctx, FromJs, Runtime, Value};
 mod caught;
 mod clock;
 mod module;
+mod named;
 mod pattern;
 mod realm;
 pub(crate) use caught::{caught_text, uncaught};
@@ -96,7 +97,7 @@ impl Engine {
             },
         )));
         let ctx = Context::full(&rt).expect("quickjs context");
-        let realms = Realms::new(rt.weak(), mem_limit);
+        let realms = Realms::new(&ctx, rt.weak(), mem_limit);
         Self {
             rt,
             ctx,

@@ -451,8 +451,8 @@ Consequences of the repo's hard rules:
   Declared residuals: both are snapshots like every collection here (a new
   object per read, not live); `elements` leaves out form-associated custom
   elements; the parser's form pointer for a control
-  foster-parented out of its form is not kept; named access on a form, the
-  document and the window is not built (`bl-de60`, `bl-226d`).
+  foster-parented out of its form is not kept. Named access on a form, the
+  document and the window is §25.
 
 - **The Window interface (`bl-226d`, 2026-11-24).** `window.js`, measured on
   Firefox 153.0esr (`src/js/tests/window/`): the window's chain is
@@ -460,10 +460,7 @@ Consequences of the repo's hard rules:
   object (`[object WindowProperties]`) → `EventTarget.prototype`, so
   `window instanceof Window`/`EventTarget` hold and the window inherits the
   listener trio instead of owning copies; `new Window()` is an Illegal
-  constructor. The named properties object is inert: window named access
-  (`window.someId`) needs an exotic object, and a Proxy there makes quickjs
-  answer `undefined` for every unresolvable identifier instead of throwing
-  `ReferenceError` — declared, `bl-de60`.
+  constructor. The named properties object answers `window.someId` (§25).
 - **Every interface checks its receiver (`bl-a1a1`, 2026-11-24; all
   interfaces `bl-9df0`, 2026-12-18).** One check, in one place — §20.
 
@@ -3704,3 +3701,167 @@ answers, whether the answer POST sets the cookie that earns the round
 
 Scratch crates and logs were not kept in the tree; the method above is
 enough to repeat it.
+
+## 25. Named properties (`bl-de60`, 2026-12-19)
+
+**The invariant.** `window.someId`, `document.formName` and `form.controlName`
+are one thing: a property the host does not have, answered by a question put
+to the arena at the moment it is read. Nothing is stored — no table of names,
+no cache — so an element inserted, renamed or removed is seen at the next
+read, and there is nothing to keep in step.
+
+**Ruling** (Mark, 2026-12-19, option A of the ball): a hand-made exotic
+object over the engine's C interface, the unsafe code inside the engine
+module. rquickjs's safe class machinery cannot do it: it installs a
+`get_property` hook on every exotic class, and quickjs-ng returns that hook's
+answer without throwing the "not defined" ReferenceError, so every misspelled
+global would read `undefined`. The ruling also approved `rquickjs-sys` as a
+direct dependency. It is not needed: `rquickjs::qjs` re-exports the same
+bindings (as `engine/realm.rs` already uses), so `Cargo.toml` is unchanged.
+
+**Measured** on Firefox 153.0esr (identity.md §3.19 rig; probes
+`js/tests/named/` and `js/tests/namedorder/`, answers kept verbatim):
+
+| host | which elements answer | one match | several |
+|---|---|---|---|
+| document | `form`, `embed`, `iframe` by `name`; `img` by `name`, and by `id` if it also has a `name`; `object` by `name` or `id` | the element; an iframe's window | `HTMLCollection` |
+| form | its listed controls (not an image button) by `id` or `name`; if none, its `img`s by `id` or `name`; a canonical index is the control at that position and never a name | the element | `RadioNodeList` |
+| window | first an `iframe` by `name` (its window); else the first element of any kind with that `id`; else whatever the document answers | — | — |
+
+Only HTML elements answer by name; a template's contents and a shadow tree
+answer nothing; names compare exactly. Nesting does not hide an `object` or
+`embed`. On the window, the page's own properties, `var`s and functions come
+first, then `Window.prototype`, then the named property — but only if
+`EventTarget.prototype` and `Object.prototype` do not have the name
+(`<span id=toString>` leaves `window.toString` the function). A `let` is not
+a window property, so `window.lv` is the element while bare `lv` is the
+variable. On a document and a form the object's own properties come first,
+then the named property, **before** the prototype: `<img name=hasFocus>`
+makes `document.hasFocus` the image, `<input name=action>` makes
+`form.action` the input. An undeclared name that names nothing still throws
+`ReferenceError`, in a frame's window too. Assigning `window.someId = 5`
+makes an own property that hides the element until deleted; assigning to a
+document's or form's named property does nothing (strict: `TypeError`).
+
+### 25.1 The design, in the order it happens
+
+1. **The engine has one new primitive** (`src/js/engine/named.rs`):
+   `__frot_named_object(proto, resolver, writable)` returns an object with
+   that prototype which, when asked for a property it does not own, calls
+   `resolver.call(object, key)` and treats anything but `undefined` as the
+   property's value (configurable, not enumerable, writable as told), and
+   refuses to `delete` it. It is a quickjs class with two exotic methods,
+   `get_own_property` and `delete_property` — each that one question to the
+   resolver — plus the finalizer and GC-mark every class that holds a value
+   needs. quickjs asks `get_own_property` per object while walking a
+   prototype chain and carries on up the chain on a miss, so the
+   ReferenceError at the end of a global lookup survives. The class id is
+   the runtime's (`JS_NewClassID` on the runtime, held by `Realms`); the
+   method table is an immutable `static`; nothing is module-level mutable
+   state. Each object owns one heap cell: its resolver and its flags. The
+   primitive is bound in each realm as the realm opens and `dom.js` takes
+   it and deletes the global, so a page cannot make one.
+2. **The arena answers the question** (`src/dom/lookup.rs`, with the other
+   non-selector lookups): `Document::named(host, name, window)` is one walk
+   of the host's tree applying the table above — the form's rules when
+   `host` is a form, the document's otherwise, with the window's two extra
+   steps when `window` is set. One syscall, `__frot_named`.
+3. **`dom.js` makes three kinds of host.** `wrap()` makes the wrapper of a
+   document or a form a named object instead of a plain one; `window.js`
+   makes the window's named properties object one (it already sat between
+   `Window.prototype` and `EventTarget.prototype`, inert). One resolver
+   serves all three: it ignores a symbol, asks `__frot_named`, and maps the
+   ids — none `undefined`, one its wrapper (an `iframe` matched by its `name`
+   its `contentWindow`), several a `RadioNodeList` for a form and an
+   `HTMLCollection` otherwise.
+4. **Who shadows whom is where the object sits, not code.** The window's
+   object sits *below* `Window.prototype`, so everything the window owns
+   wins, and the global object itself stays an ordinary object — no unsafe
+   code touches it. That placement, Firefox's own, is what dissolves the
+   misspelled-global problem. A document or form *is* its named object, so
+   own properties win and the name is asked before the prototype.
+5. **Prototype first, on the window and the document.** The resolver
+   answers nothing for a name the object's prototype chain has. On the
+   window that is the measured rule. On the document it is a **declared
+   difference** (below), taken for cost: every `document.createElement`
+   read would otherwise walk the whole tree.
+6. **A frame's realm** gets the same three, by the same prelude; the class
+   is the runtime's, so one registration serves every realm, and a hook
+   called from another realm's code calls the resolver of the realm that
+   made the object.
+
+**Unsafe discipline.** All of it is in `engine/named.rs`: 18 `unsafe`
+blocks and six `unsafe fn`s (the four hooks quickjs calls — the two exotic
+methods, the finalizer, the GC mark — and the two helpers they share), each
+with its invariant stated. The FFI used, ten
+functions: `JS_GetRuntime`, `JS_NewClassID`, `JS_NewClass`,
+`JS_NewObjectProtoClass`, `JS_SetOpaque`, `JS_GetAnyOpaque`,
+`JS_AtomToValue`, `JS_DupValue`, `JS_MarkValue`, `JS_FreeValueRT`. Inside a
+hook every value is held by an rquickjs handle, so a reference taken is
+released on every path, a throw included. A hook returns quickjs's own `-1`
+with the exception still pending when the resolver throws, when the heap cap
+refuses an allocation, or when the CPU budget's interrupt fires, so the
+bounds reach a named lookup like any other code (each pinned in
+`engine/named_tests.rs`, with the collector and a refused creation). No raw
+pointer leaves the file. A named object's cell (24 bytes) is Rust's
+allocation, outside the engine's heap cap: one per form and document.
+
+**The receiver check (§20)** is untouched: it tests the prototype chain,
+which a named object has like any other, and the named properties object
+is no interface (no global names it), so its final sweep wraps nothing new.
+
+### 25.2 What this does not solve (declared residuals)
+
+- **A document's named property does not shadow a `Document` member.**
+  Firefox: `<img name=hasFocus>` makes `document.hasFocus` the image. Here
+  it stays the function (key `docOverride`). A form does shadow.
+- **Enumeration never lists a named or indexed property.** Firefox lists a
+  document's names in `Object.keys` (in its hash table's order) and a form's
+  indices; here `Object.keys`, `getOwnPropertyNames` and `for…in` list none
+  (`in`, `hasOwnProperty` and `getOwnPropertyDescriptor` do answer). A
+  document's named property reports non-enumerable (Firefox: enumerable),
+  as does a form's index.
+- **`defineProperty` is the ordinary one.** `Object.defineProperty(document,
+  'pn', …)` defines an own property that hides the element (Firefox:
+  `TypeError`), and on the window's named properties object a definition
+  is refused in the engine's words. Strict-mode assignment *to that object
+  itself* (`'use strict'; namedProps.x = 1`) does nothing where Firefox
+  throws.
+- **No past names.** Firefox's form keeps answering a control's old name
+  after it is renamed, until the control leaves the form (key `formPast`).
+  That is a table of history; not built.
+- **Several matches are a new collection per read** (`document.x ===
+  document.x` is false), like every collection here (§3).
+- **An adopted form** (§14.4) keeps the resolver of the window that made
+  it, so it answers from the tree it left.
+- **A document made by `new Document()`** and a customized built-in form
+  are ordinary objects: no named properties.
+- **The prelude reads a form through the page's eyes.** Where frot's own
+  JS reads a member of a form (`getAttribute`, `ownerDocument`), a control
+  named like that member is what it gets. Firefox's internals do not go
+  through the named getter.
+- **Cost, on a big page with a hot miss.** §25.3.
+
+### 25.3 Measured (2026-12-19, release build, one machine)
+
+- **The heaviest golden** (`vite_react_tailwind…`, 578 KB of React 19 +
+  router + framer): 158.8 ms CPU before, 158.1 ms after (medians of 60
+  interleaved runs; the difference is noise). It makes 65 window lookups
+  and 5 document or form lookups.
+- **Live pages** (ten, among them two documentation sites, an encyclopedia
+  article, a news front page, a code host): 46 to 324 window lookups a run,
+  0 to 42 document or form lookups. 46 of the window's are the prelude's
+  own, at install: assigning a new global asks the prototype chain first.
+- **What one lookup costs**, on a synthetic page of 5,100 elements: a
+  `document.x` read that the prototype answers, under 1 µs (no walk); a
+  window miss (`typeof nothere`), about 40 µs; any property read on a
+  form, about 35 µs. So 300 window misses on such a page are 12 ms of the
+  1 s budget — and a script that tests a missing global 20,000 times in a
+  loop on that page spends 0.8 s there and stops on `"budget"`, where
+  before it cost nothing. That is the price of no index; a page that hits
+  it reports `stopped: "budget"`, never a wrong answer.
+- **Binary size** (static musl, stripped): 9,512,344 bytes before,
+  9,536,920 after (+24 KiB).
+- **Why the document is prototype-first.** With Firefox's order (names
+  before the prototype) the same page's 20,000 `document.createElement`
+  reads alone exhausted the budget; prototype-first they cost 15 ms.

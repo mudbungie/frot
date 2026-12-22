@@ -88,6 +88,11 @@ pub(super) fn install<'js>(
         let d = doc.clone();
         move |id: u32, key: String| d.borrow().element_by_id(id, &key)
     });
+    // A host's named property (js.md §25): the elements `name` names.
+    bind!(ctx, g, "__frot_named", {
+        let d = doc.clone();
+        move |host: u32, name: String, window: bool| d.borrow().named(host, &name, window)
+    });
     bind!(ctx, g, "__frot_by_class", {
         let d = doc.clone();
         move |id: u32, names: String| d.borrow().by_class(id, &names)

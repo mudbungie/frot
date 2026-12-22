@@ -3,16 +3,15 @@
 // own members: `constructor` and @@toStringTag), then the named properties
 // object (`[object WindowProperties]`, no interface object of its own), then
 // `EventTarget.prototype` — so the window inherits addEventListener like every
-// EventTarget. The named properties object is inert here: a Proxy in the
-// global's prototype chain makes quickjs answer `undefined` for every
-// unresolvable identifier instead of throwing ReferenceError (its global
-// lookup takes a proxy's `get` and returns), so window named access waits on
-// an engine-level exotic object (bl-de60).
+// EventTarget. The named properties object is a named host (dom.js, js.md
+// §25): it answers `window.someId`, and because it sits in the prototype
+// chain, below everything the window owns, the global stays an ordinary
+// object and an unresolvable identifier still throws ReferenceError.
 (function (g) {
   'use strict';
   var Window = g.__frot_iface('Window');
   Object.setPrototypeOf(Window, g.EventTarget);
-  var named = Object.create(g.EventTarget.prototype);
+  var named = g.__frot_named_host(g.EventTarget.prototype, 'window');
   Object.defineProperty(named, Symbol.toStringTag, { value: 'WindowProperties', configurable: true });
   // Its prototype is immutable and it takes no properties (Firefox throws on
   // both).

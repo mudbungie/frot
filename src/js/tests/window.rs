@@ -4,28 +4,10 @@
 
 use super::{answers, misses};
 
-/// Keys frot answers differently, each a declared residual, with what frot
-/// answers: the window's named properties are not built — a Proxy there makes
-/// quickjs drop every ReferenceError (`window.js`; `bl-de60`) — so every
-/// named lookup misses (`shadow`'s deleted own property finds no element);
-/// and the inert named properties object refuses a definition in quickjs's
-/// words.
-const DECLARED: [(&str, &str); 8] = [
-    (
-        "named",
-        "undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined",
-    ),
-    ("namedDesc", "none,none,false,-1,-1,false"),
-    ("namedBare", "THROW ReferenceError:f is not defined"),
-    (
-        "namedDup",
-        "THROW TypeError:cannot read property 'length' of undefined",
-    ),
-    ("namedLive", "undefined,false,undefined"),
-    ("shadow", "function,5,false"),
-    ("iframeNamed", "false,undefined"),
-    ("defPP", "TypeError:object is not extensible"),
-];
+/// The key frot answers differently, a declared residual, with what frot
+/// answers: the named properties object (js.md §25) refuses a definition in
+/// quickjs's words.
+const DECLARED: [(&str, &str); 1] = [("defPP", "TypeError:object is not extensible")];
 
 #[test]
 fn every_captured_window_answer_matches_firefox_153() {

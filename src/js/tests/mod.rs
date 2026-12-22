@@ -64,6 +64,7 @@ mod isforgive;
 mod iterator;
 mod lookup;
 mod message;
+mod named;
 mod net;
 mod netbudget;
 mod newrequired;

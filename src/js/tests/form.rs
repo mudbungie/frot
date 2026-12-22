@@ -7,9 +7,8 @@ use super::{answers, misses};
 /// Keys frot answers differently, each a declared residual, with what frot
 /// answers: a collection is a snapshot, so `document.forms`, `images`, `links`
 /// and `elements` are a new object per read and `forms` does not grow (js.md
-/// §3, "DOM collections"); named access on a form and the document is not built
-/// (`bl-de60`), nor on the window (`bl-226d`).
-const DECLARED: [(&str, &str); 8] = [
+/// §3, "DOM collections").
+const DECLARED: [(&str, &str); 5] = [
     (
         "elements",
         "8|[object HTMLFormControlsCollection]|qq/fs/s/ta/b/o/ob/os|false|8",
@@ -18,15 +17,6 @@ const DECLARED: [(&str, &str); 8] = [
     ("formsLive", "4>4"),
     ("imagesSame", "false"),
     ("linksSame", "false"),
-    (
-        "formNamed",
-        "undefined|undefined|undefined|undefined|undefined",
-    ),
-    ("docNamed", "undefined|undefined|undefined|undefined"),
-    (
-        "winNamed",
-        "undefined|undefined|undefined|undefined|undefined|undefined",
-    ),
 ];
 
 #[test]

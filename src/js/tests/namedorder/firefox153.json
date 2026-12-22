@@ -1,0 +1,14 @@
+{
+ "x1": "HTMLCollection2,Window,2,HTMLIFrameElement",
+ "x2": "HTMLImageElement,HTMLParagraphElement",
+ "x3": "HTMLCollection2,HTMLObjectElement",
+ "x4": "HTMLCollection2,HTMLImageElement",
+ "x9": "HTMLCollection2,Window,false,true",
+ "x10": "Window,Window,HTMLIFrameElement,Window,undef",
+ "form": "RadioNodeList2,HTMLInputElement,HTMLInputElement,undef,,HTMLInputElement,true",
+ "svg": "true,true,undef,undef,undef,undef",
+ "kase": "undef,HTMLImageElement,undef,undef,undef",
+ "nest": "HTMLObjectElement,HTMLEmbedElement,HTMLObjectElement,HTMLEmbedElement,HTMLObjectElement",
+ "tpl": "undef,undef",
+ "idx": "undef,Window,5"
+}
