@@ -12,6 +12,7 @@
 //! reads ([`super::transform`]): the character before each run of text.
 
 use super::computed::{reduce, Applied};
+use super::escape::uncomment;
 use super::index::Index;
 use super::parse::{parse_decls, Stylesheet};
 use super::selector::{matches_in, Context, Specificity};
@@ -200,7 +201,7 @@ fn resolve(
     // Inline `style=` sits one slot past every author rule in source order.
     let order = cx.trees.rule_count();
     if let Some(style) = el.attr("style") {
-        for d in parse_decls(style) {
+        for d in parse_decls(&uncomment(style)) {
             applied.push(Applied {
                 pseudo: None,
                 important: d.important,

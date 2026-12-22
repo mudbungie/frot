@@ -11,6 +11,13 @@
 } #h9{display:none}</style>
 <style>[data-y="a
 ]{display:none} #h10{display:none}</style>
+<style>#s11::before{content:"/*"} #h11{display:none} /* x */</style>
+<style>#s12::before{content:'/*'} #h12{display:none} /* x */</style>
+<style>#s13::before{content:"\"/*"} #h13{display:none} /**/</style>
+<style>#s14{font-family:"x /*
+;display:none} #h14{display:none} /* */</style>
+<style>/* ' */ #h15{display:none} /* ' */</style>
+<style>.c\/* x */#h16{display:none}</style>
 </head><body>
 <i id="s1">1</i><b id="h1">h1</b>
 <a id="s2" data-x="{">2</a><b id="h2">h2</b>
@@ -22,4 +29,12 @@
 <i id="s8">8</i><b id="h8">h8</b>
 <i id="s9">9</i><b id="h9">h9</b>
 <b id="h10">h10</b>
+<i id="s11">11</i><b id="h11">h11</b>
+<i id="s12">12</i><b id="h12">h12</b>
+<i id="s13">13</i><b id="h13">h13</b>
+<i id="s14">14</i><b id="h14">h14</b>
+<b id="h15">h15</b>
+<b id="h16">h16</b>
+<b id="h17" style="color:red;/* c */display:none">h17</b>
+<b id="h18" style="font-family:'/*';display:none">h18</b>
 </body></html>

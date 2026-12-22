@@ -95,6 +95,18 @@ landed the first quoted `}` closed its rule, and the next rule was misread:
 `<style>i::before{content:"}"} b{display:none}</style><b>hidden</b><i>x</i>`
 printed `hiddenx` under `--css --out text`.
 
+**Comments** (`bl-db63`). `escape::uncomment` removes comments before any
+scanner runs, and it reads strings and escapes with the same `Quoting`: a `/*`
+opens a comment only where a scanner would see structure, so
+`content:"/*"`, `content:"\"/*"` and a `\/` open none, while a `/*` past the
+newline that ended a bad string does. The same pass serves every sheet,
+`@import` scan, inline `style=` and `CSS.supports()` text. Measured on Firefox
+153.0esr, probe `js/tests/sheetbrace/`. Until this landed the stripper ignored
+strings —
+`<style>i::before{content:"/*"} b{display:none} /* x */</style><b>hidden</b><i>x</i>`
+printed `hiddenx` (now `/*x`) — and an inline `style=` was never stripped, so
+`style="color:red;/* c */display:none"` hid nothing.
+
 **Invalid selectors** (`bl-bf71`). An attribute operator needs a value —
 `[x=]` and `[x= ]` are no selectors, `[x=""]` and `[x= i]` (the value `i`)
 are — and a combinator stands between two compounds: a leading (`> a`),

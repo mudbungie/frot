@@ -1,6 +1,6 @@
 //! Stylesheet and declaration-list parsing.
 //!
-//! A best-effort CSS subset: comments are stripped, and malformed rules or
+//! A best-effort CSS subset: comments are stripped ([`uncomment`]), and malformed rules or
 //! declarations are dropped rather than aborting the sheet. `@media` preludes
 //! are evaluated against the fixed viewport ([`super::media`]) — a matching
 //! block's rules join the cascade, a non-matching one contributes nothing.
@@ -9,7 +9,7 @@
 //! Every other `@`-rule (`@supports`, `@layer`, …) is still skipped
 //! wholesale, including any `{…}` body.
 
-use super::escape::Quoting;
+use super::escape::{uncomment, Quoting};
 use super::media;
 use super::selector::Selector;
 use super::selparse::{parse_selector_list, split_top};
@@ -34,7 +34,7 @@ pub struct Stylesheet {
 
 impl Stylesheet {
     pub fn parse(src: &str) -> Stylesheet {
-        let src = strip_comments(src);
+        let src = uncomment(src);
         let mut rules = Vec::new();
         let chars: Vec<char> = src.chars().collect();
         let mut i = 0;
@@ -122,25 +122,6 @@ fn strip_important(value: &mut String) -> bool {
         return true;
     }
     false
-}
-
-pub(super) fn strip_comments(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let b: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == '/' && i + 1 < b.len() && b[i + 1] == '*' {
-            i += 2;
-            while i + 1 < b.len() && !(b[i] == '*' && b[i + 1] == '/') {
-                i += 1;
-            }
-            i += 2;
-        } else {
-            out.push(b[i]);
-            i += 1;
-        }
-    }
-    out
 }
 
 pub(super) fn skip_ws(b: &[char], mut i: usize) -> usize {

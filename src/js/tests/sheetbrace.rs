@@ -4,7 +4,9 @@
 //! (`sheetbrace/firefox153.json`, the identity.md §3.19 rig, 2026-12-19). A
 //! `{` or `}` in a string or an escape is text, not a rule's edge
 //! (`content:"}"`, `[x="{"]`, `.a\{`), and an unescaped newline ends a
-//! string, so a stray quote costs only its line.
+//! string, so a stray quote costs only its line. A `/*` in a string or after
+//! a `\` opens no comment (`content:"/*"`, `bl-db63`), in a sheet or an
+//! inline `style=`.
 
 use super::{eval_answers, misses};
 

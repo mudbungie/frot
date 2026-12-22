@@ -25,6 +25,7 @@ mod sel;
 
 pub(super) use sel::valid_names;
 
+use super::escape::uncomment;
 use super::selparse::closed;
 
 /// `CSS.supports(property, value)`.
@@ -135,24 +136,6 @@ fn ws(b: &[char], i: usize) -> usize {
         .iter()
         .take_while(|c| c.is_whitespace())
         .count()
-}
-
-/// `s` with its comments removed (strings kept whole): a comment separates
-/// nothing a supports query can tell apart.
-fn uncomment(s: &str) -> String {
-    let mut quoting = crate::css::escape::Quoting::default();
-    let mut out = String::new();
-    let mut rest = s;
-    while let Some(c) = rest.chars().next() {
-        if !quoting.feed(c) && rest.starts_with("/*") {
-            let end = rest[2..].find("*/").map_or(rest.len(), |k| k + 4);
-            rest = &rest[end..];
-            continue;
-        }
-        out.push(c);
-        rest = &rest[c.len_utf8()..];
-    }
-    out
 }
 
 #[cfg(test)]

@@ -15,14 +15,14 @@
 //! honoured only where the grammar allows it: before every rule other than
 //! `@charset` and a body-less `@layer`.
 
-use super::escape::{unquote, Quoting};
+use super::escape::{uncomment, unquote, Quoting};
 use super::media;
-use super::parse::{read_at_rule, skip_ws, strip_comments};
+use super::parse::{read_at_rule, skip_ws};
 
 /// The targets of the `@import` rules of `src` that apply at the fixed
 /// viewport, in source order and as written (unresolved).
 pub fn imports(src: &str) -> Vec<String> {
-    let chars: Vec<char> = strip_comments(src).chars().collect();
+    let chars: Vec<char> = uncomment(src).chars().collect();
     let mut out = Vec::new();
     let mut i = skip_ws(&chars, 0);
     while i < chars.len() && chars[i] == '@' {

@@ -8,6 +8,8 @@
 //!   top-level splitter in the CSS engine ([`super::selparse::split_top`],
 //!   [`super::parse`]'s name/value colon, [`super::content`]'s value
 //!   tokenizer) rides it.
+//!   [`uncomment`] rides it too, so a comment opens only where a scanner
+//!   would see structure.
 //! - [`unquote`] and [`string`] *decode* a string token into the text it
 //!   stands for: hex escapes (`\e609`), simple escaped code points (`\"`,
 //!   `\\`), escaped-newline continuations, and the replacement-character edges.
@@ -90,6 +92,27 @@ impl Quoting {
         }
         s.extend(self.quote);
     }
+}
+
+/// `s` with its comments removed (CSS Syntax §4.3.2): a `/*` starts one only
+/// where [`Quoting`] calls it structural — never inside a string or after a
+/// `\` — and it runs to the next `*/`, or to the end of `s`. Every stylesheet,
+/// inline `style=` and `CSS.supports()` text is read through this one pass —
+/// measured, Firefox 153.0esr: `content:"/*"` does not open a comment.
+pub fn uncomment(s: &str) -> String {
+    let mut quoting = Quoting::default();
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(c) = rest.chars().next() {
+        if !quoting.feed(c) && rest.starts_with("/*") {
+            let end = rest[2..].find("*/").map_or(rest.len(), |k| k + 4);
+            rest = &rest[end..];
+            continue;
+        }
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
 }
 
 /// Decode a string token — `tok` starts with its `"`/`'` delimiter — into the
