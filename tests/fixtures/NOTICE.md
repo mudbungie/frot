@@ -11,6 +11,7 @@ Three populations, three rules.
 | Directory | What it holds | Rule |
 | --- | --- | --- |
 | `needs/` | Shells and content pages for the `needs-js` heuristic | **Synthetic.** Hand-authored by this project, no third-party content — see `needs/README.md`. |
+| `wasm/` | WebAssembly modules for the interpreter's tests (js.md §26) | **Synthetic.** Hand-authored by this project as the `.wat` beside each `.hex` (its binary, as text) — see `wasm/README.md`. |
 | `js/` | Real framework distributions and real deployed bundles | **Verbatim third-party.** Licensed below. |
 | `fidelity/` | Pages for the fidelity oracle, and a browser's recorded answers about them | **Synthetic.** Hand-authored by this project; each `.json` beside a page is what a named Chrome version answered about that page (`scripts/fidelity-record`) — measurements of our own markup, no third-party content. |
 | `fidelity/saved/` | Real pages saved for the fidelity oracle, with their stylesheets, and the recorded answers about them | **Third-party, saved with the listed edits.** Licensed in §4 below. |
@@ -98,6 +99,8 @@ App code: **MIT** — © 2025 Innei
 | `js/perf-firefox153.json` | **DERIVED** — a measurement recorded by this project: what Firefox 153.0esr answers to each call in `perf-probe.js` (`docs/design/js.md` §5, "Resource timing"). Values and messages only; no Mozilla source text | frot's own `MIT OR Apache-2.0` |
 | `needs/*.html` | Hand-authored here (`needs/README.md`) | frot's own `MIT OR Apache-2.0` |
 | `fidelity/*.html`, `fidelity/*.css`, `fidelity/*.js` | Hand-authored here, one page per defect class (a `.js` is a script a page loads) (`docs/design/fidelity.md` §4) | frot's own `MIT OR Apache-2.0` |
+| `wasm/*.wat`, `wasm/README.md` | Hand-authored here, one module per interpreter behaviour (`docs/design/js.md` §26) | frot's own `MIT OR Apache-2.0` |
+| `wasm/*.hex` | **DERIVED** — each `.wat` assembled by `wat2wasm` and written as hex text (`wasm/README.md`) | frot's own `MIT OR Apache-2.0` |
 | `fidelity/*.json` | **DERIVED** — recorded from the pages above by `scripts/fidelity-record`; the stamp in each names the Chrome version and date | frot's own `MIT OR Apache-2.0` |
 | `fidelity/saved/*.json` | **DERIVED** — recorded the same way from the saved real pages of §4 | the licence of the page each one sits beside (§4) |
 

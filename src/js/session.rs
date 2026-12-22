@@ -112,6 +112,7 @@ impl Session {
         net: NetBudget,
         probe: Option<ProbeLog>,
     ) -> Self {
+        let wasm = crate::js::wasm::Wasm::shared(cpu.clone(), engine::JS_MEM_LIMIT);
         let engine = Engine::with_bounds(engine::JS_MEM_LIMIT, cpu, net);
         let doc = Rc::new(RefCell::new(doc));
         let console = Rc::new(RefCell::new(Vec::new()));
@@ -152,6 +153,7 @@ impl Session {
                 realm: None,
                 location: page_url.clone(),
                 realms: engine.realms(),
+                wasm,
             },
         );
         Session {

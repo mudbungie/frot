@@ -119,3 +119,6 @@ install-hooks:
 
 clean:
 	cargo clean
+
+covtext:
+	cargo llvm-cov --text > /tmp/covtext.txt 2>/dev/null; awk '/^\/.*\.rs:$$/{f=$$0} /\^0|\|[ ]+0\|/{ if (f ~ /js\/(wasm|engine\/realm|syscall\/wasm)/) print f, $$0 }' /tmp/covtext.txt | head -80

@@ -59,6 +59,7 @@ pub(super) fn host(engine: &Engine, probe: Option<ProbeLog>) -> Host {
         realm: None,
         location: "https://example.com/".into(),
         realms: engine.realms(),
+        wasm: crate::js::wasm::Wasm::shared(Deadline::compute(), 1 << 26),
     }
 }
 

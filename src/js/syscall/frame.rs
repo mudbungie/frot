@@ -35,6 +35,7 @@ pub fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, host: &Host) -> rquickjs::R
         clock: host.clock.clone(),
         realms: host.realms.clone(),
         pending: host.pending.clone(),
+        wasm: host.wasm.clone(),
     };
     let open = move |ctx: Ctx<'js>, agent: Value<'js>| open(&ctx, creator.host(), agent);
     g.set(
@@ -53,6 +54,7 @@ struct Creator {
     clock: crate::js::engine::Clock,
     realms: crate::js::engine::Realms,
     pending: super::Pending,
+    wasm: crate::js::wasm::SharedWasm,
 }
 
 impl Creator {
@@ -81,6 +83,7 @@ impl Creator {
             realm: Some(self.realms.next_index()),
             location: INITIAL.into(),
             realms: self.realms.clone(),
+            wasm: self.wasm.clone(),
         }
     }
 }

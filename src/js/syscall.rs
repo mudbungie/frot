@@ -37,6 +37,7 @@ mod messages;
 mod net;
 mod subtle;
 mod tree;
+mod wasm;
 
 pub use host::{Console, Counters, CurrentScript, Env, Host, Log, Pending, SharedDoc, Window};
 pub(crate) use image::size as image_size;
@@ -67,6 +68,7 @@ const GROUPS: &[Group] = &[
     docs::install,
     internals::install,
     css::install,
+    wasm::install,
 ];
 
 /// Register the whole syscall table on `engine`'s realm, then evaluate the

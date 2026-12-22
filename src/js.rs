@@ -20,6 +20,7 @@ mod script;
 mod session;
 mod subfetch;
 mod syscall;
+mod wasm;
 
 use crate::dom::Document;
 use crate::envelope::JsStop;

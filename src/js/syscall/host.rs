@@ -16,6 +16,7 @@ use crate::js::geometry::SharedGeometry;
 use crate::js::probe::ProbeLog;
 use crate::js::script::Script;
 use crate::js::subfetch::SharedSubfetch;
+use crate::js::wasm::SharedWasm;
 
 /// The arena, shared between the host and the syscall closures for the JS
 /// phase's mutable window (js.md §2). Interior mutability, not a mirror.
@@ -158,4 +159,6 @@ pub struct Host {
     /// The frame realms the engine owns (js.md §14): a page reading
     /// `contentWindow` opens one through the `__frot_open_frame` syscall.
     pub realms: Realms,
+    /// The engine's WebAssembly store (js.md §26), shared by its windows.
+    pub wasm: SharedWasm,
 }

@@ -109,6 +109,15 @@ rquickjs = { version = "0.12", default-features = false, features = ["loader", "
 # dependency adds no binary and no new transitive; the one use is
 # `src/js/engine/clock.rs`.
 libc = "0.2"
+# WebAssembly (js.md §26; ruled by Mark 2026-12-21, bl-2b33): a pure-Rust
+# interpreter — no C, no JIT; its build script only picks a dispatch loop.
+# Seven crates: wasmi, wasmi_core, wasmi_ir, wasmi_collections, wasmparser,
+# spin, libm. The defaults less `wat` (the text format); `simd` stays off —
+# fixed-width SIMD is +0.61 MiB of binary, a declared difference from Firefox
+# (§26.5). `auto-dispatch` is load-bearing: without it an unoptimised build
+# dispatches by tail calls the compiler does not eliminate, and a long loop
+# overflows the stack. Kept behind `src/js/wasm.rs`; no wasmi type leaks out.
+wasmi = { version = "2.0.6", default-features = false, features = ["std", "validate", "memory64", "auto-dispatch"] }
 
 # WebCrypto (`crypto.subtle`, bl-0647): the digests, HMAC and AES-GCM a page
 # awaits and consumes, so they must be the real primitives. This is the crypto

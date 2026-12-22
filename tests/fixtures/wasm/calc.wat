@@ -1,0 +1,21 @@
+;; The stage-1 workhorse: every value type, a memory, an imported page
+;; function, a trap, a spin, and a memory.grow instruction.
+(module
+  (import "env" "cb" (func $cb (param i32) (result i32)))
+  (import "env" "note" (func $note (param i64 f32 f64)))
+  (memory (export "mem") 1 3)
+  (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add)
+  (func (export "wide") (param i64) (result i64) local.get 0 i64.const 1 i64.add)
+  (func (export "half") (param f32) (result f32) local.get 0 f32.const 0.5 f32.mul)
+  (func (export "twice") (param f64) (result f64) local.get 0 f64.const 2 f64.mul)
+  (func (export "pair") (result i32 i64) i32.const 7 i64.const 8)
+  (func (export "nothing"))
+  (func (export "ref") (result funcref) ref.null func)
+  (func (export "via") (param i32) (result i32) local.get 0 call $cb i32.const 1 i32.add)
+  (func (export "tell") i64.const 5 f32.const 1.5 f64.const 2.5 call $note)
+  (func (export "peek") (param i32) (result i32) local.get 0 i32.load8_u)
+  (func (export "poke") (param i32 i32) local.get 0 local.get 1 i32.store8)
+  (func (export "more") (param i32) (result i32) local.get 0 memory.grow)
+  (func (export "boom") unreachable)
+  (func (export "spin") (loop br 0))
+  (func (export "takes") (param externref) (result i32) i32.const 1))

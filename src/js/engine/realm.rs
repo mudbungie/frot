@@ -26,27 +26,40 @@ use rquickjs::{qjs, Context, Ctx};
 
 use super::named::Named;
 
+mod alias;
+mod heap;
+pub use alias::{Aliases, Backing};
+
 /// The frame contexts one engine has opened, owned until the engine drops.
 /// Cloning shares the one list, so the syscall that opens a frame and the
 /// engine that closes them hold one authority.
 #[derive(Clone)]
 pub struct Realms {
     rt: WeakRuntime,
-    mem_limit: usize,
+    heap: heap::Heap,
     /// The runtime's named-properties class (js.md §25), bound in each realm.
     named: Named,
     owned: Rc<RefCell<Vec<Context>>>,
+    aliases: Aliases,
 }
 
 impl Realms {
     /// The realms of the runtime `top` — its first realm — runs on.
     pub(super) fn new(top: &Context, rt: WeakRuntime, mem_limit: usize) -> Self {
+        let (heap, aliases) = (heap::Heap::new(mem_limit), Aliases::default());
+        // Uncapped, like every realm's intrinsics (`open`).
+        let named = top.with(|ctx| {
+            heap.uncapped(&ctx, || {
+                aliases.guard(&ctx);
+                Named::install(&ctx)
+            })
+        });
         Realms {
             rt,
-            mem_limit,
-            // Uncapped, like every realm's intrinsics (`open`).
-            named: top.with(|ctx| uncapped(&ctx, mem_limit, || Named::install(&ctx))),
+            named,
+            heap,
             owned: Rc::new(RefCell::new(Vec::new())),
+            aliases,
         }
     }
 
@@ -70,7 +83,7 @@ impl Realms {
         // quickjs-ng gives only a runtime's first context a `DOMException`
         // global (it adds one when the class is unregistered, and the class is
         // the runtime's), so a frame's is added here (`bl-7658`).
-        let raw = uncapped(ctx, self.mem_limit, || unsafe {
+        let raw = self.heap.uncapped(ctx, || unsafe {
             let raw = qjs::JS_NewContext(qjs::JS_GetRuntime(ctx.as_raw().as_ptr()));
             let raw = NonNull::new(raw).expect("quickjs frame context");
             qjs::JS_AddIntrinsicDOMException(raw.as_ptr());
@@ -84,7 +97,10 @@ impl Realms {
             self.owned.borrow_mut().push(Context::from_raw(raw, owner));
             Ctx::from_raw(raw)
         };
-        uncapped(ctx, self.mem_limit, || self.named.bind(&frame));
+        self.heap.uncapped(ctx, || {
+            self.aliases.guard(&frame);
+            self.named.bind(&frame)
+        });
         frame
     }
 
@@ -99,9 +115,8 @@ impl Realms {
         opts.global = true;
         opts.strict = true;
         opts.promise = false;
-        uncapped(ctx, self.mem_limit, || {
-            ctx.eval_with_options::<(), _>(src, opts)
-        })
+        self.heap
+            .uncapped(ctx, || ctx.eval_with_options::<(), _>(src, opts))
     }
 
     /// The index the next [`open`](Self::open)ed realm will have (`bl-b34e`).
@@ -114,19 +129,20 @@ impl Realms {
         self.owned.borrow()[i].clone()
     }
 
-    /// Close every frame context (the engine's teardown, before its runtime).
+    /// Close every frame context and forget every foreign-backed buffer (the
+    /// engine's teardown, before its runtime).
     pub(super) fn close_all(&self) {
+        self.aliases.clear();
         self.owned.borrow_mut().clear();
     }
-}
 
-/// Run `f` with the heap cap lifted, restoring the engine's cap after.
-fn uncapped<T>(ctx: &Ctx<'_>, mem_limit: usize, f: impl FnOnce() -> T) -> T {
-    // SAFETY: the runtime is locked (we are inside a call on `ctx`), and a
-    // memory limit is plain runtime state; 0 is quickjs's "unlimited".
-    let rt = unsafe { qjs::JS_GetRuntime(ctx.as_raw().as_ptr()) };
-    unsafe { qjs::JS_SetMemoryLimit(rt, 0) };
-    let out = f();
-    unsafe { qjs::JS_SetMemoryLimit(rt, mem_limit as _) };
-    out
+    /// Charge `bytes` held outside the engine heap to its cap (`heap`).
+    pub fn reserve(&self, ctx: &Ctx<'_>, bytes: usize) {
+        self.heap.reserve(ctx, bytes);
+    }
+
+    /// The engine's foreign-backed buffers (`alias`).
+    pub fn aliases(&self) -> &Aliases {
+        &self.aliases
+    }
 }

@@ -3986,39 +3986,67 @@ namespace ships (stage 2) — it describes a release, this section a decision.
    linear memory, not a copy (§26.2). When the memory grows, that buffer is
    detached and the next read makes a new one, as the specification says.
 
-### 26.2 Memory: one live buffer, one `unsafe impl`
+### 26.2 Memory: one live buffer, and the unsafe it costs
 
 `Memory.buffer` must alias linear memory: Emscripten's loader keeps
 `Uint8Array` views of it and the module's imports copy inside it — 209,542
 times per answer set on eBay (§24.2). Copying 16 MiB in and out per call is
 not an option, so the bytes are shared.
 
-The mechanism is `rquickjs::ArrayBuffer::from_source`, a safe constructor
-over an `unsafe trait ArrayBufferSource { fn as_ptr(&self) -> *mut u8; fn
-len(&self) -> usize; }`. frot implements that trait for one small struct: the
-pointer and length of a `wasmi` memory, plus a clone of the `Rc` that owns the
-store. **That `unsafe impl` is the whole unsafe surface of WebAssembly in
-frot.** Its contract — the pointer stays valid for reads and writes of `len`
-bytes until the struct is dropped — is kept by three invariants:
+**The obvious mechanism is unsound and is not used** (found building stage 1,
+`bl-8d0b`). `rquickjs::ArrayBuffer::from_source` is a safe constructor that
+hands QuickJS a free function which drops the buffer's Rust owner. QuickJS
+calls a buffer's free function when the buffer is **detached** and again when
+it is **collected**; rquickjs's function drops the owner both times. A buffer
+made that way and then detached — which every memory growth requires — is a
+double free at the next collection.
 
-- **The store outlives the buffer.** The buffer's source holds the store's
-  `Rc`; QuickJS drops the source when it collects or detaches the buffer.
-- **A memory's bytes move only when it grows**, and JavaScript never runs
-  between a grow and the detach. Every path back from the interpreter to
-  JavaScript — a call returning, a stop for an import, `Memory.grow` — first
-  compares each live buffer's recorded size with its memory's size and
-  detaches the ones that changed. Detaching drops the source, so the stale
-  pointer is never read.
+So frot builds these buffers itself, with **no free function**, and keeps
+their bytes alive by a registry instead (`src/js/engine/realm/alias.rs`,
+`Aliases`, owned by the engine beside its realms):
+
+- every buffer that is not detached is listed there with its **backing** — for
+  a wasm memory, the memory's base and length as they were when the buffer
+  was made, plus a clone of the `Rc` that owns the store;
+- an entry leaves the list only by **detaching its buffer**, or when the
+  engine itself is dropped, after which no script runs;
+- so *not detached ⟹ listed ⟹ the store is alive*.
+
+**`ArrayBuffer.prototype.transfer` would break this**, and is closed in the
+same file: in QuickJS, `transfer`, `transferToFixedLength` and
+`transferToImmutable` hand a buffer's pointer to a new buffer, or `realloc`
+it — neither survivable for bytes QuickJS does not own. At every realm's
+birth, before any script can run in it, `Aliases::guard` replaces the three
+with native functions that throw `TypeError` for a listed buffer and otherwise
+call the method they replaced, which no script can reach any more. A browser
+refuses to transfer a WebAssembly memory's buffer too.
+
+The unsafe surface of WebAssembly in frot is exactly three items, each with
+its `SAFETY` argument beside it:
+
+1. `Aliases::buffer` — one call to `JS_NewArrayBuffer` over foreign bytes
+   (`alias.rs`).
+2. `unsafe trait Backing` and its one shipping `unsafe impl`, for a wasm
+   memory (`src/js/wasm/view.rs`): the base and length `wasmi` reports are
+   valid until the memory grows.
+3. `Heap::uncapped` — the `JS_SetMemoryLimit` call that already existed in
+   `Realms`, now also used to take wasm's bytes off the heap limit (§26.4).
+
+Two invariants make item 2 true:
+
+- **A memory's bytes move only when it grows, and no script runs between a
+  growth and the detach.** Every syscall that lets the interpreter run goes
+  through one door (`syscall/wasm.rs`, `Door::enter`), which on the way out
+  detaches every listed buffer whose memory no longer has the recorded base
+  and length — before control returns to JavaScript.
 - **No Rust reference to the bytes is alive while JavaScript runs.** The
   interpreter is stopped (step 5) or finished whenever the page can touch the
-  buffer; frot's own code never holds a slice of linear memory across a
-  return to the page.
+  buffer.
 
 The store is per engine — one invocation, one agent, shared by its iframe
 windows (§14) — owned by the syscall closures, with no module-level state.
-Because Rust holds no JavaScript value (page functions are slots, `externref`
-values are numbers the prelude maps back), the store is plain Rust data and
-cannot form a cycle with the engine's heap.
+Because Rust holds no JavaScript value (page functions are slots), the store
+is plain Rust data and cannot form a cycle with the engine's heap.
 
 `grow(0)` detaches too, and `buffer` returns the same object until a grow
 (measured on Firefox 153). `toResizableBuffer`/`toFixedLengthBuffer` are a
@@ -4047,26 +4075,40 @@ of CPU inside frot this way, against 0.70 s for the bare interpreter (§24.2)
 that. A direct callback would save perhaps 0.2 s per answer set and cost the
 unsafe surface above. Not taken.
 
-A module's **start function** runs inside instantiation, where `wasmi` cannot
-pause. Stage 1 therefore refuses, as a `LinkError`, a start function that
-calls a page function; stage 3 (§26.9) removes the limit by exporting the
-start function under a private name and calling it like any other export.
+A module's **start function** would run inside instantiation, where `wasmi`
+cannot pause — so it could neither call a page function nor be metered past
+one fuel slice. frot removes the case rather than serving it (`bl-8d0b`,
+`src/js/wasm/start.rs`): before compiling, the binary's start section is
+dropped and its function exported under a private name (`"\0start"`).
+Instantiation then runs no code; the prelude calls that export straight after,
+through the same call path as every other export, and never shows it to the
+page. **One call path; nothing special about starting.** The one module this
+refuses that a browser accepts is one that has a start function *and* itself
+exports the name `"\0start"` (a duplicate export, `CompileError`).
+
+A page may also call an import **directly**, when a module exports what it
+imports. Nothing is running then, so the stop has no interpreter state behind
+it: the answer is the page function's result, passed through the function's
+declared result types.
 
 ### 26.4 Bounds: the same CPU deadline, the same memory cap
 
 - **CPU.** The engine's interrupt (§5) cannot see inside the interpreter, so
   the interpreter is metered with `wasmi` fuel in fixed slices. When a slice
   runs out the call syscall reads the same `Deadline` the interrupt reads. If
-  it has passed, the paused invocation is dropped and the call throws; every
-  later call into wasm throws at once; and the engine's interrupt ends the
-  script at its next check. A module cannot spin past the budget by more than
-  one slice (sized in the build so a slice is a few milliseconds), and a
-  module that never calls out is stopped exactly like one that does.
+  it has passed, the call is abandoned and the syscall answers "budget
+  spent"; the prelude then stops in a bare loop, where the engine's own
+  interrupt ends the run exactly as it ends any script that outran §5 — the
+  same uncatchable stop, the same `stopped: "budget"`, no second mechanism.
+  Fuel belongs to the store, not the call, so a thousand short calls reach a
+  deadline reading as surely as one long one. A module cannot pass the budget
+  by more than one slice (`FUEL_SLICE`), and a module that never calls out is
+  stopped exactly like one that does.
 - **Memory.** Linear memories and tables are charged to `JS_MEM_LIMIT`
   through `wasmi`'s resource limiter: a memory is created or grown only if
   the store's total stays under the cap, and every byte granted is taken off
   the engine heap's own limit, so *engine heap limit + wasm memory in use =
-  64 MiB* at all times. A refused grow answers −1 to the module and
+  64 MiB* at all times. A table slot is charged at 16 bytes. A refused grow answers −1 to the module and
   `RangeError` to `Memory.grow`, as a browser out of address space does.
   eBay's module takes 16 MiB.
 - **Stack.** `wasmi` bounds its own value and call stacks; exhausting them is
@@ -4085,7 +4127,7 @@ the rig (`identity.md` §3.19) with one probe module per feature.
 | feature | Firefox 153 | frot |
 |---|---|---|
 | MVP, mutable globals, sign extension, saturating float-to-int, multi-value, bulk memory, reference types, tail calls, extended const, multi-memory, memory64 | accepts | accepts |
-| fixed-width SIMD, relaxed SIMD | accepts | accepts if the measured binary cost is taken in the build ball, else a declared difference |
+| fixed-width SIMD, relaxed SIMD | accepts | **refuses** — declared difference. `wasmi` has it behind its `simd` feature, measured at +0.61 MiB of static binary on top of WebAssembly's +1.14 MiB (`bl-8d0b`); that is past the size the owner approved, so it is off until he says otherwise. A page that feature-tests SIMD gets `false` and loads its scalar build |
 | exception handling (legacy and `exnref`), GC, typed function references, threads (shared memory, atomics) | accepts | **refuses** — `wasmi` has none; declared difference |
 | custom page sizes, wide arithmetic | refuses | refuses (turned off) |
 
@@ -4172,11 +4214,13 @@ replay of eBay's captured stand-in (its HTML, four scripts and
 ### 26.9 Build order
 
 1. **The interpreter behind syscalls** — store, compile/validate, instantiate
-   with function and memory imports/exports, call and resume, the live
-   buffer, fuel and the memory cap. No `WebAssembly` global yet.
+   with function and memory imports/exports, call and resume, start
+   functions, the live buffer, fuel and the memory cap. No `WebAssembly`
+   global yet. **Landed, `bl-8d0b`** (§26.11).
 2. **Tables, globals, reference values, and the namespace** — the thirteen
    members, published together, Firefox-pinned.
-3. **Start functions that call page functions.**
+3. ~~Start functions that call page functions~~ — dissolved into stage 1
+   (§26.3); `bl-93d5` closed without a change.
 4. **`Tag`/`Exception`/`JSTag`, JS Promise Integration.**
 5. **The challenge allowance (§26.7)** — independent of 1–4; its own ball.
 
@@ -4197,3 +4241,29 @@ replay of eBay's captured stand-in (its HTML, four scripts and
 - **Nothing is cached**: every invocation compiles again (statelessness).
 - **No worker threads**, so a page that hashes in a `Worker` still gets no
   reply (§11).
+
+### 26.11 As built: stage 1 (`bl-8d0b`)
+
+- **Dependency.** `wasmi` 2.0.6 with `std`, `validate`, `memory64`,
+  `auto-dispatch`; seven crates enter the tree (wasmi, wasmi_core, wasmi_ir,
+  wasmi_collections, wasmparser, spin, libm), none with C. Static musl
+  binary, stripped: 9,545,112 → 10,745,240 bytes (**+1.14 MiB**).
+  `auto-dispatch` is load-bearing: without it an unoptimised build dispatches
+  by tail calls the compiler does not eliminate and a long loop overflows the
+  native stack (met in the first test run).
+- **Shape.** `src/js/wasm.rs` is the only file that names `wasmi`; the
+  syscalls (`src/js/syscall/wasm.rs`, fourteen `__frot_wasm_*` names) pass
+  numbers and bytes. Handles are indices into one list of wasm objects; one
+  object has one handle however often it is exported, which is what makes
+  `a.exports.mem === b.exports.mem` possible in stage 2.
+- **Export order.** `wasmi` keeps exports sorted by name; a page enumerates
+  them in declared order, so that order is read from the binary's export
+  section at compile time.
+- **Limiter.** `wasmi` asks the limiter before it checks a memory's own
+  maximum, so the limiter checks the maximum too — otherwise a refused growth
+  stays charged.
+- **Instantiation failures** are told apart for the prelude: an import that
+  does not fit (`LinkError`), a memory or table past the cap (`RangeError`),
+  an out-of-bounds data or element segment (`RuntimeError`).
+- **Not in stage 1:** the `WebAssembly` global, table and global objects,
+  reference values (a reference crosses as a placeholder), trap messages.
