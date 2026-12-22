@@ -1380,8 +1380,10 @@ that, a page walking any of them read frot's implementation instead.
   `Worker`/`SharedWorker`
   are **present as coherent,
   non-executing constructors** (`bl-342a`, §11): feature detection sees a
-  Firefox-shaped surface, but no thread is spawned. `WebAssembly`,
-  `serviceWorker`: absent.
+  Firefox-shaped surface, but no thread is spawned. `serviceWorker`: absent.
+  `WebAssembly`: **built** (ruled 2026-12-21, `bl-2b33`) — a real interpreter
+  behind Firefox 153's JavaScript API, bounded by the same CPU deadline and
+  memory cap as scripts; the design is §26. It was absent until then.
 - **Observers (`bl-07ab`) — the decision lives HERE; the env-contract fixture
   derives from it.** All three were previously pinned absent only in a fixture
   comment — a loud persona tell (Firefox 140esr has all three) and a crash
@@ -1860,8 +1862,10 @@ Two moves against today's `run.rs`:
   invocations and content-varying. **The residual is pixel realism** (no GL runs);
   a canvas binds one context type for life, so a cross-type `getContext` is null. No
   syscall.
-- **No worker *execution*, no WASM, no media** (§7). (What lifting "no WASM"
-  would cost was measured 2026-12-19 and nothing was built: §24.) The
+- **No worker *execution*, no media** (§7). *("No WASM" stood here until
+  2026-12-21, when Mark ruled it built — `bl-2b33`: "It's a requirement, and
+  the goal of frot is to fully emulate a web-browser." §24 is the measurement,
+  §26 the design.)* The
   `Worker`/`SharedWorker` *constructors* are present as a coherent masquerade
   (`bl-342a`, §7): `typeof Worker === 'function'`, `new Worker(url)` returns a
   Firefox-shaped instance with native `postMessage`/`terminate`/`onmessage`, but
@@ -3554,6 +3558,10 @@ it opens one.
 
 ## 24. WebAssembly, measured — not built (`bl-a734`, 2026-12-19)
 
+> **Since 2026-12-21 it is being built** (`bl-2b33`, §26). This section stays
+> as the measurement the ruling was made on; "absent" and "not built" below
+> describe the day it was taken.
+
 Mark ruled "measure first" on `bl-2b33` (2026-12-19): eBay's stand-in page
 (`challenge.md` §12.4, `needs.md` §3.1) is an Argon2id proof of work that runs
 only in WebAssembly, and `WebAssembly` is absent here (§7, §11). This section
@@ -3865,3 +3873,268 @@ is no interface (no global names it), so its final sweep wraps nothing new.
 - **Why the document is prototype-first.** With Firefox's order (names
   before the prototype) the same page's 20,000 `document.createElement`
   reads alone exhausted the budget; prototype-first they cost 15 ms.
+
+## 26. WebAssembly (`bl-2b33`, 2026-12-21)
+
+**Ruled by Mark, 2026-12-21, verbatim:** *"WASM: Build it. It's a requirement,
+and the goal of frot is to fully emulate a web-browser. Gotta bite the
+bullet."* This reverses the non-goal this document, `VISION.md` and the README
+carried ("no WASM"). §24 is the measurement the ruling was made on; this
+section is the design. What the ruling approves: `WebAssembly` in frot on the
+pure-Rust interpreter `wasmi`, and these documents changing to say so.
+
+**Status: design.** The build order is §26.9; each ball that lands a stage
+adds its "as built" note here. The README keeps saying "no WASM" until the
+namespace ships (stage 2) — it describes a release, this section a decision.
+
+> **Assumed, not ruled — the budget (b1).** WebAssembly alone does not pass
+> eBay's stand-in: the round needs about 2.6 s of CPU against 1 s for the whole
+> invocation (§26.8). The coordinator read the ruling as also choosing §24.4's
+> option **b1** — *a declared challenge round is metered on its own allowance;
+> every other page keeps `EXEC_CPU_MS = 1 s` and `NET_BUDGET_MS = 1 s`
+> untouched* — and told the owner so. It is designed in §26.7 and lands as its
+> **own ball**, so it can be overruled and reverted alone. Nothing else in this
+> section depends on it. Raising the ordinary budget (b2) is not proposed.
+
+### 26.1 What happens, in order
+
+1. A page hands bytes to `WebAssembly.compile`, `instantiate`, `validate` or
+   `new WebAssembly.Module`. The prelude copies them out of the page's buffer
+   and passes them to Rust. `wasmi` validates them against a fixed feature
+   list (§26.5). A module that fails is a `CompileError`; `validate` answers
+   `false`.
+2. To instantiate, the prelude walks the module's import list, reads each
+   import off the page's import object, checks its kind, and gives Rust one
+   handle per import: an existing wasm function, memory, table or global, or —
+   for a page function — a new **import slot**, a number. The page function
+   itself stays in JavaScript, in a table the agent's windows share.
+3. Rust instantiates the module in the invocation's one **store** and returns
+   a handle for each export. The prelude wraps them: a function export becomes
+   a JS function, a memory a `WebAssembly.Memory`, and so on. The same wasm
+   object always gets the same JS object.
+4. The page calls an exported function. The prelude converts the arguments
+   (`ToInt32`, `BigInt` for `i64`, `fround`) and calls Rust, which runs the
+   interpreter.
+5. When the module calls a page function it imported, the interpreter **stops
+   and returns to JavaScript** with the slot number and the arguments. The
+   prelude calls the page function and hands the result back; the interpreter
+   resumes where it stopped. Rust never calls into JavaScript and never holds
+   a JavaScript value (§26.3).
+6. The interpreter runs on **fuel**. Every slice of fuel that runs out, Rust
+   reads the §5 CPU deadline: time left, refuel and continue; none left, the
+   call ends as the page's budget stop (§26.4).
+7. The page reads `memory.buffer`: an `ArrayBuffer` that **is** the module's
+   linear memory, not a copy (§26.2). When the memory grows, that buffer is
+   detached and the next read makes a new one, as the specification says.
+
+### 26.2 Memory: one live buffer, one `unsafe impl`
+
+`Memory.buffer` must alias linear memory: Emscripten's loader keeps
+`Uint8Array` views of it and the module's imports copy inside it — 209,542
+times per answer set on eBay (§24.2). Copying 16 MiB in and out per call is
+not an option, so the bytes are shared.
+
+The mechanism is `rquickjs::ArrayBuffer::from_source`, a safe constructor
+over an `unsafe trait ArrayBufferSource { fn as_ptr(&self) -> *mut u8; fn
+len(&self) -> usize; }`. frot implements that trait for one small struct: the
+pointer and length of a `wasmi` memory, plus a clone of the `Rc` that owns the
+store. **That `unsafe impl` is the whole unsafe surface of WebAssembly in
+frot.** Its contract — the pointer stays valid for reads and writes of `len`
+bytes until the struct is dropped — is kept by three invariants:
+
+- **The store outlives the buffer.** The buffer's source holds the store's
+  `Rc`; QuickJS drops the source when it collects or detaches the buffer.
+- **A memory's bytes move only when it grows**, and JavaScript never runs
+  between a grow and the detach. Every path back from the interpreter to
+  JavaScript — a call returning, a stop for an import, `Memory.grow` — first
+  compares each live buffer's recorded size with its memory's size and
+  detaches the ones that changed. Detaching drops the source, so the stale
+  pointer is never read.
+- **No Rust reference to the bytes is alive while JavaScript runs.** The
+  interpreter is stopped (step 5) or finished whenever the page can touch the
+  buffer; frot's own code never holds a slice of linear memory across a
+  return to the page.
+
+The store is per engine — one invocation, one agent, shared by its iframe
+windows (§14) — owned by the syscall closures, with no module-level state.
+Because Rust holds no JavaScript value (page functions are slots, `externref`
+values are numbers the prelude maps back), the store is plain Rust data and
+cannot form a cycle with the engine's heap.
+
+`grow(0)` detaches too, and `buffer` returns the same object until a grow
+(measured on Firefox 153). `toResizableBuffer`/`toFixedLengthBuffer` are a
+declared difference (§26.6).
+
+### 26.3 Imports are stops, not callbacks
+
+The usual embedding lets the interpreter call the host and the host call
+JavaScript. Here that would put a JavaScript context and function inside a
+`'static` `Send + Sync` closure `wasmi` owns — raw pointers and a second
+unsafe surface. Instead every page-function import is the same host function:
+it fails with an error that carries its slot number and arguments, and
+`wasmi`'s resumable calls (`Func::call_resumable`) turn that failure into a
+paused invocation. The call syscall returns "stopped at slot *n* with these
+arguments"; the prelude runs the page function and calls the resume syscall
+with its result.
+
+Paused invocations form a stack, because a page function may call back into
+the module. A stop returns its depth, and resume — or a page function that
+threw — names the depth it is answering; everything above it is dropped, so
+an exception or a budget stop cannot leave a stale frame on top.
+
+Cost, measured in the spike (`bl-6564`): 34 Argon2id hashes take 1.02–1.09 s
+of CPU inside frot this way, against 0.70 s for the bare interpreter (§24.2)
+— about 1.4 µs per stop for 209,542 stops — and fuel metering adds 5–8 % of
+that. A direct callback would save perhaps 0.2 s per answer set and cost the
+unsafe surface above. Not taken.
+
+A module's **start function** runs inside instantiation, where `wasmi` cannot
+pause. Stage 1 therefore refuses, as a `LinkError`, a start function that
+calls a page function; stage 3 (§26.9) removes the limit by exporting the
+start function under a private name and calling it like any other export.
+
+### 26.4 Bounds: the same CPU deadline, the same memory cap
+
+- **CPU.** The engine's interrupt (§5) cannot see inside the interpreter, so
+  the interpreter is metered with `wasmi` fuel in fixed slices. When a slice
+  runs out the call syscall reads the same `Deadline` the interrupt reads. If
+  it has passed, the paused invocation is dropped and the call throws; every
+  later call into wasm throws at once; and the engine's interrupt ends the
+  script at its next check. A module cannot spin past the budget by more than
+  one slice (sized in the build so a slice is a few milliseconds), and a
+  module that never calls out is stopped exactly like one that does.
+- **Memory.** Linear memories and tables are charged to `JS_MEM_LIMIT`
+  through `wasmi`'s resource limiter: a memory is created or grown only if
+  the store's total stays under the cap, and every byte granted is taken off
+  the engine heap's own limit, so *engine heap limit + wasm memory in use =
+  64 MiB* at all times. A refused grow answers −1 to the module and
+  `RangeError` to `Memory.grow`, as a browser out of address space does.
+  eBay's module takes 16 MiB.
+- **Stack.** `wasmi` bounds its own value and call stacks; exhausting them is
+  a trap (`RuntimeError`). Recursion through page functions is bounded by the
+  engine's stack check.
+- **Network.** WebAssembly fetches nothing itself. The bytes arrive through
+  `fetch`/XHR under §6; `instantiateStreaming` takes a `Response`.
+
+### 26.5 The feature list (what `validate` accepts)
+
+`WebAssembly.validate` answers are a fingerprint, so the list is deliberate:
+everything Firefox 153 accepts that `wasmi` 2.0.6 implements is on; the two
+things `wasmi` accepts by default that Firefox refuses are off. Measured on
+the rig (`identity.md` §3.19) with one probe module per feature.
+
+| feature | Firefox 153 | frot |
+|---|---|---|
+| MVP, mutable globals, sign extension, saturating float-to-int, multi-value, bulk memory, reference types, tail calls, extended const, multi-memory, memory64 | accepts | accepts |
+| fixed-width SIMD, relaxed SIMD | accepts | accepts if the measured binary cost is taken in the build ball, else a declared difference |
+| exception handling (legacy and `exnref`), GC, typed function references, threads (shared memory, atomics) | accepts | **refuses** — `wasmi` has none; declared difference |
+| custom page sizes, wide arithmetic | refuses | refuses (turned off) |
+
+### 26.6 The JavaScript API, and its staging
+
+Firefox 153's namespace, measured: `WebAssembly` is a non-enumerable global,
+a plain object tagged `[object WebAssembly]`, owning in this order `compile`,
+`instantiate`, `validate`, `compileStreaming`, `instantiateStreaming`
+(enumerable functions, `length` 1), `Module`, `Instance`, `Memory`, `Table`,
+`Global`, `CompileError`, `LinkError`, `RuntimeError`, `Tag`, `Exception`
+(non-enumerable constructors), `JSTag`, `promising`, `Suspending`,
+`SuspendError`.
+
+A namespace is published **whole or not at all**: a member that exists
+works, and a member that is missing is a whole feature a page's own feature
+test reads correctly. So:
+
+- **Published together** (stage 2): the first thirteen — everything up to
+  `RuntimeError`. Each interface has Firefox's prototype members, order,
+  descriptors and tags (`[object WebAssembly.Memory]`), exported functions
+  are named by their function index with no `prototype`, `instance.exports`
+  is a frozen null-prototype object, and the error names and the messages a
+  page is likely to branch on are Firefox's. Pinned by a test that runs one
+  probe in frot and compares with the Firefox capture.
+- **Absent until built** (stage 4), declared in that same test: `Tag`,
+  `Exception`, `JSTag` — exception handling, which the interpreter lacks, so
+  `typeof WebAssembly.Tag === 'undefined'` is the true answer; and
+  `promising`, `Suspending`, `SuspendError` — JS Promise Integration, which
+  the stop-and-resume design (§26.3) can carry but which no measured page
+  needs.
+- **Declared differences inside the published thirteen:** the text of
+  `CompileError` messages (`wasmi`'s validator words them differently; the
+  prefix and error type match); `Memory.prototype.toResizableBuffer` and
+  `toFixedLengthBuffer` (absent); a shared `Memory` (`{shared: true}` is a
+  `TypeError`: no threads); `Module` objects cannot be cloned or posted.
+
+### 26.7 The challenge round's allowance (b1 — assumed, own ball)
+
+One sentence: **a document that a header or a redirect declared a challenge
+(`needs.md` §3, §3.1) runs its scripts on its own allowance —
+`CHALLENGE_CPU_MS = 5_000` of CPU and `CHALLENGE_NET_MS = 3_000` of wire time
+— and every other document of the invocation shares the ordinary 1 s + 1 s
+exactly as today.** The page behind a declared challenge therefore starts
+with its full ordinary budget instead of the challenge's leftovers.
+
+- Known before any script runs: the declaration is a response header or the
+  resting URL, so no page can talk itself into the larger allowance.
+- An *undeclared* page whose script asks to reload (§12.2 of `challenge.md`)
+  is an ordinary page until it has run; it and the page behind it share the
+  ordinary budget, unchanged.
+- Worst case for an invocation that meets a declared challenge: 5 s + 3 s for
+  the round, then 1 s + 1 s for the page — about 10 s, against about 2 s
+  today. An invocation that meets none is byte-identical and timing-unchanged.
+- The numbers are §24.4's: the round costs 2.6 s of CPU on the reference
+  machine (§26.8); 5 s leaves a slower host a margin; Firefox took 3.1 s of
+  wall time to the answer POST.
+
+This amends `VISION.md`'s carve-out ("neither bound is ever raised to make a
+gate pass") and §13 OQ-5; both are rewritten by the ball that lands it, not
+by this one.
+
+### 26.8 Measured in the spike (`bl-6564`, 2026-12-21; nothing from it merged)
+
+A throwaway build — `wasmi` 2.0.6, the stop-and-resume imports, the live
+buffer, both budgets raised by an environment variable — run against a local
+replay of eBay's captured stand-in (its HTML, four scripts and
+`argon2.wasm`, served from loopback with a stub for the two POSTs):
+
+- The whole round completes: 30 answers hashed, the answer `POST`ed, the
+  page asked for again with the cookie the stub set, the page behind
+  delivered. **2.6 s of CPU** in all; the 34 hashes are 1.02–1.09 s of it.
+- **Two defects outside WebAssembly stood in the way**, both filed and both
+  needed whatever the interpreter: `import()` from a classic script never
+  resolved (`bl-675a` — the stand-in loads its Emscripten loader that way),
+  and `HTMLFormElement.method` was `undefined` (`bl-7202` — the script reads
+  it to choose between navigating and submitting).
+- Live, the first run stopped at the `import()` defect and frot then
+  re-issued the page without an answer — the sensor script's own `POST` had
+  set a cookie, which earns the round (`challenge.md` §12.1) — and was
+  answered `403`; the next request from that address was refused at the
+  edge. Whether the edge accepts a correct answer from frot is therefore
+  still unmeasured (§26.10).
+
+### 26.9 Build order
+
+1. **The interpreter behind syscalls** — store, compile/validate, instantiate
+   with function and memory imports/exports, call and resume, the live
+   buffer, fuel and the memory cap. No `WebAssembly` global yet.
+2. **Tables, globals, reference values, and the namespace** — the thirteen
+   members, published together, Firefox-pinned.
+3. **Start functions that call page functions.**
+4. **`Tag`/`Exception`/`JSTag`, JS Promise Integration.**
+5. **The challenge allowance (§26.7)** — independent of 1–4; its own ball.
+
+### 26.10 What this does not solve
+
+- **eBay is not promised.** Unmeasured: whether the edge's sensor accepts
+  frot, whether a correct answer earns the cookie from this client, and what
+  the listing page itself costs against 1 s.
+- **Speed.** An interpreter runs this workload at about a fifteenth of
+  native speed, and at perhaps a third of Firefox's own. A proof of work
+  sized for a compiling browser can outrun any allowance; that is an honest
+  budget stop.
+- **Modules needing what `wasmi` lacks** — exceptions, GC, threads — fail to
+  compile. Languages that compile to WasmGC (Kotlin, Dart, Java) do not run.
+- **Compiled code is not charged to the memory cap.** A module's translated
+  functions live outside the engine heap; they are bounded by the module's
+  byte size, which is bounded by the heap the bytes came from.
+- **Nothing is cached**: every invocation compiles again (statelessness).
+- **No worker threads**, so a page that hashes in a `Worker` still gets no
+  reply (§11).
