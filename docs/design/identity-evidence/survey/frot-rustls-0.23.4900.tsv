@@ -1,0 +1,101 @@
+host	tls	cipher	group	alpn	same_as_firefox	fetch
+www.google.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.youtube.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.facebook.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.instagram.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.whatsapp.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+x.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.wikipedia.org	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	rechecked	ok
+www.amazon.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	needs js
+www.apple.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.microsoft.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.bing.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.linkedin.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.netflix.com	1.3	TLS_AES_128_GCM_SHA256	x25519	h2	recorded	ok
+www.reddit.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	needs js
+github.com	1.3	TLS_AES_128_GCM_SHA256	x25519	h2	recorded	ok
+stackoverflow.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	needs js
+www.cloudflare.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+medium.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.npmjs.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.nytimes.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.bbc.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.cnn.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.ebay.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.paypal.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.adobe.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+wordpress.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.mozilla.org	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.yahoo.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.twitch.tv	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.tiktok.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.baidu.com	1.2	TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256	P256	http/1.1	recorded	ok
+yandex.ru	1.3	TLS_AES_128_GCM_SHA256	x25519	h2	recorded	ok
+vk.com	1.3	TLS_AES_128_GCM_SHA256	x25519	h2	recorded	ok
+www.alibaba.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.taobao.com	1.3	TLS_AES_256_GCM_SHA384	x25519	h2	recorded	ok
+www.qq.com	1.3	TLS_AES_256_GCM_SHA384	x25519	http/1.1	recorded	ok
+weibo.com	1.2	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256	x25519	h2	recorded	needs js
+zoom.us	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.dropbox.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	rechecked	ok
+www.salesforce.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+open.spotify.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.imdb.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	needs js
+www.pinterest.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	rechecked	ok
+www.tumblr.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.office.com	1.3	TLS_AES_256_GCM_SHA384	P256	h2	recorded	ok
+login.microsoftonline.com	1.3	TLS_AES_256_GCM_SHA384	P256	-	recorded	ok
+www.akamai.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	http/1.1	recorded	ok
+www.fastly.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.shopify.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.etsy.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.walmart.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.target.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.bestbuy.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.booking.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.airbnb.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.espn.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.usa.gov	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.irs.gov	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.gov.uk	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+europa.eu	1.3	TLS_AES_128_GCM_SHA256	P256	-	recorded	ok
+www.mit.edu	1.2	TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384	x25519	http/1.1	recorded	ok
+www.stanford.edu	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	rechecked	ok
+www.ox.ac.uk	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.craigslist.org	1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384	P256	http/1.1	recorded	error fetch.body
+archive.org	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	http/1.1	recorded	ok
+sourceforge.net	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	needs js
+www.php.net	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.debian.org	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.kernel.org	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.gnu.org	1.3	TLS_AES_256_GCM_SHA384	x25519	http/1.1	recorded	error fetch.timeout
+www.apache.org	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.python.org	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.chase.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.bankofamerica.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	http/1.1	recorded	ok
+www.wellsfargo.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+docs.rs	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+crates.io	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.rust-lang.org	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.oracle.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	error http.403
+www.ibm.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.sap.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.samsung.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.sony.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.nih.gov	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.who.int	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.un.org	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+news.ycombinator.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	rechecked	ok
+duckduckgo.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.messenger.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.threads.net	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.discord.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+slack.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	rechecked	ok
+www.notion.so	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.canva.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.quora.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.indeed.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.zillow.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.weather.com	1.3	TLS_AES_256_GCM_SHA384	mlkem768x25519	h2	recorded	ok
+www.foxnews.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok
+www.theguardian.com	1.3	TLS_AES_128_GCM_SHA256	mlkem768x25519	h2	recorded	ok

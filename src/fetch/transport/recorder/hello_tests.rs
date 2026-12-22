@@ -8,9 +8,8 @@
 //!   that moves only one side fails.
 //! - **frot = fixture**: frot's own hello, captured through the production
 //!   path, equals the fixture byte for byte once [`mask`] has blanked what
-//!   varies per connection. Until frot sends the fork's hello (`bl-b225`) the
-//!   two differ in exactly the fields [`RESIDUALS`] names; the switch deletes
-//!   those rows, and an empty ledger *is* the byte-equality assertion.
+//!   varies per connection. Before the fork (`bl-b225`) the two differed in 13
+//!   declared fields; now nothing is declared and nothing differs.
 
 use std::collections::BTreeMap;
 
@@ -19,44 +18,6 @@ use crate::fetch::profile::FIREFOX_153_ESR;
 
 /// The recorded first ClientHello, as hex text (whitespace ignored).
 const FIREFOX_FRESH: &str = include_str!("firefox-153.0esr-fresh.hex");
-
-/// Where frot's masked hello differs from Firefox's, in the order
-/// [`differing_fields`] reports them: the fixture's fields in wire order, then
-/// fields only frot sends. Each row is a declared residual of stock rustls
-/// (§16.2). A row whose difference disappears turns this test red: delete it.
-const RESIDUALS: &[(&str, &str)] = &[
-    (
-        "record header",
-        "the record length follows from the rows below",
-    ),
-    (
-        "handshake header",
-        "the hello length follows from the rows below",
-    ),
-    (
-        "cipher suites",
-        "9 AEAD suites + 00ff; rustls has no CBC or RSA suite",
-    ),
-    ("extensions length", "follows from the extension rows"),
-    ("extension order", "rustls shuffles it on every connection"),
-    (
-        "extension 65281",
-        "not sent; rustls signals it with the 00ff suite",
-    ),
-    ("extension 10", "5 of the 7 groups; no ffdhe2048, ffdhe3072"),
-    ("extension 34", "delegated credentials: not sent"),
-    ("extension 18", "signed certificate timestamps: not sent"),
-    (
-        "extension 51",
-        "2 key shares (hybrid, X25519), not 3; no P-256",
-    ),
-    (
-        "extension 13",
-        "rustls's provider order, with ed25519/ed448, no SHA-1",
-    ),
-    ("extension 28", "record size limit: not sent"),
-    ("extension 65037", "ECH placeholder: not sent"),
-];
 
 fn unhex(s: &str) -> Vec<u8> {
     let s: String = s.split_whitespace().collect();
@@ -229,10 +190,9 @@ fn the_mask_blanks_only_what_varies_and_keeps_every_length() {
 }
 
 #[test]
-fn frot_sends_the_firefox_hello_except_the_declared_residuals() {
-    let ours = capture_raw();
-    let theirs = unhex(FIREFOX_FRESH);
-    let rows: Vec<&str> = RESIDUALS.iter().map(|(field, _)| *field).collect();
-    assert_eq!(differing_fields(&ours, &theirs), rows);
-    assert_eq!(mask(&ours) == mask(&theirs), RESIDUALS.is_empty());
+fn frot_sends_the_firefox_hello_byte_for_byte() {
+    let (ours, theirs) = (capture_raw(), unhex(FIREFOX_FRESH));
+    // By name first, so a failure says which field moved.
+    assert_eq!(differing_fields(&ours, &theirs), Vec::<String>::new());
+    assert_eq!(mask(&ours), mask(&theirs));
 }

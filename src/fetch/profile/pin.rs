@@ -68,6 +68,12 @@ pub const FIREFOX_153_ESR: BrowserProfile = BrowserProfile {
         extensions: &[
             0, 23, 65281, 10, 11, 35, 16, 5, 34, 18, 51, 43, 13, 45, 28, 27, 65037,
         ],
+        // NSS's fixed positions, which also place the two extensions only a
+        // later hello carries: early_data (42) after 51, cookie (44) after 13.
+        // pre_shared_key (41) is last by RFC 8446 and needs no entry.
+        extension_order: &[
+            0, 23, 65281, 10, 11, 35, 16, 5, 34, 18, 51, 42, 43, 13, 44, 45, 28, 27, 65037,
+        ],
         record_size_limit: 16_385,
         cert_compression: &[1, 2, 3], // zlib, brotli, zstd
         // The rest of §16.1's first-hello table, read off the wire 2026-12-01.

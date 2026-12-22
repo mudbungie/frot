@@ -239,6 +239,7 @@ dependencies = [
  "bytes",
  "encoding_rs",
  "flate2",
+ "frot-rustls",
  "html5ever",
  "http-body-util",
  "hyper",
@@ -248,7 +249,6 @@ dependencies = [
  "mockito",
  "percent-encoding",
  "rquickjs",
- "rustls",
  "rustls-pki-types",
  "ruzstd",
  "serde",
@@ -258,6 +258,21 @@ dependencies = [
  "url",
  "webpki-roots 0.26.11",
  "xml5ever",
+]
+
+[[package]]
+name = "frot-rustls"
+version = "0.23.4900"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6d5959c85f87b5d9bf7d4ab8be13bfed6eff45af5dce69dc39fbf1336fd30630"
+dependencies = [
+ "aws-lc-rs",
+ "log",
+ "once_cell",
+ "rustls-pki-types",
+ "rustls-webpki",
+ "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -962,21 +977,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustls"
-version = "0.23.42"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c54fcab019b409d04215d3a17cb438fd7fbf192ee61461f20f4fe18704bc138"
-dependencies = [
- "aws-lc-rs",
- "log",
- "once_cell",
- "rustls-pki-types",
- "rustls-webpki",
- "subtle",
- "zeroize",
-]
-
-[[package]]
 name = "rustls-pki-types"
 version = "1.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -987,9 +987,9 @@ dependencies = [
 
 [[package]]
 name = "rustls-webpki"
-version = "0.103.13"
+version = "0.103.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61c429a8649f110dddef65e2a5ad240f747e85f7758a6bccc7e5777bd33f756e"
+checksum = "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5"
 dependencies = [
  "aws-lc-rs",
  "ring",

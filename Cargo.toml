@@ -78,13 +78,15 @@ brotli = { version = "8", default-features = false, features = ["std"] }
 # of the identity.md §16 survey answer zstd). Pure Rust, decode only; accepted
 # by Mark 2026-12-18 (bl-97c8). `src/fetch/firefox_tls/decompress.rs`.
 ruzstd = { version = "0.8", default-features = false, features = ["std"] }
-# TLS: stock `rustls 0.23` + `aws-lc-rs` (Mark's Option-C ruling, 2026-07-21;
-# identity.md §6.1). Retires the abandoned `craftls` fork (a dead fork of rustls
-# 0.22 — §6.3), so rustls CVEs now reach frot by `cargo update`. Stock rustls
-# emits its own ClientHello order/set: the divergence from Firefox is a *declared
-# residual* in the §12 oracle, not a crafted match. Kept behind `firefox_tls.rs`;
-# no rustls handshake type leaks past that module.
-rustls = "0.23"
+# TLS: `frot-rustls`, frot's own fork of rustls 0.23 (Mark, 2026-12-18;
+# identity.md §16). It is upstream rustls at a tag plus one patch that lets a
+# client fix its ClientHello — order, lists, the extensions Firefox sends — and
+# fail closed, by name, when a server takes up an offer it cannot speak. The
+# library name stays `rustls`, so the code reads the same; the version says
+# which upstream it sits on (0.23.4900 = rustls 0.23.49, fork series 00).
+# Upstream fixes arrive by the fork's rebase, not `cargo update` (§6.3, §16.6).
+# Kept behind `firefox_tls.rs`; no rustls handshake type leaks past it.
+rustls = { package = "frot-rustls", version = "0.23.4900" }
 webpki-roots = "0.26"
 rustls-pki-types = "1"
 encoding_rs = "0.8"

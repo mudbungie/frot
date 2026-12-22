@@ -74,6 +74,16 @@ fn transport_targets_are_the_pinned_persona_facts() {
     assert!(!FIREFOX_153_ESR.tls.ciphers.contains(&0xc009));
     assert_eq!(FIREFOX_153_ESR.tls.extensions.len(), 17);
     assert_eq!(FIREFOX_153_ESR.tls.extensions[16], 65037);
+    // The full order is the first hello's list plus the two later-only
+    // extensions, so the two lists cannot drift apart.
+    let first_hello: Vec<u16> = FIREFOX_153_ESR
+        .tls
+        .extension_order
+        .iter()
+        .copied()
+        .filter(|id| ![42, 44].contains(id))
+        .collect();
+    assert_eq!(first_hello, FIREFOX_153_ESR.tls.extensions);
     assert_eq!(FIREFOX_153_ESR.tls.record_size_limit, 16_385);
     assert_eq!(FIREFOX_153_ESR.tls.cert_compression, &[1, 2, 3]);
     assert_eq!(

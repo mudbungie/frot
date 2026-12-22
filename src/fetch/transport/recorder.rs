@@ -1,25 +1,19 @@
-//! ClientHello recorder — the §12 oracle for the TLS fingerprint layer under
-//! Option C.
+//! ClientHello recorder — the §12 oracle for the TLS fingerprint layer.
 //!
 //! A raw TCP server captures the exact ClientHello frot puts on the wire (before
-//! any handshake completes) and parses its ordered fields. The assertions pin the
-//! facts frot *controls* from the profile — the cipher suite **wire order** and
-//! the key-exchange **group order** (X25519MLKEM768 first) — so a regression in
-//! either fails the build.
+//! any handshake completes). Two readings of it:
 //!
-//! It deliberately does **not** pin rustls's extension ordering: that is a
-//! declared residual (§6.1/§11), and pinning it would couple the test to rustls
-//! internals and break on the `cargo update` that Option C exists to keep cheap.
-//! What it *does* pin about the extension list is order-free and identity-
-//! bearing: the three fingerprint-load-bearing extensions are present, the two
-//! Firefox-only ones (§4.1 `record_size_limit`, `compress_certificate`) are
-//! asserted **absent as declared residuals**, and the absence of GREASE — a real
-//! match with the persona, not a residual — is asserted on both sides.
-//! (`bl-7523` corrected §6.1/§12, which claimed the order was pinned.)
+//! - **Here**, parsed into the ordered lists JA4 reads: each equals the
+//!   profile's, no GREASE on either side, and the JA4 computed from the wire
+//!   equals the JA4 computed from the profile (`ja4.rs`). Neither string is
+//!   stored, which is what §12's "hashes are assertions, not fixtures" and
+//!   §4.2's "nothing to regenerate" require.
+//! - **`hello_tests`**, whole: the bytes equal the recorded Firefox 153 hello
+//!   once what varies per connection is masked (§16.7).
 //!
-//! The JA4 fingerprint is computed here from both the capture and the profile
-//! (`ja4.rs`), never stored, which is what §12's "hashes are assertions, not
-//! fixtures" and §4.2's "nothing to regenerate" actually require.
+//! Until `bl-b225` frot ran on stock rustls and these tests asserted the
+//! difference — nine cipher suites, a shuffled extension order, two key shares
+//! — as declared residuals. The fork closed them; none is declared now.
 
 use std::io::Read;
 use std::net::TcpListener;
@@ -153,49 +147,25 @@ fn persona_hello() -> Ja4Hello<'static> {
 }
 
 #[test]
-fn the_client_hello_carries_the_pinned_cipher_and_group_order() {
+fn the_client_hello_carries_the_profiles_lists_in_order() {
     let hello = capture();
-    // Cipher suites, in the persona wire order (TLS 1.3 trio first) — the JA4
-    // cipher *order* frot controls. The list is stock rustls's nine AEAD suites
-    // plus the renegotiation-info SCSV (0x00ff) it always appends, not Firefox's
-    // 17: a declared residual (§6.1), so only what rustls implements is on wire.
-    assert_eq!(
-        hello.ciphers,
-        vec![0x1301, 0x1303, 0x1302, 0xc02b, 0xc02f, 0xcca9, 0xcca8, 0xc02c, 0xc030, 0x00ff]
-    );
-    // supported_groups, PQ hybrid first (X25519MLKEM768=0x11ec), then x25519,
-    // secp256r1, secp384r1, secp521r1 — the five frot negotiates (the last is
-    // `firefox_tls/p521.rs`, bl-beec), in profile order.
-    assert_eq!(hello.groups, vec![0x11ec, 0x001d, 0x0017, 0x0018, 0x0019]);
-    // The fingerprint-load-bearing extensions are present (order is rustls's, a
-    // declared residual, so it is not pinned): supported_groups, ALPN, key_share.
-    for ext in [0x000a, 0x0010, 0x0033] {
-        assert!(
-            hello.extensions.contains(&ext),
-            "missing extension {ext:#06x}"
-        );
-    }
+    let tls = FIREFOX_153_ESR.tls;
+    assert_eq!(hello.ciphers, tls.ciphers);
+    assert_eq!(hello.groups, tls.groups);
+    assert_eq!(hello.extensions, tls.extensions);
+    assert_eq!(hello.sig_algs, tls.sig_algs);
+    assert_eq!(hello.versions, tls.versions);
+    assert_eq!(hello.alpn, FIREFOX_153_ESR.alpn[0]);
 }
 
 #[test]
-fn record_size_limit_is_absent_compress_certificate_sent_and_neither_side_greases() {
+fn neither_side_greases() {
     let hello = capture();
     let tls = FIREFOX_153_ESR.tls;
-    // A residual, asserted *as* a residual (§11, §6.1): frot omits 28 although
-    // the persona declares it; stock rustls has no API for it. The persona
-    // value is named in the message so the gap stays legible.
-    assert!(
-        !hello.extensions.contains(&28),
-        "record_size_limit absent; persona value {} is a declared residual",
-        tls.record_size_limit
-    );
-    // 27 is sent since bl-beec (`firefox_tls/decompress.rs`); its bytes are held
-    // equal to Firefox's by `hello_tests` (no `extension 27` row in its ledger).
-    assert!(hello.extensions.contains(&27), "compress_certificate sent");
-    // Absence of GREASE is a real MATCH, not a residual: Firefox 153esr sends
-    // none and rustls sends none. Asserted on both the wire and the declaration
-    // by the *class* — `ja4::is_grease`, the one definition of RFC 8701's
-    // `0x?a?a` — so no GREASE literal is written down here at all.
+    // Firefox 153esr sends no GREASE value and neither does frot. Asserted on
+    // the wire and on the declaration by the *class* — `ja4::is_grease`, the
+    // one definition of RFC 8701's `0x?a?a` — so no GREASE literal is written
+    // down here at all. (The ECH placeholder, 65037, is not one of these.)
     let greased = |v: &u16| is_grease(*v);
     assert!(!hello.extensions.iter().any(greased), "GREASE on the wire");
     assert!(
@@ -209,7 +179,7 @@ fn record_size_limit_is_absent_compress_certificate_sent_and_neither_side_grease
 }
 
 #[test]
-fn ja4_is_computed_from_both_sides_and_differs_exactly_where_option_c_says() {
+fn ja4_from_the_wire_equals_ja4_from_the_profile() {
     let captured = capture();
     let wire = Ja4Hello {
         version: *captured.versions.iter().max().unwrap(),
@@ -220,31 +190,15 @@ fn ja4_is_computed_from_both_sides_and_differs_exactly_where_option_c_says() {
         alpn: &captured.alpn,
     };
     let persona = persona_hello();
-    // Neither string is stored: both are computed by the same function from a
-    // single source (the wire, and §4.1). §6.1 states plainly that "JA4 does not
-    // match the pin" — so the oracle asserts the mismatch rather than hiding it.
-    assert_ne!(wire.ja4(), persona.ja4(), "§6.1 declares JA4 as a residual");
-    // What Option C *does* reproduce is the JA4_a prefix's non-count half:
-    // TCP + TLS 1.3 + SNI present, and `h2` as the first ALPN.
-    let (w, p) = (wire.raw(true), persona.raw(true));
-    assert_eq!(&w[..4], &p[..4], "protocol, version and SNI presence match");
-    assert_eq!(&w[8..10], &p[8..10], "first ALPN is h2 on both sides");
-    // The residual halves: the cipher list (9 AEAD + SCSV vs 17) and the
-    // extension set both differ, so the two hashed components differ too.
-    assert_ne!(
-        &w[4..8],
-        &p[4..8],
-        "cipher/extension counts are the residual"
-    );
-    let (wf, pf) = (w.split('_'), p.split('_'));
-    assert!(
-        wf.zip(pf).skip(1).all(|(a, b)| a != b),
-        "both JA4_r halves are residuals: {w} vs {p}"
-    );
-    // JA4_ro is the same fingerprint unsorted; it must stay a distinct reading of
-    // the same capture, which is the only thing that makes the sorted form a
-    // fingerprint rather than a transcript.
-    assert_ne!(wire.raw(false), w);
+    // Neither string is stored: both are computed by the same function, one
+    // from the wire and one from §4.1.
+    assert_eq!(wire.ja4(), persona.ja4());
+    assert_eq!(wire.raw(true), persona.raw(true));
+    // JA4_ro is the same fingerprint unsorted; it must stay a distinct reading
+    // of the same capture, which is the only thing that makes the sorted form
+    // a fingerprint rather than a transcript.
+    assert_eq!(wire.raw(false), persona.raw(false));
+    assert_ne!(wire.raw(false), wire.raw(true));
 }
 
 /// The byte-exact oracle against the recorded Firefox hello (§16.7, `bl-aaa7`).

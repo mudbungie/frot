@@ -9,15 +9,14 @@
 //! h2); the struct extends *additively* (`bl-20ec` headers, `bl-3972` navigator,
 //! `bl-e707` clock, `bl-05e6` canvas seed, `bl-9663` chrome, `bl-ca20` screen). New fields.
 //!
-//! ## What Option C (Mark, 2026-07-21) makes this const mean
+//! ## What this const means on the wire
 //!
-//! frot's transport is stock `rustls 0.23` + `aws-lc-rs` — no ClientHello-crafting
-//! fork (identity.md §6.1/§6.3). So these TLS/h2 targets are the **persona frot
-//! aims at and the oracle measures against**, not a byte-exact Firefox handshake.
-//! Where stock rustls emits its own shape, the gap is a *declared residual*
-//! asserted in the §12 oracle, never a silent miss. `firefox_tls.rs` wires what
-//! rustls can enforce and `transport.rs` what hyper can; the rest (cipher breadth,
-//! extensions, key shares, `m,p,a,s`, two h2 SETTINGS) are §11/§6.4/§7/§12 residuals.
+//! The TLS half is **sent as written**: frot's TLS library is its own fork of
+//! rustls (identity.md §16, `bl-b225`), and `firefox_tls.rs` shapes the
+//! ClientHello from [`TlsProfile`] alone, so frot's hello equals the recorded
+//! Firefox hello byte for byte (`transport/recorder/hello_tests.rs`). The h2
+//! half is still hyper's where hyper has no setter: `m,p,a,s`, two SETTINGS and
+//! the first stream id are *declared residuals*, asserted in the §12 oracle.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -52,41 +51,38 @@ pub struct H2Profile {
     pub priority_weight: u8,
 }
 
-/// The TLS capability *targets* of the persona (identity.md §3.1/§3.2/§12), as
-/// IANA numeric ids so this module stays free of `rustls` types. `firefox_tls.rs`
-/// maps `groups`/`sig_algs` into the aws-lc-rs provider ordering (enforced) and
-/// asserts the emitted ClientHello against the whole set (residuals flagged).
+/// The persona's ClientHello (identity.md §4.1, §16.1), as IANA numeric ids so
+/// this module stays free of `rustls` types. `firefox_tls.rs` sends every list
+/// here as written. An entry frot has no implementation for is **advertised
+/// only**: a server that chooses it ends the handshake with a named error
+/// (I2, §16.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TlsProfile {
-    /// `supported_groups` target order: X25519MLKEM768, x25519, secp256r1,
-    /// secp384r1, secp521r1, ffdhe2048, ffdhe3072. frot negotiates the first
-    /// five (secp521r1 is its own, `firefox_tls/p521.rs`); the two FFDHE groups
-    /// are a declared residual.
+    /// `supported_groups`: X25519MLKEM768, x25519, secp256r1, secp384r1,
+    /// secp521r1, ffdhe2048, ffdhe3072. frot negotiates the first five; the two
+    /// FFDHE groups are advertised only.
     pub groups: &'static [u16],
-    /// `key_share` target groups (4588, 29, 23). rustls emits ≤2 — the third is
-    /// the §6.4 declared residual (JA4 does not encode key-share count).
+    /// The groups a first hello carries a `key_share` for (4588, 29, 23).
     pub key_share_groups: &'static [u16],
-    /// `signature_algorithms` target order (11 entries, identity.md §3.1). The
-    /// two legacy SHA-1 schemes are a residual where the provider omits them.
+    /// `signature_algorithms` (11). The two SHA-1 schemes are advertised only.
     pub sig_algs: &'static [u16],
-    /// The persona's advertised cipher suites in wire order (16, incl. legacy
-    /// CBC/RSA). Stock rustls advertises only its AEAD suites, so the cipher list
-    /// — and thus the JA4 cipher component — is a declared residual (Mark,
-    /// 2026-07-21). Stored whole, not as a count, because `ja4.rs` hashes the
-    /// list: a count beside it would be the same fact twice (I1/I6).
+    /// `cipher_suites` (16). The seven CBC and RSA-key-exchange suites are
+    /// advertised only. Stored whole, not as a count, because `ja4.rs` hashes
+    /// the list: a count beside it would be the same fact twice (I1/I6).
     pub ciphers: &'static [u16],
-    /// The persona's ClientHello extension types in wire order (17, ECH last).
-    /// **Declared residual in full** (§6.1): stock rustls emits its own set and
-    /// order, so this is the oracle's reference for what frot does *not* send,
-    /// and the JA4 extension-hash input.
+    /// The extension types of a **first** ClientHello in wire order (17, ECH
+    /// last) — the JA4 extension-hash input.
     pub extensions: &'static [u16],
-    /// `record_size_limit` (extension 28) value — **declared residual**: rustls
-    /// sends no such extension (`recorder.rs` asserts its absence).
+    /// The order of every extension Firefox can send: [`Self::extensions`] with
+    /// the two a later hello adds, each at NSS's position (`early_data` 42,
+    /// `cookie` 44). What `firefox_tls.rs` hands the TLS library.
+    pub extension_order: &'static [u16],
+    /// `record_size_limit` (28): the largest record frot accepts.
     pub record_size_limit: u16,
-    /// `compress_certificate` (extension 27) algorithms — zlib(1), brotli(2),
-    /// zstd(3) — **declared residual**: rustls sends no such extension.
+    /// `compress_certificate` (27) algorithms — zlib(1), brotli(2), zstd(3).
     pub cert_compression: &'static [u16],
-    /// `delegated_credentials` (34) schemes — **not sent** by stock rustls.
+    /// `delegated_credentials` (34) schemes. Advertised only: frot verifies no
+    /// delegated credential.
     pub delegated_credentials: &'static [u16],
     /// `ec_point_formats` (11) list.
     pub point_formats: &'static [u8],
@@ -94,8 +90,7 @@ pub struct TlsProfile {
     pub psk_modes: &'static [u8],
     /// `supported_versions` (43) list, wire order.
     pub versions: &'static [u16],
-    /// The encrypted-client-hello placeholder (65037) — **not sent** by stock
-    /// rustls. identity.md §16.1.
+    /// The encrypted-client-hello placeholder (65037). identity.md §16.1.
     pub ech_grease: EchGrease,
 }
 
@@ -156,8 +151,8 @@ pub struct BrowserProfile {
     /// End-of-life tripwire (I8): once `now` reaches this, the pin is stale and
     /// must be re-captured (§2). Stored as a civil date so the intent is legible.
     pub eol: CivilDate,
-    /// ALPN offer, in wire order. Under Option C both entries are implemented, so
-    /// the declared set equals the offered set (I2).
+    /// ALPN offer, in wire order. Both entries are implemented, so the declared
+    /// set equals the offered set (I2).
     pub alpn: &'static [&'static str],
     /// TLS capability targets.
     pub tls: TlsProfile,
