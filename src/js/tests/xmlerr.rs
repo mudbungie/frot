@@ -14,7 +14,8 @@ const DECLARED: [(&str, &str); 4] = [
     ("text", "XML Parsing Error: not well-formed\nLocation: U"),
     ("source", ""),
     ("sourceKids", "0 0"),
-    // frot's XML parser takes `b=c/` as a value: not an error (bl-69c6).
+    // frot's XML parser takes `b=c/` as a value: not an error (bl-69c6,
+    // left as is by Mark's ruling of 2026-12-21; js.md §22.3).
     ("shapeDecl", "1 | a |  | b=c/ | "),
 ];
 

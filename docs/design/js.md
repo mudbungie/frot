@@ -2908,9 +2908,9 @@ Firefox 153.0esr, the identity.md §3.19 rig, the probe as a page script
   `<math>` does read its HTML-parser name (`foreignObject`, never upper-cased,
   `bl-84d5`) — by where it sits, so `createElementNS(svgNS, 'clipPath')`
   reads `clippath` until it is inserted under an `<svg>`.
-- xml5ever accepts some markup Firefox calls not well-formed (an undefined
-  entity such as `&nbsp;`, an unquoted attribute value — `bl-69c6`), and
-  the parsererror element's text is frot's own (§22.3).
+- xml5ever accepts some markup Firefox calls not well-formed (an unquoted
+  attribute value, a bare `&` — `bl-69c6`, §22.3), and the parsererror
+  element's text is frot's own (§22.3).
 - A node of a second document made in a frame realm cannot be adopted into
   its parent window (`adopt.js` finds a node's window by its document's
   `defaultView`, which is `null`).
@@ -3405,6 +3405,26 @@ Steps 1 and 2 landed as `bl-5f05`; 3 and 4 as their own balls, in this order:
   `<?xml …?>` is not kept in the error document's serialization (Firefox
   keeps it). Until this landed the error document was a lone `parsererror`
   with no `dir` and no `sourcetext`.
+- **Some markup Firefox calls not well-formed parses here** (`bl-69c6`;
+  Mark's ruling 2026-12-21: leave it — no strict-parser dependency, no
+  scanner of frot's own). xml5ever implements XML5, which recovers from
+  errors by design and has no strict mode: it reports none of these, with
+  `exact_errors` on or off. Measured 2026-12-20 over 54 inputs on Firefox
+  153.0esr: frot already rejects, as Firefox does, a duplicate attribute,
+  mismatched, case-mismatched or end-only tags, text before or after the
+  root, two roots, an unbound prefix, an undefined entity and a bad
+  character reference. It accepts 21 kinds Firefox rejects: an unquoted
+  value (`<a b=c/>` reads as `b="c/"`), `&` or `<` in an attribute value, a
+  bare `&` in text, a bad element or attribute name (`<1a/>`,
+  `<a 1b="x"/>`, `<a ="x"/>`), an attribute without a value (`<a b/>`), no
+  whitespace between attributes, an unclosed root or child (`<a>`,
+  `<a><b>`), `]]>` in text, `--` inside a comment and `--->`, a C0 control
+  character, an XML declaration not at the very start, the PI target
+  `xml`, `<a/ >`, `xmlns:p=""`, and two attributes with one expanded name
+  through two prefixes bound to one URI. Declared in probe
+  `js/tests/xmlerr/` (key `shapeDecl`). The `xml-rs` crate (0.8, pure
+  Rust, no dependencies) agreed with Firefox on 51 of the 54, and on 53
+  together with xml5ever's own errors: the option if this is reopened.
 - **Name comparisons in Rust are still namespace-blind.** `el.name == "a"`
   is true of an SVG `<a>`, a `<title>` in an `<svg>`, and a null-namespace
   `a` of an XML document, exactly as before; only the code that already asked
