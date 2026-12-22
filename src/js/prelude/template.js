@@ -10,19 +10,8 @@
   var brand = g.__frot_brand;
   var P = g.HTMLTemplateElement.prototype;
 
-  // An enumerated attribute: the keyword its value names (ASCII
-  // case-insensitively), else `missing` — which also covers an invalid value.
-  function keyword(attr, keys, missing) {
-    return {
-      get: function () {
-        var v = (this.getAttribute(attr) || '').toLowerCase();
-        return keys.indexOf(v) >= 0 ? v : missing;
-      },
-      set: function (v) {
-        this.setAttribute(attr, String(v));
-      },
-    };
-  }
+  // An enumerated attribute: reflect.js's one reflection.
+  var keyword = g.__frot_reflect_enum;
   // A boolean attribute: reflect.js's one reflection.
   var flag = g.__frot_reflect_bool;
 

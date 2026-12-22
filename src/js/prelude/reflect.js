@@ -25,6 +25,22 @@
     };
   }
   Object.defineProperty(g, '__frot_reflect_bool', { value: reflectBool, configurable: true });
+  // Every enumerated reflection limited to known values: the keyword the
+  // attribute names (ASCII case-insensitively), else `dflt` — absent or
+  // invalid alike. The setter writes what it is given: the attribute keeps
+  // the page's spelling, only the getter canonicalises.
+  function reflectEnum(attr, keys, dflt) {
+    return {
+      get: function () {
+        var v = (this.getAttribute(attr) || '').toLowerCase();
+        return keys.indexOf(v) >= 0 ? v : dflt;
+      },
+      set: function (v) {
+        this.setAttribute(attr, String(v));
+      },
+    };
+  }
+  Object.defineProperty(g, '__frot_reflect_enum', { value: reflectEnum, configurable: true });
   // `value` reads a <textarea>'s text and any other control's attribute.
   // React sets node.defaultValue when it mounts a controlled <input>; frot
   // caches no form state, so `defaultValue` reflects the same `value` attribute.

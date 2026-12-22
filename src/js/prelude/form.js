@@ -152,6 +152,18 @@
   tagdef('Form', 'action', { get: function () {
     return this.getAttribute('action') ? url.get.call(this) : this.ownerDocument.URL;
   }, set: url.set });
+  // The rest of a form's attributes (bl-7202; js/tests/formattr/): plain
+  // strings, the `novalidate` flag, and the enumerated ones, each reading its
+  // keyword lowercased and anything else — absent too — as its default.
+  // `encoding` is `enctype` under a second name.
+  var ENCTYPES = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'];
+  tagdef('Form', 'acceptCharset', g.__frot_reflect('accept-charset'));
+  tagdef('Form', 'target', g.__frot_reflect('target'));
+  tagdef('Form', 'noValidate', g.__frot_reflect_bool('novalidate'));
+  tagdef('Form', 'autocomplete', g.__frot_reflect_enum('autocomplete', ['on', 'off'], 'on'));
+  tagdef('Form', 'enctype', g.__frot_reflect_enum('enctype', ENCTYPES, ENCTYPES[0]));
+  tagdef('Form', 'encoding', g.__frot_reflect_enum('enctype', ENCTYPES, ENCTYPES[0]));
+  tagdef('Form', 'method', g.__frot_reflect_enum('method', ['get', 'post', 'dialog'], 'get'));
   // A fieldset's are every listed descendant, image buttons included.
   tagdef('FieldSet', 'elements', { get: function () {
     return g.__frot_elems(ids(this.querySelectorAll(LISTED)));

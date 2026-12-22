@@ -445,14 +445,26 @@ Consequences of the repo's hard rules:
   order, image buttons excluded; a name several share reads as a
   `RadioNodeList` (whose `value` is the checked radio's). `form.action` is
   the resolved attribute, or the document's URL when absent or empty.
+  The rest of a form's attributes reflect as measured (`bl-7202`, 2026-12-21,
+  `src/js/tests/formattr/`): `acceptCharset`, `name`, `target` and `rel` are
+  the attribute as written; `noValidate` is the `novalidate` flag; `method`
+  (`get`/`post`/`dialog`, else `get`), `enctype` and its alias `encoding`
+  (`application/x-www-form-urlencoded`/`multipart/form-data`/`text/plain`,
+  else the first) and `autocomplete` (`on`/`off`, else `on`) read their
+  keyword lowercased and anything else, absent included, as the default —
+  one maker, `__frot_reflect_enum` (`reflect.js`), shared with the template's
+  shadow-root attributes; every setter writes the string it is given, so the
+  attribute keeps the page's spelling. `HTMLFormElement.prototype` lists its
+  members in Firefox's order.
   `document.forms` and `form.elements` carry their ids and names as
   unenumerable named properties — only those two: every other
   `HTMLCollection` would pay two attribute reads per element on every read.
   Declared residuals: both are snapshots like every collection here (a new
   object per read, not live); `elements` leaves out form-associated custom
   elements; the parser's form pointer for a control
-  foster-parented out of its form is not kept. Named access on a form, the
-  document and the window is §25.
+  foster-parented out of its form is not kept; a form is not iterable
+  (`bl-3166`); a token list (`relList`, `classList`) is a new object at every
+  read (`bl-2147`). Named access on a form, the document and the window is §25.
 
 - **The Window interface (`bl-226d`, 2026-11-24).** `window.js`, measured on
   Firefox 153.0esr (`src/js/tests/window/`): the window's chain is

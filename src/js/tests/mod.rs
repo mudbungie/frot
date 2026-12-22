@@ -46,6 +46,7 @@ mod focus;
 mod focusev;
 mod focusmove;
 mod form;
+mod formattr;
 mod formsubmit;
 mod fragctx;
 mod fragment;
