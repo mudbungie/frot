@@ -4223,8 +4223,8 @@ replay of eBay's captured stand-in (its HTML, four scripts and
   re-issued the page without an answer — the sensor script's own `POST` had
   set a cookie, which earns the round (`challenge.md` §12.1) — and was
   answered `403`; the next request from that address was refused at the
-  edge. Whether the edge accepts a correct answer from frot is therefore
-  still unmeasured (§26.10).
+  edge. Whether the edge accepts a correct answer from frot was unmeasured
+  at this point; §26.13 has what followed.
 
 ### 26.9 Build order
 
@@ -4241,9 +4241,9 @@ replay of eBay's captured stand-in (its HTML, four scripts and
 
 ### 26.10 What this does not solve
 
-- **eBay is not promised.** Unmeasured: whether the edge's sensor accepts
-  frot, whether a correct answer earns the cookie from this client, and what
-  the listing page itself costs against 1 s.
+- **eBay is not promised.** Measured since (§26.13): a correct answer earns
+  the cookie; the edge accepted one round of three; the listing page's own
+  scripts cost more than 1 s.
 - **Speed.** An interpreter runs this workload at about a fifteenth of
   native speed, and at perhaps a third of Firefox's own. A proof of work
   sized for a compiling browser can outrun any allowance; that is an honest
@@ -4330,3 +4330,35 @@ the three error types), `wasmobj.js` (`Memory`, `Table`, `Global`),
   not measured: `bl-a2ec`.
 - **The transfer guard's message** is Firefox's: `cannot transfer
   WebAssembly/asm.js ArrayBuffer`.
+
+### 26.13 Measured live (`bl-c7ad`, 2026-12-21, the reference egress)
+
+`frot https://www.ebay.com/itm/<id> --out text`, main at stage 2 with the
+challenge allowance (§26.7) and the byte-exact ClientHello (`bl-b225`):
+
+- **Without `--js`:** `status:"needs"`, `needs:["js"]`,
+  `challenge:{"declared":"location","rounds":0,"passed":false}`, `http.status`
+  200, `url.final` the `/splashui/challenge?…ru=…` stand-in.
+- **With `--js`, one run:** `status:"ok"`, `http.status` 200, `server:
+  ebay-proxy-server`, `challenge:{"declared":"location","rounds":1,"passed":true}`,
+  `js:{"scripts":33,"errors":5,"settled":false,"stopped":"budget"}`, and
+  `out` is 11,211 characters of the listing — title, price, condition,
+  quantity. 4.1 s of CPU, 10.0 s of wall time.
+- The wire, in order: the item URL answers 307 to the stand-in; its four
+  scripts and `argon2.wasm` load; `POST /splashui/challengesvc/answer`
+  answers 200 and sets six cookies; the CDN's sensor script `POST`s and is
+  answered 200; the item URL, asked for again as a same-origin navigation,
+  answers 200 with the listing.
+- **Not a rate.** Two complete rounds earlier the same day, from the
+  throwaway spike build (same ClientHello, same request headers, budgets
+  raised to 30 s), had the proof accepted and the re-issued request refused
+  with `403` (`server: AkamaiGHost`), and after each refusal the address was
+  refused outright for about three quarters of an hour. What differed
+  between those runs and this one is not known. One pass in three complete
+  rounds is what was seen.
+- **What the listing page then needs:** more than the ordinary second. Its
+  own 33 scripts stop on `budget` with 5 errors; the text is there
+  regardless, because the listing is server-rendered. The errors were not
+  read (no `--js-errors` on the one run allowed).
+- The fuel slice (§26.4) was timed: 2.7 ms for the tightest loop, release
+  build — the most a module can overrun its CPU budget by.

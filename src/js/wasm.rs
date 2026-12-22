@@ -47,8 +47,9 @@ pub use value::Num;
 pub use view::View;
 
 /// Fuel one slice of interpretation may burn before the CPU deadline is read
-/// again (§26.4). Measured: about a millisecond of Argon2 on the reference
-/// machine, so a module overruns the budget by at most that.
+/// again (§26.4). Measured: 2.7 ms of the tightest loop there is (`loop br
+/// 0`), release build, on the reference machine — so a module overruns the
+/// budget by at most about that.
 const FUEL_SLICE: u64 = 1_000_000;
 
 /// A compiled module, and what its binary alone says of it.
