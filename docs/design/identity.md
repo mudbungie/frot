@@ -3724,11 +3724,14 @@ real patch adds: the placeholder's length rule for resumed hellos, obeying a
 server's record size limit, the fail-closed errors of §16.5, and tests —
 estimated 300 to 400 more lines, most of them tests.
 
-> **Prepared, not published, 2026-12-18 (`bl-4784`).** The real patch exists
-> as a local repository, not yet pushed anywhere: upstream tag `v/0.23.49`,
-> one patch commit, one commit of fork files, one generated identity commit.
-> Package `frot-rustls` 0.23.4900, library name still `rustls`. What changed
-> against the plan above:
+> **Published 2026-12-21 (`bl-4784`).** The real patch is the crate
+> `frot-rustls` 0.23.4900 (<https://crates.io/crates/frot-rustls>), library
+> name still `rustls`, from <https://github.com/mudbungie/frot-rustls>:
+> upstream tag `v/0.23.49`, one patch commit, one commit of fork files, one
+> generated identity commit (`main` at `976f0639`, tag
+> `frot-rustls/0.23.4900`). The fork's test suite passed before publication
+> (600 tests); its GitHub workflow had not run once when this was written.
+> What changed against the plan above:
 >
 > - **Upstream moved.** rustls 0.23.49 added `ClientConfig::kx_selector`
 >   ("Allow the client to send several TLS1.3 key shares"), so Firefox's
@@ -3870,8 +3873,8 @@ gates.
 >    its own repository, a patch series on the current rustls 0.23.x tag
 >    (§16.3, §16.4). Not an existing fork, not three crates. Named the same
 >    day: the crate is **`frot-rustls`** (free on crates.io, checked
->    2026-12-18). Still open: the go-ahead to create its repository and
->    publish it, and the crates.io owner account (`bl-4784`).
+>    2026-12-18), published 2026-12-21 on the owner's word, under the
+>    account that owns `frot` (`bl-4784`, §16.3).
 > 2. **zstd decoder — yes.** `ruzstd` is accepted as a dependency; frot
 >    offers and decodes zlib, brotli and zstd certificate compression
 >    (`bl-beec`).
