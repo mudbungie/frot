@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.12](https://github.com/mudbungie/frot/compare/v0.0.11...v0.0.12) - 2026-12-24
+
+### Changes
+
+- constraint validation API absent on every form control — checkValidity, reportValidity, setCustomValidity, willValidate, validity (ValidityState), validationMessage; also select.autocomplete, select.showPicker and HTMLElement.autofocus [bl-27b2]
+- unhandled promise rejections fire no 'unhandledrejection'/'rejectionhandled' at the window (Firefox 153 fires both), and a module evaluated by import() that throws is over-counted — 2 errors unhandled (Firefox: one unhandledrejection), 1 when the page catches it (Firefox: none) [bl-293b]
+- HTMLSelectElement/HTMLOptionElement collection members are absent — select.options, selectedOptions, selectedIndex, length, add(), item(), namedItem(), labels; option.index, text, label; the Option constructor and HTMLOptionsCollection; eBay's global header throws on select.options.length [bl-425a]
+- a module script's top-level exception is silent — no window 'error' event, window.onerror is not called, and --js-errors carries no message (counted only); Firefox 153 reports it to onerror. eBay's listing page has one such count-only error beside EbayCriticalHydrationError [bl-f92e]
+- eBay item pages — pass rate of the challenge round (1 of 3 complete rounds on 2026-12-21; two were refused 403 by the CDN after the proof was accepted) and what the listing page's own scripts need (33 run, 5 error, stop on the 1 s budget) [bl-a135]
+- frot's own 741 KB prelude is parsed from source for every document — three times in an eBay challenge round, 0.16–0.22 s of CPU (js.md §26.14). Measure what loading it as precompiled QuickJS bytecode saves and costs (binary size, build step, startup); build only if it is a clear win with no hidden state. [bl-e671]
+- where the eBay challenge round's 2.6–2.8 s of CPU goes (WebAssembly proof is 0.75–0.9 s of it; the rest is the page's JavaScript in the interpreter), and what compiling WebAssembly to machine code would cost and save — wasmtime with Cranelift and with Winch against wasmi 2.0.6: static binary size, crates, C code, Argon2 34-hash time. Measurement only; any engine change goes to the owner. [bl-6d84]
+- eBay item pages: the /splashui/challenge interstitial is reported status:ok and is never passed [bl-c7ad]
+- challenge rate on medium.com and npmjs.com with the byte-exact ClientHello — at least 16 requests per site, real Firefox as same-hour control [bl-e5c7]
+- wasm 2/5: tables, globals, reference values and the WebAssembly namespace — the thirteen members Firefox 153 has up to RuntimeError, published together and pinned against a Firefox capture; README stops saying 'no WASM' [bl-62f0]
+- a declared challenge round runs on its own allowance (5 s CPU, 3 s network); every other document keeps the ordinary 1 s + 1 s — budget option b1, ASSUMED from Mark's WebAssembly ruling, lands alone so it can be reverted alone [bl-cd37]
+- wasm 1/5: the interpreter behind syscalls — wasmi store per engine, compile/validate, instantiate with function and memory imports/exports, call and resume (imports are stops), Memory.buffer aliasing linear memory, fuel against the CPU deadline, memories charged to the 64 MiB cap; no WebAssembly global yet [bl-8d0b]
+- HTMLFormElement.method is undefined (and enctype/encoding/target/acceptCharset/noValidate/name unmeasured) — Firefox 153 reflects method as 'get'/'post'/'dialog', default 'get'; eBay's challenge script throws on form.method.toLowerCase() [bl-7202]
+- fail when the rustls fork frot ships is behind upstream rustls [bl-c060]
+- HTMLElement.offsetParent is not implemented — undefined in frot; Firefox 153 answers the nearest positioned ancestor, else <body> (null for a display:none element, <body>, or a fixed element) [bl-a111]
+- import() from a classic script never resolves — 'Error resolving module <url> from eval_script'; Firefox 153 resolves it against the script's base URL (eBay's stand-in loads its Argon2 loader this way) [bl-675a]
+- WebAssembly — eBay's challenge is an Argon2 proof of work in WASM with no JS fallback; frot has no WASM (non-goal) and the page alone spends the 1 s CPU budget [bl-2b33]
+- switch frot to the fork and shape the ClientHello from the profile — the oracle flips from declared residual to byte-exact [bl-b225]
+- named access on a form and on the document is absent — form.qq (a control's name), document.ff (a form's name), document.pic (an img's name) read undefined [bl-de60]
+- DOMParser XML accepts markup that is not well-formed — <a b=c/> (unquoted attribute value) parses as <a b="c/">; Firefox 153 returns the parsererror document [bl-69c6]
+- publish the rustls fork carrying the ClientHello shape patch [bl-4784]
+- a /* inside a string starts a comment — strip_comments runs before strings are read, so i::before{content:"/*"} b{display:none} /* x */ swallows the b rule; Firefox 153 reads the string whole [bl-db63]
+- DOMParser's XML error document has no sourcetext child and a fixed message; Firefox 153's parsererror holds the error text with line and column, then a <sourcetext> element [bl-6103]
+- Element.webkitMatchesSelector is missing — typeof is 'undefined'; Firefox 153 has it as an alias of matches (its own function, message 'Element.webkitMatchesSelector: …') [bl-a8c9]
+- what a pure-Rust WebAssembly interpreter costs frot (bytes, crates) and how long eBay's Argon2id proof of work takes under it — numbers only, nothing built [bl-a734]
+- DOMTokenList (classList, relList) is not an ordered set and does not validate tokens — class='a a b' has length 3 (Firefox 153: 2), add('a\tb') and add('') write the attribute (Firefox throws InvalidCharacterError / SyntaxError), remove('b') on 'a  a b' leaves 'a a' (Firefox: 'a') [bl-3e27]
+- a redirect that carries the caller's URL back in its query is a declared stand-in (eBay: 307 to /splashui/challenge?ru=<url>, reported status ok today) [bl-5019]
+- document.getElementsByName is answered by a CSS selector built from the name, so a name holding a quote or backslash throws SyntaxError or misses; Firefox 153 matches the string [bl-8946]
+- :is() and :where() take a forgiving selector list in Firefox 153 (an invalid argument is dropped, the rest still match); frot voids the whole pseudo-class, so querySelector(':is(div >)') throws and a sheet rule with :is(a, ::bogus) never applies [bl-cc4e]
+
 ## [0.0.11](https://github.com/mudbungie/frot/compare/v0.0.10...v0.0.11) - 2026-12-19
 
 ### Changes
