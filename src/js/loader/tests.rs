@@ -277,3 +277,4 @@ fn a_dead_deadline_refuses_module_loads_and_the_run_stops_on_the_network_bound()
 }
 
 mod classic;
+mod report;

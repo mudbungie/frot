@@ -7,6 +7,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use rquickjs::function::Opt;
 use rquickjs::{Ctx, Function, Object};
 
 use super::Host;
@@ -24,9 +25,9 @@ pub const TEXT_MAX: usize = 200;
 
 /// One captured JS error (its class + text), in occurrence order. `kind` labels
 /// the class — `throw` (script/module exception), `report` (reportError /
-/// `window.onerror` / a dispatched window `'error'`), or `subfetch` (a failed
-/// external `<script src>`). Rejections, refused navigations, and timer /
-/// lifecycle-listener throws stay count-only (js.md §10).
+/// `window.onerror` / a dispatched window `'error'` / a listener's or timer
+/// callback's throw), or `subfetch` (a failed external `<script src>`).
+/// Rejections and refused navigations stay count-only (js.md §10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     pub kind: String,
@@ -61,7 +62,9 @@ fn clamp(text: &str) -> String {
 /// The §10 reported-error syscall: `__frot_report_error(text)` bumps the shared
 /// counter for each unhandled error the prelude surfaces (`reportError` /
 /// `window.onerror` / a dispatched window `'error'` event) and captures its
-/// message into the bounded [`Messages`] sink. Distinct from the §7 navigation
+/// message into the bounded [`Messages`] sink, as a `report` — or as `kind`,
+/// when given: a module's rejected evaluation is counted here as the `throw`
+/// it is (`engine::module`, `bl-f92e`). Distinct from the §7 navigation
 /// `Denials` sink — this is the caught-and-reported app-failure channel React et al.
 /// route through instead of throwing.
 pub(super) fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, h: &Host) -> rquickjs::Result<()> {
@@ -69,9 +72,9 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, g: &Object<'js>, h: &Host) -> rquickj
     bind!(ctx, g, "__frot_report_error", {
         let r = reported.clone();
         let m = messages.clone();
-        move |text: String| {
+        move |text: String, kind: Opt<String>| {
             *r.borrow_mut() += 1;
-            push(&m, "report", &text);
+            push(&m, kind.0.as_deref().unwrap_or("report"), &text);
         }
     });
     // The words a thrown value that is not an `Error` is reported with

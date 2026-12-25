@@ -13,9 +13,12 @@
 //! `relative-path` dep rides in; see js.md §1 decision log). No `rquickjs` type
 //! escapes `src/js/` (js.md §1): these trait impls live here.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use rquickjs::loader::{ImportAttributes, Loader, Resolver};
 use rquickjs::module::Declared;
-use rquickjs::{Ctx, Error, Module, Result};
+use rquickjs::{Ctx, Error, Exception, Module, Result};
 use url::Url;
 
 use super::engine::{declare, Engine};
@@ -31,7 +34,10 @@ pub fn install(engine: &Engine, subfetch: &SharedSubfetch, doc: &SharedDoc, page
         doc: doc.clone(),
         page_url: page_url.to_string(),
     };
-    engine.set_loader(resolver, SubfetchLoader(subfetch.clone()));
+    engine.set_loader(
+        resolver,
+        SubfetchLoader(subfetch.clone(), engine.fetch_failures()),
+    );
 }
 
 /// Resolve a module specifier against the importing script's base URL (js.md
@@ -43,8 +49,8 @@ pub fn install(engine: &Engine, subfetch: &SharedSubfetch, doc: &SharedDoc, page
 /// handler attribute, `eval` — carries a name that is not a URL, and its
 /// `import()` resolves against the document base URL (`bl-675a`). A *bare*
 /// specifier has no import map here, so it is unresolvable exactly as in a
-/// browser without one, and fails as a counted §10 error rather than being
-/// silently guessed at.
+/// browser without one — the `TypeError` Firefox throws, reported and counted
+/// as a §10 error rather than being silently guessed at.
 struct SubfetchResolver {
     doc: SharedDoc,
     page_url: String,
@@ -53,16 +59,20 @@ struct SubfetchResolver {
 impl Resolver for SubfetchResolver {
     fn resolve<'js>(
         &mut self,
-        _ctx: &Ctx<'js>,
+        ctx: &Ctx<'js>,
         base: &str,
         name: &str,
         _attributes: Option<ImportAttributes<'js>>,
     ) -> Result<String> {
         if is_bare(name) {
-            return Err(Error::new_resolving_message(
-                base,
-                name,
-                "bare module specifiers are unsupported (no import map)",
+            // Firefox 153.0esr's own TypeError, word for word (measured, `bl-f92e`).
+            return Err(Exception::throw_type(
+                ctx,
+                &format!(
+                    "The specifier \u{201c}{name}\u{201d} was a bare specifier, but was not \
+                     remapped to anything. Relative module specifiers must start with \
+                     \u{201c}./\u{201d}, \u{201c}../\u{201d} or \u{201c}/\u{201d}."
+                ),
             ));
         }
         Url::parse(base)
@@ -86,8 +96,10 @@ fn is_bare(name: &str) -> bool {
 /// declaring it under its own URL so nested imports resolve against it. A refused
 /// or transport-failed fetch, or a non-2xx response, is a load error — surfaced
 /// through the §5/§10 unified channel (the importing `import` throws, counted),
-/// with sibling scripts continuing.
-struct SubfetchLoader(SharedSubfetch);
+/// with sibling scripts continuing — and counted in the engine's
+/// [`Engine::fetch_failures`], so a static graph's fetch failure reaches the
+/// element as `error`, not the window as an exception (HTML; `bl-f92e`).
+struct SubfetchLoader(SharedSubfetch, Rc<Cell<u32>>);
 
 impl Loader for SubfetchLoader {
     fn load<'js>(
@@ -99,11 +111,13 @@ impl Loader for SubfetchLoader {
         // Bind the outcome so the cache borrow is released before `declare`
         // recurses into this loader for the module's own imports (nested graphs).
         let outcome = self.0.borrow_mut().get(name, crate::fetch::Intent::Module);
-        match outcome {
-            Outcome::Got(f) if f.ok => declare(ctx, name, &f.text()),
-            Outcome::Got(_) => Err(Error::new_loading_message(name, "module fetch was not ok")),
-            Outcome::Failed(reason) => Err(Error::new_loading_message(name, reason)),
-        }
+        let reason = match outcome {
+            Outcome::Got(f) if f.ok => return declare(ctx, name, &f.text()),
+            Outcome::Got(_) => "module fetch was not ok".to_string(),
+            Outcome::Failed(reason) => reason,
+        };
+        self.1.set(self.1.get() + 1);
+        Err(Error::new_loading_message(name, reason))
     }
 }
 

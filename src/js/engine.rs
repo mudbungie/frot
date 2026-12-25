@@ -13,8 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use rquickjs::context::EvalOptions;
-use rquickjs::loader::{Loader, Resolver};
-use rquickjs::{CatchResultExt, Coerced, Context, Ctx, FromJs, Runtime, Value};
+use rquickjs::{Coerced, Context, Ctx, FromJs, Runtime, Value};
 
 mod bytecode;
 mod caught;
@@ -23,7 +22,7 @@ mod module;
 mod named;
 mod pattern;
 mod realm;
-pub(crate) use caught::{caught_text, uncaught};
+pub(crate) use caught::{caught_text, report, uncaught};
 pub use clock::{
     Clock, Deadline, NetBudget, CHALLENGE_CPU_MS, CHALLENGE_NET_MS, EXEC_CPU_MS, NET_BUDGET_MS,
 };
@@ -42,6 +41,9 @@ pub enum EvalError {
     Budget,
     /// A JS exception (throw, OOM, syntax error) reached the top.
     Exception(String),
+    /// A module's `import` graph failed to fetch: nothing evaluated, and the
+    /// element hears `error` rather than the window (`engine::module`).
+    Fetch(String),
 }
 
 /// An embedded engine with one realm. `new` installs the interrupt hook and
@@ -62,6 +64,7 @@ pub struct Engine {
     mem_limit: usize,
     tripped: Arc<AtomicBool>,
     rejections: Rc<Cell<i64>>,
+    fetch_failures: Rc<Cell<u32>>,
     realms: Realms,
 }
 
@@ -109,6 +112,7 @@ impl Engine {
             mem_limit,
             tripped,
             rejections,
+            fetch_failures: Rc::default(),
             realms,
         }
     }
@@ -137,18 +141,6 @@ impl Engine {
     /// that opens an iframe's window, closed when the engine drops.
     pub fn realms(&self) -> Realms {
         self.realms.clone()
-    }
-
-    /// Install the ES-module resolver/loader (js.md §4.1/§6) on the runtime — the
-    /// `import` graph resolves specifiers and loads source through it. Gated by
-    /// rquickjs's `loader` feature; `js::loader` supplies the concrete pair over
-    /// the shared §6 subfetch cache. rquickjs types stay inside `src/js/`.
-    pub fn set_loader<R, L>(&self, resolver: R, loader: L)
-    where
-        R: Resolver + 'static,
-        L: Loader + 'static,
-    {
-        self.rt.set_loader(resolver, loader);
     }
 
     /// Open the §5 compute window (`EXEC_CPU_MS` of CPU from now) and clear the
@@ -225,6 +217,8 @@ impl Engine {
     /// script's — and becomes the file name its functions carry: what a stack
     /// frame shows and what `import()` resolves against (js.md §4.1, `bl-675a`).
     /// Drains the microtask queue and returns the result coerced to a string.
+    /// An uncaught exception is first reported to the window ([`report`]); one
+    /// a handler canceled leaves nothing to count, and the result is empty.
     /// Once the budget has tripped the result is [`EvalError::Budget`] whatever
     /// the eval's own outcome — a JS `try/catch` that swallows the interrupt
     /// still stops the loop.
@@ -245,10 +239,10 @@ impl Engine {
             opts.backtrace_barrier = false;
             opts.promise = false;
             opts.filename = name.map(str::to_string);
-            ctx.eval_with_options::<Value, _>(src, opts)
-                .catch(&ctx)
-                .map(|v| coerce_string(&ctx, v))
-                .map_err(caught_text)
+            match ctx.eval_with_options::<Value, _>(src, opts) {
+                Ok(v) => Ok(coerce_string(&ctx, v)),
+                Err(_) => report(&ctx, ctx.catch()).map(|()| String::new()),
+            }
         });
         self.drain_jobs();
         if self.tripped.load(Ordering::Relaxed) {

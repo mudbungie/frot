@@ -14,7 +14,7 @@
 use rquickjs::context::EvalOptions;
 use rquickjs::convert::List;
 use rquickjs::function::Opt;
-use rquickjs::{CatchResultExt, Ctx, Function, Object, Value};
+use rquickjs::{Ctx, Function, Object, Value};
 
 use super::{push_message, Host};
 use crate::dom::{NodeId, NodeKind};
@@ -161,11 +161,13 @@ impl Runner {
 
     /// Run one inline classic script inside the call that inserted it: sloppy
     /// global code, `id` its `currentScript`. A throw is the script's, never
-    /// the inserting call's — counted, captured, and swallowed, as Firefox
+    /// the inserting call's — reported to the window, then counted and
+    /// captured unless a handler canceled it, and swallowed, as Firefox
     /// reports it and carries on. No microtask checkpoint: the inserting
     /// script is still on the stack (HTML "clean up after running script").
-    /// A budget trip mid-script surfaces here as a throw too, and the
-    /// interrupt fires again in the inserting script, which stops the run.
+    /// A budget trip mid-script is no throw of the script's: nothing is
+    /// counted here, and the interrupt fires again in the inserting script,
+    /// which stops the run (counted once, as the stop).
     fn run(&self, ctx: &Ctx<'_>, id: NodeId, body: &str) {
         let h = self;
         let mut opts = EvalOptions::default();
@@ -176,8 +178,8 @@ impl Runner {
         let prior = h.current.replace(Some(id));
         let out = ctx
             .eval_with_options::<Value, _>(body, opts)
-            .catch(ctx)
-            .map_err(crate::js::engine::caught_text);
+            .map(drop)
+            .or_else(|_| crate::js::engine::report(ctx, ctx.catch()));
         h.current.set(prior);
         h.counters.scripts.set(h.counters.scripts.get() + 1);
         if let Err(msg) = out {

@@ -129,25 +129,28 @@
   // Report an exception (HTML "report the exception"): an ErrorEvent at the window, through
   // the path like any event, then `window.onerror`; counted unless one of them
   // handled it. An exception thrown while one is being reported is counted
-  // bare, never reported again (measured: no second `error` event).
+  // bare, never reported again (measured: no second `error` event). `quiet`
+  // is the host's, for a script's own uncaught exception (engine `report`):
+  // dispatched alike, counted by the host under its own text, so this only
+  // answers whether it went unhandled.
   var reporting = false;
-  function report(e) {
+  function report(e, quiet) {
     var message = e instanceof Error ? String(e) : g.__frot_uncaught(e);
-    if (reporting) return g.__frot_report_error(message);
+    if (reporting) return quiet || g.__frot_report_error(message);
     var ev = new g.ErrorEvent('error', { cancelable: true, message: message, error: e });
     slots(ev).trusted = true;
-    raise(ev);
+    return raise(ev, quiet);
   }
   // A window `error` event, as the error accounting sees it (js.md §10):
   // dispatched — `window.onerror` is one of its listeners (handlers.js), and
   // its `true` cancels it — and, not canceled, counted toward js.errors. React
   // ≥16 reports caught render errors through `reportError`, which lands here.
-  function raise(ev) {
+  function raise(ev, quiet) {
     var was = reporting;
     reporting = true;
     try {
       var ok = dispatch(g, ev);
-      if (ok) g.__frot_report_error(ev.message != null ? String(ev.message) : '');
+      if (ok && !quiet) g.__frot_report_error(ev.message != null ? String(ev.message) : '');
       return ok;
     } finally {
       reporting = was;

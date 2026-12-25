@@ -509,8 +509,11 @@ during parse. So:
    evaluated as a module, its `import.meta.url` that same URL (`bl-0eaf`):
    relative/absolute-URL specifiers resolve and load through subfetch; a **bare**
    specifier has no import map, so it is unresolvable exactly as in a browser
-   without one and fails as a counted §10 error, sibling scripts continuing. A
-   failed/refused/non-2xx module fetch is likewise one counted error. Module
+   without one — Firefox's own `TypeError` ("The specifier “foo” was a bare
+   specifier, but was not remapped to anything. …"), reported to the window
+   and counted as a §10 error, sibling scripts continuing. A
+   failed/refused/non-2xx module fetch is likewise one counted error, but no
+   exception: the `<script>` element hears `error` (§10, `bl-f92e`). Module
    evaluation is async by spec — top-level `await` and dynamic `import()` settle
    through the §5 microtask drain / settle loop under the one wall-clock deadline.
    - **`import()` from classic-script code resolves against that script's base
@@ -1786,7 +1789,9 @@ Two moves against today's `run.rs`:
   how big each. Three
   `kind`s **carry a message** (message in hand at the seam, cheap):
   - `throw` — a script/module top-level exception (`EvalError::Exception`, `js.rs`
-    `tally`), the message quickjs surfaced.
+    `tally`), the message quickjs surfaced; a module's rejected evaluation
+    carries the same text, through `__frot_report_error(text, 'throw')`
+    (`bl-f92e`, below).
   - `report` — `reportError` / `window.onerror` / a dispatched window `'error'`
     the shim reported (the bl-249c channel: a React ≥16 render crash is *caught*
     and reported, never thrown, so this is what makes a dead app's messages
@@ -1809,6 +1814,46 @@ Two moves against today's `run.rs`:
   > page-dispatched event's was lost entirely. Timer callback throws stay
   > count-only. `reportError(e)`'s text is likewise the ErrorEvent's message,
   > `Error: boom-report` rather than `boom-report` (Firefox 153.0esr).
+
+  > *Superseded in part 2026-12-24 (`bl-f92e`):* **every uncaught exception
+  > is reported**, as HTML's "report the exception" does. Before, only a
+  > listener's throw and `reportError` reached the window: a classic
+  > script's top-level throw was counted and captured but `window.onerror`
+  > never ran; a module's top-level throw, a dependency's, a rejected
+  > top-level await were counted with **no message** and no event; a timer
+  > callback's throw was counted bare. In the order it happens now: the
+  > engine seam that catches the exception — a classic script's eval, an
+  > inserted script's, a module graph that fails to link, a module's
+  > evaluation promise rejecting (whenever it settles) — hands the value to
+  > `engine::report`, which dispatches a trusted, cancelable `ErrorEvent` at
+  > that realm's window through the one dispatch path (`events.js` `report`,
+  > quiet: it counts nothing). If a handler canceled it (`onerror` returning
+  > `true`, `preventDefault`), nothing is counted. Otherwise a script's is a
+  > `throw` with the text it always had (`Error: <message>` and the stack);
+  > a module's rejected evaluation the same text, through the report syscall
+  > because it may settle after its script's turn. A timer callback's throw
+  > goes through `report` itself, so it is now a `report` with its message.
+  > The budget's interrupt is uncatchable and is never reported — the run's
+  > stop is its record. A module graph that failed to **fetch** is not an
+  > exception at all: the loader counts the failure (`Engine::fetch_failures`),
+  > so `eval_module` returns `EvalError::Fetch`, the `<script>` — inline or
+  > external — hears `error`, and the window hears nothing; it is still one
+  > counted `throw` with the loader's text. Measured on Firefox 153.0esr over
+  > a loopback site (`src/js/loader/tests/report.rs` pins the log each page
+  > kept): classic, inserted, timer, module top level, top-level await,
+  > dependency, module syntax error and bare specifier — one `ErrorEvent` at
+  > the window whose `message` is `String(error)`, then `onerror` with that
+  > message and the error; a missing import, inline or from an external
+  > module — `error` (a plain `Event`) at the script element only.
+  > Declared residuals: the `ErrorEvent`'s `filename`/`lineno`/`colno` stay
+  > `''`/0 (quickjs's errors carry no location properties); engine wording
+  > differs (`cannot read property 'x' of null` against Firefox's `can't
+  > access property "x" of null`). **Not built:** `unhandledrejection` and
+  > `rejectionhandled` (Firefox fires both at the window; frot fires neither,
+  > and rejections stay count-only), and a module evaluated by `import()`
+  > that throws is over-counted — 2 when unhandled (Firefox: one
+  > `unhandledrejection`), 1 when the page catches it (Firefox: nothing) —
+  > a quickjs rejection-tracker quirk outside this path.
 
   One channel is invisible by the framework's own choice, not frot's (bl-79db,
   measured live): **Vue 3 production builds route caught render/scheduler
@@ -4422,11 +4467,12 @@ CPU is user + system seconds; every run's `challenge` was
      `item_evo` module graph does in `onMount`. None did. frot runs a
      module graph before `load` in the right order (checked on a file://
      page), so the cause is upstream of the check.
-  4. Counted, no message. frot reports a module script's top-level
+  4. Counted, no message. frot reported a module script's top-level
      exception that way — no `js.messages` entry, no window `error`
      event, `onerror` not called (checked on a file:// page; Firefox
-     reports it) — which would also explain 3, but it cannot be seen
-     until it is reported. `bl-f92e`.
+     reports it) — which would also explain 3, but it could not be seen
+     until it was reported. Fixed 2026-12-24 (`bl-f92e`, §10): it is now
+     a `throw` with its message and stack, and the window hears it.
 
 ### 26.14 Would compiling WebAssembly make the round cheaper? (`bl-6d84`, 2026-12-24)
 

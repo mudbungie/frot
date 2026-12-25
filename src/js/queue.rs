@@ -88,7 +88,10 @@ fn execute(
         } => run_script(session, win, id, None, &body, report),
         Script::Inline { module: true, body } => {
             let base = script::document_base(&session.document(), session.page_url());
-            run_module(session, realm, &base, &body, report)
+            // An inline script hears no `load`; a graph that failed to fetch, `error`.
+            if run_module(session, realm, &base, &body, report) == "error" && report.settled() {
+                eventloop::script_event(session, realm, id, "error", report);
+            }
         }
     }
 }
@@ -109,8 +112,7 @@ fn run_external(
 ) {
     let event = match session.subfetch(src, script::external_intent(module)) {
         subfetch::Outcome::Got(f) if f.ok && module => {
-            run_module(session, win.map(|w| w.realm), &f.url, &f.text(), report);
-            "load"
+            run_module(session, win.map(|w| w.realm), &f.url, &f.text(), report)
         }
         subfetch::Outcome::Got(f) if f.ok => {
             run_script(session, win, id, Some(&f.url), &f.text(), report);
@@ -145,27 +147,35 @@ fn run_script(
 }
 
 /// Evaluate one ES module (`name` = its URL, the import base, js.md §4.1) under
-/// the run's bounds, tallying it (§5). An unresolvable specifier or failed
-/// module fetch throws and is counted here; sibling scripts continue.
+/// the run's bounds, tallying it (§5), and name the event its element hears:
+/// `error` when its `import` graph failed to fetch, else `load` (`bl-f92e`).
+/// Sibling scripts continue either way.
 fn run_module(
     session: &Session,
     realm: Option<usize>,
     name: &str,
     body: &str,
     report: &mut Report,
-) {
-    tally(session, report, session.run_module(realm, name, body));
+) -> &'static str {
+    let result = session.run_module(realm, name, body);
+    let event = match result {
+        Err(EvalError::Fetch(_)) => "error",
+        _ => "load",
+    };
+    tally(session, report, result);
+    event
 }
 
 /// Fold one script/module evaluation into the report per §5: it ran (`scripts`);
-/// a throw counts an error and its message is captured (§10 `throw`); a budget
+/// a throw — or a module graph that failed to fetch — counts an error and its
+/// message is captured (§10 `throw`); a budget
 /// trip additionally names `stopped: "budget"` and carries no message (the run
 /// stopped, not the script).
 fn tally(session: &Session, report: &mut Report, result: Result<String, EvalError>) {
     report.scripts += 1;
     match result {
         Ok(_) => {}
-        Err(EvalError::Exception(msg)) => {
+        Err(EvalError::Exception(msg) | EvalError::Fetch(msg)) => {
             report.errors += 1;
             session.capture("throw", &msg);
         }

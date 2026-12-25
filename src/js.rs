@@ -61,8 +61,7 @@ pub struct Report {
     /// The bounded §10 error-message detail behind `errors` (js.md §10): the
     /// first `MESSAGES_MAX` captured `throw` / `report` / `subfetch` messages, in
     /// occurrence order. Captured unconditionally; the pipeline surfaces it only
-    /// behind `--js-errors`. Rejections, refused navigations, and timer/
-    /// lifecycle-listener throws stay count-only.
+    /// behind `--js-errors`. Rejections and refused navigations stay count-only.
     pub messages: Vec<Message>,
 }
 

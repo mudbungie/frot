@@ -197,8 +197,8 @@
 
   // Host driver: run the earliest timer due within the horizon, jumping the
   // clock to it; reschedule intervals (dropping any that step past the horizon).
-  // Returns -1 when nothing is due (the loop is settled), else the callback's
-  // error count (0 or 1) — a throw is counted and the loop continues (§5).
+  // Returns -1 when nothing is due (the loop is settled), else 0 — a throw is
+  // reported (events.js, counted there) and the loop continues (§5).
   // `early` (bl-9f4c) runs only the timers `__frot_mark_due` marked, each once.
   g.__frot_next_timer = function (early) {
     if (perf.before) perf.before();
@@ -231,12 +231,12 @@
     shared.entry = t.self;
     try {
       t.cb.apply(t.self, t.args);
-      return 0;
     } catch (e) {
-      return 1;
+      g.__frot_report_exception(e); // reported and counted there, as Firefox does
     } finally {
       shared.entry = was;
     }
+    return 0;
   };
 
   // --- Host-fired lifecycle (§4.4 / §5) ---------------------------------------

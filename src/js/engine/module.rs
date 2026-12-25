@@ -6,14 +6,17 @@
 //! [`Engine::eval_script`]), and it *settles* rather than returning, so its
 //! outcome is a promise the §10 unhandled-rejection net has to account for.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::atomic::Ordering;
 
 use rquickjs::function::This;
+use rquickjs::loader::{Loader, Resolver};
 use rquickjs::module::Declared;
 use rquickjs::promise::{Promise, PromiseState};
-use rquickjs::{CatchResultExt, Ctx, Function, Module, Value};
+use rquickjs::{Ctx, Function, Module, Value};
 
-use super::{Engine, EvalError};
+use super::{caught_text, report, Engine, EvalError};
 
 /// Compile `src` as the module named `name` (its URL) with `import.meta.url`
 /// set to that URL, as a browser's module script has it — an external
@@ -32,38 +35,62 @@ pub(crate) fn declare<'js>(
 }
 
 impl Engine {
+    /// Install the ES-module resolver/loader (js.md §4.1/§6) on the runtime — the
+    /// `import` graph resolves specifiers and loads source through it. Gated by
+    /// rquickjs's `loader` feature; `js::loader` supplies the concrete pair over
+    /// the shared §6 subfetch cache, and counts each module fetch that failed in
+    /// [`fetch_failures`](Self::fetch_failures). rquickjs types stay inside `src/js/`.
+    pub fn set_loader<R, L>(&self, resolver: R, loader: L)
+    where
+        R: Resolver + 'static,
+        L: Loader + 'static,
+    {
+        self.rt.set_loader(resolver, loader);
+    }
+
+    /// The count of module fetches that failed, which the loader keeps: how
+    /// [`eval_module`](Self::eval_module) tells a graph that failed to fetch
+    /// from one that failed to parse, resolve or link — each throws the same.
+    pub fn fetch_failures(&self) -> Rc<Cell<u32>> {
+        self.fetch_failures.clone()
+    }
+
     /// Evaluate `src` as an ES module named `name` (its URL, the base every
     /// `import` resolves against, js.md §4.1/§6) inside the current budget
-    /// window, then drain microtasks. The whole `import` graph loads synchronously
-    /// through the installed loader ([`Engine::set_loader`]); an unresolvable
-    /// specifier or failed module fetch throws here and surfaces as
-    /// [`EvalError::Exception`] (a counted §10 error), sibling scripts continuing.
-    /// Module evaluation is async by spec — the returned promise settles as its
-    /// top-level await / dynamic `import()` drain here and, for timer-bound waits,
-    /// across the §5 settle loop; a late unhandled rejection is caught by the §10
-    /// net ([`Engine::rejections`]). A budget trip anywhere is [`EvalError::Budget`].
-    /// `realm` is the frame window it runs in, `None` the top's (`bl-b34e`).
+    /// window, then drain microtasks. The whole `import` graph loads
+    /// synchronously through the installed loader ([`Engine::set_loader`]), so
+    /// a graph that fails throws here, before a promise exists, sibling scripts
+    /// continuing. HTML tells the failures apart, and so does this (`bl-f92e`,
+    /// measured on Firefox 153.0esr): a module that failed to *fetch* is
+    /// [`EvalError::Fetch`] — no exception reaches the page, the element hears
+    /// `error` — while a syntax, resolution or link error is reported to the
+    /// window like any uncaught exception ([`report`]). Module evaluation is
+    /// async by spec — the returned promise settles as its top-level await /
+    /// dynamic `import()` drain here and, for timer-bound waits, across the §5
+    /// settle loop; however late it rejects, the watcher reports it. A budget
+    /// trip anywhere is [`EvalError::Budget`]. `realm` is the frame window it
+    /// runs in, `None` the top's (`bl-b34e`).
     pub fn eval_module(
         &self,
         realm: Option<usize>,
         name: &str,
         src: &str,
     ) -> Result<String, EvalError> {
-        let before = self.rejections.get();
-        let res = self.realm(realm).with(|ctx| -> Result<(), String> {
-            let (_, promise) = declare(&ctx, name, src)
-                .and_then(Module::eval)
-                // A synchronous hard failure — syntax error, an unresolvable
-                // specifier, or a failed module fetch (the loader threw) — reaches
-                // here before a promise exists; counted once (js.md §4.1/§10).
-                .catch(&ctx)
-                .map_err(super::caught_text)?;
+        let (before, fetched) = (self.rejections.get(), self.fetch_failures.get());
+        let res = self.realm(realm).with(|ctx| -> Result<(), EvalError> {
+            let promise = match declare(&ctx, name, src).and_then(Module::eval) {
+                Ok((_, promise)) => promise,
+                Err(_) if self.fetch_failures.get() != fetched => {
+                    return Err(EvalError::Fetch(caught_text(&ctx.catch())));
+                }
+                Err(_) => return report(&ctx, ctx.catch()).map_err(EvalError::Exception),
+            };
             self.watch_rejection(&ctx, &promise);
             // A module that throws *synchronously* at top level is already rejected
             // here, and quickjs may report that rejection to the tracker more than
             // once. The watcher owns this promise's outcome, so undo the tracker's
             // report for it (nothing else ran between `before` and now) — the watcher
-            // counts it exactly once when its reject microtask drains.
+            // reports it exactly once when its reject microtask drains.
             if promise.state() == PromiseState::Rejected {
                 self.rejections.set(before);
             }
@@ -73,20 +100,24 @@ impl Engine {
         if self.tripped.load(Ordering::Relaxed) {
             Err(EvalError::Budget)
         } else {
-            res.map(|()| String::new()).map_err(EvalError::Exception)
+            res.map(|()| String::new())
         }
     }
 
     /// Attach a rejection watcher to a module evaluation promise (js.md §10). As a
-    /// handler it keeps the promise's *own* rejection from double-reporting through
-    /// the tracker, and its reject arm counts that rejection once via the same net —
-    /// so a top-level throw or a rejected top-level await counts as one, whenever it
-    /// settles (inline, or later across the §5 loop). A `.catch` a page attaches
-    /// itself still nets out through the tracker as before.
+    /// handler it keeps the promise's *own* rejection out of the unhandled-
+    /// rejection tracker; its reject arm is HTML's: the evaluation's error — a
+    /// top-level throw, a dependency's, a rejected top-level await — is reported
+    /// to the window ([`report`]) and, unless a handler canceled it, counted as a
+    /// `throw` with its message through the report syscall
+    /// (`__frot_report_error`), exactly once, whenever it settles (inline, or
+    /// later across the §5 loop) — the same text a classic script's throw has.
     fn watch_rejection<'js>(&self, ctx: &Ctx<'js>, promise: &Promise<'js>) {
-        let rej = self.rejections.clone();
-        let on_reject = Function::new(ctx.clone(), move |_v: Value<'js>| {
-            rej.set(rej.get() + 1);
+        let on_reject = Function::new(ctx.clone(), |ctx: Ctx<'js>, v: Value<'js>| {
+            if let Err(text) = report(&ctx, v) {
+                let count = ctx.globals().get::<_, Function>("__frot_report_error");
+                let _ = count.and_then(|f| f.call::<_, ()>((text, "throw")));
+            }
         })
         .expect("module rejection watcher");
         let noop = Function::new(ctx.clone(), || {}).expect("module settle noop");
