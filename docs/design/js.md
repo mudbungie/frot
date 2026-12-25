@@ -1737,8 +1737,8 @@ Two moves against today's `run.rs`:
   suppresses, the channel frameworks like React ≥16 use to *catch* a render
   crash rather than throw, so a dead app does not read `errors: 0`), `settled`
   = the §5 loop reached quiescence within its bounds. Unhandled-rejection counting is wired at the engine
-  seam via quickjs's host rejection tracker (a running net that a late `.catch`
-  un-counts), read once after the settle loop. This is the honesty channel for
+  seam via quickjs's host rejection tracker, which hands each rejection to the
+  realm's prelude (`rejection.js`, `bl-293b`, below). This is the honesty channel for
   *partial*
   execution that outcome detection can't see — a budget-killed run that still
   rendered something must not look complete. Emitted only when `--js` is on.
@@ -1854,6 +1854,69 @@ Two moves against today's `run.rs`:
   > that throws is over-counted — 2 when unhandled (Firefox: one
   > `unhandledrejection`), 1 when the page catches it (Firefox: nothing) —
   > a quickjs rejection-tracker quirk outside this path.
+
+  > *Superseded in part 2026-12-24 (`bl-293b`):* **unhandled promise
+  > rejections are HTML's**, not a count. Before, quickjs's tracker kept a
+  > running net (a late `.catch` un-counted) read once after the run; no
+  > event reached the page, no message was captured, and `import()` of a
+  > module that throws counted 2 (1 when caught). In the order it happens
+  > now: quickjs reports a promise rejected with no handler, or a handler
+  > attached to such a promise; the engine's tracker (`engine.rs`) hands
+  > both to the prelude of the realm it happened in
+  > (`__frot_track_rejection`, `src/js/prelude/rejection.js`), and holds
+  > nothing itself. A rejection joins that realm's *about-to-be-notified*
+  > list and, the first since the last notification, queues a microtask
+  > that queues the notification task on the loop (`__frot_task`) — so it
+  > runs after every task the current one queued, as Firefox's does. A
+  > handler attached before that task runs marks the entry handled. The
+  > task fires a trusted, cancelable `PromiseRejectionEvent`
+  > `unhandledrejection` at the window for each entry still unhandled; one
+  > nothing canceled (`preventDefault`, an event handler returning `false`)
+  > is counted through the report syscall as a `report` reading `Uncaught
+  > (in promise) <String(reason)>`; one still unhandled after the event
+  > joins the *outstanding* WeakSet. A handler attached later to an
+  > outstanding promise queues a task firing `rejectionhandled` (not
+  > cancelable) and un-counts nothing — the report stands, so a late
+  > `.catch` is now counted once. **State and bounds:** both lists live in
+  > the realm's own heap, created with its prelude and freed with it; the
+  > list is emptied by every notification task (let go even when the heap
+  > cap throws out of it), the outstanding set holds nothing alive, and
+  > Rust holds no promise. A budget stop before the task runs drops what
+  > was pending, uncounted: the stop is the run's record. **The module
+  > artifact:** quickjs-ng runs a module body as an async function; when
+  > the body throws, that function's own promise — never visible to a
+  > script — is reported rejected and dropped, immediately followed by the
+  > module's evaluation promise with the same reason, which the engine
+  > handles at once (frot's watcher for a static module, quickjs's own
+  > `then` for `import()`). A handle of the newest entry also marks the one
+  > before it handled when it carries the identical reason, so the pair is
+  > one error: the module's exception (a static module, reported as
+  > before) or the `import()` promise's rejection (one
+  > `unhandledrejection`, none when caught). This replaces `eval_module`'s
+  > reset of the old net. Measured on Firefox 153.0esr over a loopback
+  > site (`src/js/loader/tests/rejection.rs` pins the log each page kept):
+  > no handler; handler in the same task or a microtask later (no event);
+  > handler 50 ms later (`unhandledrejection`, the handler, then
+  > `rejectionhandled`); `preventDefault`, also later handled
+  > (`rejectionhandled` still fires); handler attached inside the
+  > listener; rejection in a timer, a `then` callback, an async function, a
+  > module; two rejections in order; `import()` of a throwing module,
+  > uncaught and caught; `onunhandledrejection` set by script and
+  > returning `false`; `null` and string reasons; a frame's promise,
+  > whoever rejects it, at the frame's window; ordering — after a 0 ms
+  > timer set in the same task (even after the rejection), after the next
+  > parser-inserted script, before `DOMContentLoaded`. The event's
+  > interface is pinned too (`rejection/shape.rs`). **Remaining
+  > differences:** a `<body onunhandledrejection>` attribute handler runs
+  > before listeners a `<head>` script added (frot places a parsed
+  > attribute's handler first — a handlers.js ordering, every event,
+  > `bl-fee0`);
+  > a page rejecting one reason twice in a row with the second handled at
+  > once looks like the module artifact, so the first goes unnotified;
+  > `import()` of a module that failed to fetch rejects with rquickjs's
+  > `ReferenceError: Error loading module …`, not Firefox's `TypeError:
+  > error loading dynamically imported module: <URL>`; the console's own
+  > words for a rejection were not read (the message text is frot's).
 
   One channel is invisible by the framework's own choice, not frot's (bl-79db,
   measured live): **Vue 3 production builds route caught render/scheduler

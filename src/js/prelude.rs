@@ -260,7 +260,7 @@ pub const SOURCE: &str = concat!(
     // A finished external <script>'s load/error (bl-a86b), fired the way
     // imageload.js fires an image's.
     include_str!("prelude/scriptload.js"),
-    "\n",
+    include_str!("prelude/rejection.js"), // unhandledrejection (bl-293b): on loop.js's tasks
     // WebGL fingerprint (bl-f624), deterministic: webglpix.js (FNV digest + xorshift bitmap)
     // then webgl.js (WebGL/WebGL2 contexts, masked VENDOR/RENDERER, Mesa/llvmpipe UNMASKED,
     // limits/extensions/precision, readPixels/toDataURL). After canvaselem.js (routes

@@ -204,16 +204,16 @@ fn an_unhandled_promise_rejection_is_counted() {
 }
 
 #[test]
-fn a_late_handled_rejection_is_not_counted() {
-    // §10: a rejection reported unhandled but caught later (here in a timer) is
-    // un-counted by the tracker's matching handle report — net zero.
+fn a_late_handled_rejection_is_counted_once_notified() {
+    // §10 (bl-293b): unhandled at its notification, it is counted; the later
+    // handler fires `rejectionhandled` and un-counts nothing.
     let (_doc, report) = drive(
         "<body><script>\
          var p = Promise.reject(new Error('x'));\
          setTimeout(function () { p.catch(function () {}); }, 10);\
          </script></body>",
     );
-    assert_eq!((report.errors, report.settled()), (0, true));
+    assert_eq!((report.errors, report.settled()), (1, true));
 }
 
 #[test]

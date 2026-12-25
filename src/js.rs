@@ -42,7 +42,8 @@ pub struct Report {
     pub scripts: u32,
     /// Counted failures (§10 `errors`): throws — from scripts *and* from event-
     /// loop timer callbacks / lifecycle listeners (§5) — unhandled promise
-    /// rejections (§10, including refused/failed `fetch`), refused navigations
+    /// rejections whose `unhandledrejection` nothing canceled (§10, including
+    /// refused/failed `fetch`), refused navigations
     /// (the §7/§11 counted no-ops the environment shim tallies), unhandled errors
     /// reported via `reportError`/`window.onerror`/a dispatched window `'error'`
     /// event (§10 — the caught-and-reported failures frameworks like React route
@@ -61,7 +62,7 @@ pub struct Report {
     /// The bounded §10 error-message detail behind `errors` (js.md §10): the
     /// first `MESSAGES_MAX` captured `throw` / `report` / `subfetch` messages, in
     /// occurrence order. Captured unconditionally; the pipeline surfaces it only
-    /// behind `--js-errors`. Rejections and refused navigations stay count-only.
+    /// behind `--js-errors`. Refused navigations stay count-only.
     pub messages: Vec<Message>,
 }
 
@@ -179,11 +180,10 @@ pub(crate) fn run_session(session: &Session) -> Report {
         .stopped
         .or_else(|| session.refused_network().then_some(JsStop::Network));
     // Fold the deferred §10 tallies into `errors`: refused navigations (counted
-    // no-ops), unhandled promise rejections (net after the run's microtasks drain
-    // — a late `.catch` un-counts), and unhandled errors the shim reported.
+    // no-ops) and unhandled errors the shim reported — an unhandled promise
+    // rejection among them, once its `unhandledrejection` went uncanceled.
     report.errors += session.denials();
     report.reload = session.reload_asked();
-    report.errors += session.rejections();
     report.errors += session.reported_errors();
     let (ran, threw) = session.inserted_tally();
     report.scripts += ran;

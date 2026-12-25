@@ -4,7 +4,8 @@
 //! cap: a module is not a script — it links through the installed loader, it is
 //! strict by definition (no mode to choose, unlike a classic script — see
 //! [`Engine::eval_script`]), and it *settles* rather than returning, so its
-//! outcome is a promise the §10 unhandled-rejection net has to account for.
+//! outcome is a promise whose rejection is reported as an exception, never as
+//! an unhandled rejection.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,7 +14,7 @@ use std::sync::atomic::Ordering;
 use rquickjs::function::This;
 use rquickjs::loader::{Loader, Resolver};
 use rquickjs::module::Declared;
-use rquickjs::promise::{Promise, PromiseState};
+use rquickjs::promise::Promise;
 use rquickjs::{Ctx, Function, Module, Value};
 
 use super::{caught_text, report, Engine, EvalError};
@@ -76,7 +77,7 @@ impl Engine {
         name: &str,
         src: &str,
     ) -> Result<String, EvalError> {
-        let (before, fetched) = (self.rejections.get(), self.fetch_failures.get());
+        let fetched = self.fetch_failures.get();
         let res = self.realm(realm).with(|ctx| -> Result<(), EvalError> {
             let promise = match declare(&ctx, name, src).and_then(Module::eval) {
                 Ok((_, promise)) => promise,
@@ -85,15 +86,12 @@ impl Engine {
                 }
                 Err(_) => return report(&ctx, ctx.catch()).map_err(EvalError::Exception),
             };
+            // A module that throws *synchronously* at top level is already
+            // rejected here, reported to the tracker with the body's own
+            // promise just before it; the watcher handles it now, which takes
+            // both off the about-to-be-notified list (`rejection.js`) — the
+            // watcher reports it, once, when its reject microtask drains.
             self.watch_rejection(&ctx, &promise);
-            // A module that throws *synchronously* at top level is already rejected
-            // here, and quickjs may report that rejection to the tracker more than
-            // once. The watcher owns this promise's outcome, so undo the tracker's
-            // report for it (nothing else ran between `before` and now) — the watcher
-            // reports it exactly once when its reject microtask drains.
-            if promise.state() == PromiseState::Rejected {
-                self.rejections.set(before);
-            }
             Ok(())
         });
         self.drain_jobs();
@@ -125,12 +123,5 @@ impl Engine {
             .then()
             .and_then(|t| t.call::<_, ()>((This(promise.clone()), noop, on_reject)))
             .expect("attach module rejection watcher");
-    }
-
-    /// Net unhandled promise rejections observed so far (§10). A late `.catch`
-    /// un-counts an earlier report, so the net never ends negative in practice;
-    /// it is clamped at zero and reported as a `u32`.
-    pub fn rejections(&self) -> u32 {
-        self.rejections.get().max(0) as u32
     }
 }

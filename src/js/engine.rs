@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use rquickjs::context::EvalOptions;
-use rquickjs::{Coerced, Context, Ctx, FromJs, Runtime, Value};
+use rquickjs::{Coerced, Context, Ctx, FromJs, Function, Runtime, Value};
 
 mod bytecode;
 mod caught;
@@ -63,7 +63,6 @@ pub struct Engine {
     net: NetBudget,
     mem_limit: usize,
     tripped: Arc<AtomicBool>,
-    rejections: Rc<Cell<i64>>,
     fetch_failures: Rc<Cell<u32>>,
     realms: Realms,
 }
@@ -92,14 +91,21 @@ impl Engine {
                 false
             }
         })));
-        // Unhandled promise rejection tracking (js.md §10). quickjs reports an
-        // unhandled rejection (`is_handled == false`) and a later handle (`true`);
-        // the running net is the still-unhandled count, read after the settle loop.
-        let rejections = Rc::new(Cell::new(0));
-        let rej = rejections.clone();
+        // HTML's HostPromiseRejectionTracker (js.md §10): each rejection with
+        // no handler, and each handler attached to one, goes to the realm's
+        // prelude (`rejection.js`), which keeps the lists and fires the events.
+        // A realm without the prelude tracks nothing. A failed call (the
+        // budget's interrupt, OOM) leaves nothing pending in the operation
+        // that rejected or handled the promise.
         rt.set_host_promise_rejection_tracker(Some(Box::new(
-            move |_: Ctx<'_>, _: Value<'_>, _: Value<'_>, is_handled: bool| {
-                rej.set(rej.get() + if is_handled { -1 } else { 1 });
+            |ctx: Ctx<'_>, promise: Value<'_>, reason: Value<'_>, handled: bool| {
+                let track = ctx.globals().get::<_, Function>("__frot_track_rejection");
+                if track
+                    .and_then(|f| f.call::<_, ()>((promise, reason, handled)))
+                    .is_err()
+                {
+                    let _ = ctx.catch();
+                }
             },
         )));
         let ctx = Context::full(&rt).expect("quickjs context");
@@ -111,7 +117,6 @@ impl Engine {
             net,
             mem_limit,
             tripped,
-            rejections,
             fetch_failures: Rc::default(),
             realms,
         }

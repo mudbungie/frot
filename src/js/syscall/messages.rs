@@ -26,8 +26,9 @@ pub const TEXT_MAX: usize = 200;
 /// One captured JS error (its class + text), in occurrence order. `kind` labels
 /// the class — `throw` (script/module exception), `report` (reportError /
 /// `window.onerror` / a dispatched window `'error'` / a listener's or timer
-/// callback's throw), or `subfetch` (a failed external `<script src>`).
-/// Rejections and refused navigations stay count-only (js.md §10).
+/// callback's throw / an unhandled promise rejection, `Uncaught (in promise)
+/// …`), or `subfetch` (a failed external `<script src>`). Refused navigations
+/// stay count-only (js.md §10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     pub kind: String,
@@ -61,7 +62,8 @@ fn clamp(text: &str) -> String {
 
 /// The §10 reported-error syscall: `__frot_report_error(text)` bumps the shared
 /// counter for each unhandled error the prelude surfaces (`reportError` /
-/// `window.onerror` / a dispatched window `'error'` event) and captures its
+/// `window.onerror` / a dispatched window `'error'` event / an uncanceled
+/// `unhandledrejection`, `rejection.js`) and captures its
 /// message into the bounded [`Messages`] sink, as a `report` — or as `kind`,
 /// when given: a module's rejected evaluation is counted here as the `throw`
 /// it is (`engine::module`, `bl-f92e`). Distinct from the §7 navigation

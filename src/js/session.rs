@@ -232,12 +232,6 @@ impl Session {
         self.counters.reload.get()
     }
 
-    /// Unhandled promise rejections (§10) observed across the run — the engine's
-    /// net tally, read once after the settle loop so a late `.catch` un-counts.
-    pub fn rejections(&self) -> u32 {
-        self.engine.rejections()
-    }
-
     /// Unhandled errors the shim reported (§10) — `reportError`/`window.onerror`/
     /// a dispatched window `'error'` event that nothing suppressed. The counted-
     /// no-op sibling of [`denials`](Self::denials), folded into `js.errors`.
