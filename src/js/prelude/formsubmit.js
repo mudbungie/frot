@@ -77,9 +77,7 @@
         els.forEach(function (el) {
           var def = slots(el).custom;
           if (def && def.face) ce.enqueue(el, ['formResetCallback', []]);
-          (el.localName === 'select' ? Array.prototype.slice.call(el.querySelectorAll('option')) : [el]).forEach(function (n) {
-            g.__frot_unpick(slots(n).id);
-          });
+          g.__frot_unpick(slots(el).id); // a select's options too (dom/live.rs)
         });
       });
     },

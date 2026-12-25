@@ -65,6 +65,7 @@ impl Document {
     /// node; a new one is made in namespace `ns`. A no-op on any other kind:
     /// totality keeps the caller from having to pre-check the node kind.
     pub fn set_attr(&mut self, id: NodeId, ns: Option<&str>, name: &str, value: &str) {
+        let watch = self.attr_watch(id, name);
         let mut added = false;
         if let NodeKind::Element(el) = &mut self.nodes[id as usize].kind {
             match el.attrs.iter_mut().find(|a| a.name == name) {
@@ -83,14 +84,21 @@ impl Document {
         if added {
             self.unforce(id);
         }
+        if let Some(w) = watch {
+            self.attr_changed(id, name, w);
+        }
         self.generation += 1;
     }
 
     /// Remove an attribute from an element node, if present; a no-op on any
     /// other kind.
     pub fn remove_attr(&mut self, id: NodeId, name: &str) {
+        let watch = self.attr_watch(id, name);
         if let NodeKind::Element(el) = &mut self.nodes[id as usize].kind {
             el.attrs.retain(|a| a.name != name);
+        }
+        if let Some(w) = watch {
+            self.attr_changed(id, name, w);
         }
         self.generation += 1;
     }
@@ -148,7 +156,12 @@ impl Document {
             NodeKind::Document => parent,
             _ => self.owner(parent),
         };
+        // A select whose list gains an option, or loses a selected one, runs
+        // its algorithm (`dom/select/pick.rs`).
         for node in moved {
+            let was = self.list_touched(node, self.nodes[node as usize].parent);
+            let was = was.filter(|t| t.1);
+            self.settle_under(parent);
             if self.owner(node) != doc {
                 self.adopt(node, doc);
             }
@@ -159,6 +172,10 @@ impl Document {
                 .and_then(|r| kids.iter().position(|&c| c == r))
                 .unwrap_or(kids.len());
             kids.insert(at, node);
+            let now = self.list_touched(node, Some(parent));
+            for (s, _) in [was, now].into_iter().flatten() {
+                self.reset(s, false);
+            }
         }
         self.generation += 1;
         Ok(())
@@ -172,7 +189,11 @@ impl Document {
     /// Unlink a node from its parent. The entry stays in the
     /// arena; its subtree becomes unreachable by `walk`.
     pub fn detach(&mut self, id: NodeId) {
+        let was = self.list_touched(id, self.nodes[id as usize].parent);
         self.unlink(id);
+        if let Some((s, true)) = was {
+            self.reset(s, false);
+        }
         self.generation += 1;
     }
 

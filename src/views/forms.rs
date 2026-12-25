@@ -91,21 +91,12 @@ fn build_field(doc: &Document, id: NodeId, el: &Element) -> Value {
     Value::Object(obj)
 }
 
+/// Each option of the select's list, with the `value` and `label` its
+/// script surface reads (`dom/select/list.rs`).
 fn collect_options(doc: &Document, select_id: NodeId) -> Vec<Value> {
-    let mut out = Vec::new();
-    doc.walk_flat(Some(select_id), &mut |ev, e| {
-        if let (WalkEvent::Enter(opt_id), NodeKind::Element(el)) = (ev, &e.kind) {
-            if el.name == "option" {
-                let label = doc.text_content(opt_id);
-                let value = el
-                    .attr("value")
-                    .map(|s| s.to_string())
-                    .unwrap_or_else(|| label.trim().to_string());
-                out.push(json!({"value": value, "label": label.trim()}));
-            }
-        }
-    });
-    out
+    let options = doc.options(select_id).into_iter();
+    let option = |o| json!({"value": doc.option_value(o), "label": doc.option_label(o)});
+    options.map(option).collect()
 }
 
 #[cfg(test)]

@@ -83,6 +83,11 @@
     HTMLFormElement: 'submit requestSubmit reset checkValidity reportValidity acceptCharset action autocomplete enctype ' +
       'encoding method name noValidate target rel relList elements length',
     HTMLObjectElement: 'data type name useMap form width height contentDocument contentWindow',
+    HTMLSelectElement: 'item namedItem add remove checkValidity reportValidity setCustomValidity showPicker ' +
+      'autocomplete disabled form multiple name required size type options length selectedOptions ' +
+      'selectedIndex value willValidate validity validationMessage labels',
+    HTMLOptionElement: 'disabled form label defaultSelected selected value text index',
+    HTMLOptGroupElement: 'disabled label',
     HTMLLIElement: 'value type',
     HTMLParamElement: 'value type',
     HTMLScriptElement: 'src type noModule charset async defer crossOrigin referrerPolicy text ' +

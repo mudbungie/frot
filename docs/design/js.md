@@ -4453,7 +4453,7 @@ CPU is user + system seconds; every run's `challenge` was
      **A frot gap** — `HTMLSelectElement.options`, `selectedIndex`,
      `length`, `add()`, `item()`, `option.text`/`index`/`label`, `Option`
      and `HTMLOptionsCollection` are all absent (checked on a file://
-     page). Every pass. `bl-425a`.
+     page). Every pass. `bl-425a` — built 2026-12-24, §28.
   2. A different message each load — `uncaught exception: null` (6),
      an empty `Error:` (1), `Error: out of memory` (1), `Error: invalid
      assignment left-hand side` (1, naming the CDN's per-load sensor
@@ -4743,3 +4743,93 @@ instead of 771 KiB larger — and reads a little faster (2.4 ms against
 arguably better for identity (it is what a browser's own functions say) but
 it is not byte-identical, so it was not built. Recommendation: strip, as its
 own ball with its own test diff.
+
+## 28. `<select>` and `<option>` (`bl-425a`, 2026-12-24)
+
+eBay's global header (§26.13) runs `e.options.length === 1 && e.add(new
+Option(...))` on its category drop-down and threw on every listing page:
+none of the select's collection members existed. **Built**, as Firefox
+153.0esr answers, measured on the identity.md §3.19 rig: two probes over
+`src/js/tests/select/`, `probe.js` (the four interfaces' shapes and each
+member's behaviour, 82 answers) and `state.js` (selectedness through runs
+of script writes, and which descendants a select lists, 49 answers). Every
+answer is measured; none is derived from the standard alone.
+
+### 28.1 What happens, in order
+
+1. **The list of options is the arena's** (`src/dom/select/list.rs`,
+   `Document::options`). Firefox 153 lists what HTML's current text lists —
+   not only option children and optgroup children's options: every HTML
+   `<option>` descendant of the select except one inside another select, a
+   `<datalist>`, an `<hr>`, another option, or below two optgroups
+   (measured: an option in a `<div>` in the select counts). The same rule
+   answers `select.options`, `option.index`, `:checked`, the required-select
+   check in `css/validity.rs` and `--out forms`, which now reports each
+   option's `value` and `label` from the same functions the script surface
+   reads (`option_value`, `option_label`, `option_text`: text with HTML and
+   SVG `<script>` text left out, ASCII whitespace stripped and collapsed).
+   So `<option label=L value=v> x  y </option>` reports `label` `L` (was
+   `x  y`), an option's text-derived value collapses its whitespace and
+   drops script text (`a b`, was `a\n b s`), and an option inside a
+   `<datalist>` in the select is no longer reported.
+2. **Selectedness is the arena's** (`src/dom/select/pick.rs`). An option's
+   selectedness is what a script or its select last gave it
+   (`Document::picked`, the dirty value `bl-ff74` introduced), else its
+   `selected` attribute. A select no script has touched is answered without
+   storing anything — the last option with `selected`, else (display size
+   1: no `multiple`, no `size` above 1) the first that is not disabled —
+   which is what the algorithm made of it while the parser built it.
+3. **The first event that could change a select settles it**: what step 2
+   answers is stored, and the select is marked settled (`Live::settled`,
+   beside `picked`; cleared by a form's reset). From then on the stored
+   state is the answer, so making the picked option disabled, or the select
+   a list box, leaves it picked — as in Firefox, where the pick happened at
+   parse time. Without this, a computed answer would move the pick.
+4. **The arena's write paths run the algorithm** (`dom/mutate.rs`):
+   `insert_child`, `detach`, `set_attr` and `remove_attr` each ask the
+   select module before and after. A select runs "the selectedness setting
+   algorithm" — of several selected options the last stays; of none, at
+   display size 1, the first enabled one is picked — when its list gains an
+   option, loses a selected one, an option's attribute or property selects
+   or deselects it, or `multiple` comes or goes (going, Firefox keeps the
+   *first* selected option, measured). An option the select deselects stops
+   following its attribute, as Firefox marks every option it changes dirty.
+5. **The script surface** (`src/js/prelude/select.js`) reads and writes
+   through five syscalls: `__frot_options`, `__frot_selected`,
+   `__frot_option_text`, `__frot_choose` (`selectedIndex`/`value` set: one
+   option or none, and nothing else runs — measured: `selectedIndex = -1`
+   leaves a drop-down empty, and it stays empty through a removal or a
+   deselection, though HTML's text would re-pick) and the existing
+   `__frot_picked` (`option.selected`). A select element and its
+   `HTMLOptionsCollection` are the named-property objects of §25
+   (`__frot_indexed`, dom.js): an index is answered at the read, so
+   `select[0]`, `options[i]`, `options.length` and `item()` are the tree as
+   it is now — the options collection is live, unlike frot's other
+   collections (`bl-114d`). It is made once per select and kept in the
+   select wrapper's slot, so `select.options === select.options`.
+6. Member order is `nativebrand.js`'s one table (Firefox's order, listing
+   members frot lacks so they land in place when built); the receiver check
+   (§20) covers the new members as it does every other.
+
+**Cost**: the release binary grows 31,584 B (11,568,904 → 11,600,488, the
+new prelude module's bytecode with its source, and the arena code).
+
+### 28.2 Declared differences (`src/js/tests/select.rs`)
+
+- **Not built on any control** (`bl-27b2`): `checkValidity`,
+  `reportValidity`, `setCustomValidity`, `willValidate`, `validity`,
+  `validationMessage`, `showPicker`, `autocomplete`, and
+  `HTMLElement.autofocus` — 8 descriptor answers, the prototype's key list
+  and one attribute row.
+- **An options collection's indices are not own enumerable keys**
+  (`Object.keys(select.options)` is `[]`, Firefox `["0","1","2"]`), and
+  **assigning to an index does nothing** (`options[1] = opt`,
+  `select[0] = opt`, `options[0] = null`; Firefox replaces, pads with empty
+  options, or removes): §25's named-property object has no `set` or
+  own-keys hook.
+- **`selectedOptions` is a snapshot**, a new one at each read (`bl-114d`).
+- Not measured, so not claimed: the order of events across a single
+  mutation that both adds and removes a `selected` attribute before any
+  read (a settled select sees each; an unsettled one only the net change),
+  and `labels` for a detached select (connected labels only, as `label.form`
+  in `form.js`).

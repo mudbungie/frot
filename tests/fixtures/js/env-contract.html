@@ -269,9 +269,11 @@
   var selDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
   var inDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'checked');
   check('elem:ctl.descriptors', !!(selDesc && selDesc.set && inDesc && inDesc.set));
+  // The setter picks the option with that value; it writes no attribute (bl-425a).
   var ctlSel = document.createElement('select');
+  ctlSel.innerHTML = '<option>a</option><option>picked</option>';
   selDesc.set.call(ctlSel, 'picked');
-  eq('elem:ctl.set', ctlSel.getAttribute('value'), 'picked');
+  eq('elem:ctl.set', ctlSel.selectedIndex + ':' + ctlSel.getAttribute('value'), '1:null');
   // new DocumentFragment() is a real staging fragment (React portals into one
   // and checks nodeType and reaches the document through ownerDocument).
   var frag = new DocumentFragment();

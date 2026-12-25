@@ -52,6 +52,9 @@ pub struct Live {
     /// script set — HTML's dirty flag (`bl-ff74`); absent, the attribute
     /// rules (`css/checked.rs`).
     picked: Vec<(NodeId, bool)>,
+    /// Selects whose options' selectedness is all stored: the parse-time
+    /// pick no longer applies (`dom/select/pick.rs`).
+    settled: Vec<NodeId>,
     /// Checkboxes a script made `indeterminate`.
     indeterminate: Vec<NodeId>,
     /// Each slot's manually assigned nodes ([`assign`]).
@@ -171,9 +174,23 @@ impl Document {
     }
 
     /// Forget what a script set on `id`'s checkedness or selectedness, so its
-    /// attribute is the answer again (a form's reset, `bl-435e`).
+    /// attribute is the answer again (a form's reset, `bl-435e`); for a
+    /// select, on each of its options, and it is as parsed again.
     pub fn unpick(&mut self, id: NodeId) {
-        self.live.picked.retain(|p| p.0 != id);
+        let options = self.options(id);
+        self.live
+            .picked
+            .retain(|p| p.0 != id && !options.contains(&p.0));
+        self.set_settled(id, false);
+    }
+
+    /// Whether the select `id` is settled (`dom/select/pick.rs`).
+    pub fn settled(&self, id: NodeId) -> bool {
+        self.live.settled.contains(&id)
+    }
+
+    pub(crate) fn set_settled(&mut self, id: NodeId, on: bool) {
+        toggle(&mut self.live.settled, id, on);
         self.generation += 1;
     }
 

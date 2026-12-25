@@ -94,7 +94,7 @@
   tagdef('Input', 'indeterminate', live(g.__frot_indeterminate));
   tagdef('Option', 'defaultSelected', reflectBool('selected'));
   tagdef('Option', 'selected', live(g.__frot_picked));
-  tagdef('Button Select Output LI Progress Data Option Input TextArea Meter Param', 'value', value());
+  tagdef('Button Select Output LI Progress Data Option Input TextArea Meter Param', 'value', value()); // select.js redefines two
   tagdef('Output Input TextArea', 'defaultValue', value());
   // `type` is a plain reflected string, from elem.js's one maker (bl-d313).
   tagdef(

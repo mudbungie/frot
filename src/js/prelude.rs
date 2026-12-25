@@ -81,14 +81,14 @@ pub const SOURCE: &str = concat!(
     // doc.js (bl-6da7): the `document` object's members, split off elem2.js.
     include_str!("prelude/doc.js"),
     "\n",
-    // form.js (bl-09c8): document.URL/forms, form owners, form.elements;
-    // docs.js (§17): second documents; xmlser.js (§22): XML serialization.
+    // form.js (bl-09c8): document.URL/forms, form owners, form.elements; select.js
+    // (bl-425a) select/option; docs.js (§17) second documents; xmlser.js (§22).
     include_str!("prelude/form.js"),
+    include_str!("prelude/select.js"),
     include_str!("prelude/docs.js"),
     include_str!("prelude/xmlser.js"),
     "\n",
-    // TreeWalker/NodeFilter (bl-b8c0): adds createTreeWalker to the Document
-    // prototype doc.js completes.
+    // TreeWalker/NodeFilter (bl-b8c0): on the Document prototype doc.js completes.
     include_str!("prelude/treewalker.js"),
     "\n",
     include_str!("prelude/nodeiter.js"), // NodeIterator (bl-33df), on the walker's filter

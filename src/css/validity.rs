@@ -22,7 +22,7 @@
 //! - **The value's own constraints** ([`value`]): type, `pattern`, range and
 //!   step mismatches, all skipped for an empty value.
 
-use super::checked::{group, selected};
+use super::checked::group;
 use super::control::elements;
 use super::state::{disabled, has, input_type, required};
 use crate::dom::{Document, Element, NodeId, NodeKind, WalkEvent};
@@ -109,21 +109,12 @@ fn missing(doc: &Document, id: NodeId, el: &Element) -> bool {
 /// `size` at most 1) — its placeholder: a first option that is the select's
 /// own child and whose value is empty.
 fn select_missing(doc: &Document, id: NodeId, el: &Element) -> bool {
-    let mut options = Vec::new();
-    doc.walk(Some(id), &mut |ev, entry| {
-        if let (WalkEvent::Enter(n), NodeKind::Element(e)) = (ev, &entry.kind) {
-            if e.name == "option" {
-                options.push((n, selected(doc, n, e), e.attr("value").map(str::to_owned)));
-            }
-        }
+    let options = doc.options(id);
+    let picked = options.iter().find(|&&o| doc.selectedness(o));
+    let drop_down = !has(el, "multiple") && !el.list_box();
+    let placeholder = options.first().filter(|&&n| {
+        drop_down && doc.node(n).parent == Some(id) && doc.option_value(n).is_empty()
     });
-    let size = el.attr("size").and_then(|s| s.trim().parse().ok());
-    let list = has(el, "multiple") || size > Some(1u32);
-    let placeholder = options.first().filter(|(n, _, v)| {
-        let text = || doc.text_content(*n).trim().to_owned();
-        !list && doc.node(*n).parent == Some(id) && v.clone().unwrap_or_else(text).is_empty()
-    });
-    let picked = options.iter().find(|o| o.1);
     picked.is_none() || picked == placeholder
 }
 

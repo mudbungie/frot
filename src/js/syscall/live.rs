@@ -91,6 +91,24 @@ pub(super) fn install<'js>(
         let d = doc.clone();
         move |id: u32| d.borrow_mut().unpick(id)
     });
+    // A select's list of options and its selected ones, an option's text,
+    // and `selectedIndex`/`value` set: one option or none (`dom/select`).
+    bind!(ctx, g, "__frot_options", {
+        let d = doc.clone();
+        move |id: u32| d.borrow().options(id)
+    });
+    bind!(ctx, g, "__frot_selected", {
+        let d = doc.clone();
+        move |id: u32| d.borrow().selected_options(id)
+    });
+    bind!(ctx, g, "__frot_option_text", {
+        let d = doc.clone();
+        move |id: u32| d.borrow().option_text(id)
+    });
+    bind!(ctx, g, "__frot_choose", {
+        let d = doc.clone();
+        move |id: u32, option: Option<u32>| d.borrow_mut().choose(id, option)
+    });
     bind!(ctx, g, "__frot_indeterminate", {
         let d = doc.clone();
         move |id: u32, on: Opt<bool>| {

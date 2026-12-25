@@ -139,12 +139,25 @@
       return frame ? wrap(ids[0]).contentWindow : wrap(ids[0]);
     }, win);
   }
+  // An object that answers a canonical array index `i` with `at(it, i)`:
+  // a select and its HTMLOptionsCollection (select.js), whose indices are
+  // the select's options as they are now.
+  function indexed(proto, at) {
+    return namedObject(proto, function (name) {
+      return typeof name === 'string' && /^(0|[1-9]\d*)$/.test(name) ? at(this, +name) : undefined;
+    }, false);
+  }
+  function optionAt(select, i) {
+    var o = g.__frot_options(slots(select).id)[i];
+    return o === undefined ? undefined : wrap(o);
+  }
   function wrap(id) {
     if (id === null || id === undefined) return null;
     var w = wrappers[id];
     if (w !== undefined) return w;
     var proto = protoOf(id), kind = proto === byTag.form ? 'form' : proto === KIND.document && 'document';
-    return adopt(kind ? host(proto, kind) : Object.create(proto), id);
+    if (kind) return adopt(host(proto, kind), id);
+    return adopt(proto === byTag.select ? indexed(proto, optionAt) : Object.create(proto), id);
   }
   // An existing wrapper — another window's, being adopted (adopt.js) — made
   // the wrapper of this arena's `id`.
@@ -162,7 +175,8 @@
       Object.defineProperty(g['HTML' + n + 'Element'].prototype, key, desc);
     });
   }
-  [['__frot_wrap', wrap], ['__frot_tagdef', tagdef], ['__frot_rebind', rebind], ['__frot_named_host', host]].forEach(function (p) {
+  [['__frot_wrap', wrap], ['__frot_tagdef', tagdef], ['__frot_rebind', rebind], ['__frot_named_host', host],
+    ['__frot_indexed', indexed], ['__frot_option_at', optionAt]].forEach(function (p) {
     Object.defineProperty(g, p[0], { value: g.__frot_brand(p[1], p[0]), configurable: true, writable: true });
   });
 

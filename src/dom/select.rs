@@ -42,3 +42,8 @@ fn size(raw: &str) -> Option<u32> {
     let digits = raw.len() - raw.trim_start_matches(|c: char| c.is_ascii_digit()).len();
     raw[..digits].parse().ok()
 }
+
+mod list;
+mod pick;
+#[cfg(test)]
+mod tests;

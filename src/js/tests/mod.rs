@@ -81,6 +81,7 @@ mod reflect;
 mod scriptmode;
 mod scriptprops;
 mod selbad;
+mod select;
 mod selesc;
 mod selrecover;
 mod sethtml;

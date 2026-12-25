@@ -25,22 +25,19 @@ pub fn picked(doc: &Document, id: NodeId, el: &Element) -> bool {
     }
 }
 
-/// The `checked` / `selected` setter: `id` takes `on`, and when it is turned
-/// on so are the rest of its radio group or its single select turned off.
+/// The `checked` / `selected` setter: `id` takes `on`; turned on, so are the
+/// rest of its radio group turned off. An option is its select's business
+/// (`dom/select/pick.rs`).
 pub fn pick(doc: &mut Document, id: NodeId, on: bool) {
+    if doc.element(id).is_some_and(|e| e.name == "option") {
+        return doc.set_selectedness(id, on);
+    }
     let mut off = Vec::new();
-    if let Some(el) = doc.element(id).filter(|_| on) {
-        let single = owner_select(doc, id).filter(|(_, s)| !has(s, "multiple"));
-        let (radio, mine) = (input_type(el) == "radio", group(doc, id, el));
-        let (option, select) = (el.name == "option", single.map(|s| s.0));
-        doc.walk(select, &mut |ev, entry| {
+    let radio = doc.element(id).filter(|e| on && input_type(e) == "radio");
+    if let Some(mine) = radio.and_then(|e| group(doc, id, e)) {
+        doc.walk(None, &mut |ev, entry| {
             if let (WalkEvent::Enter(n), NodeKind::Element(e)) = (ev, &entry.kind) {
-                let rival = if option {
-                    select.is_some() && e.name == "option"
-                } else {
-                    radio && rival_radio(doc, n, e, mine)
-                };
-                if rival && n != id {
+                if n != id && rival_radio(doc, n, e, mine) {
                     off.push(n);
                 }
             }
@@ -52,24 +49,12 @@ pub fn pick(doc: &mut Document, id: NodeId, on: bool) {
     doc.set_picked(id, on);
 }
 
-fn rival_radio(
-    doc: &Document,
-    n: NodeId,
-    e: &Element,
-    mine: Option<(&str, Option<NodeId>)>,
-) -> bool {
-    e.name == "input" && input_type(e) == "radio" && mine.is_some() && group(doc, n, e) == mine
+fn rival_radio(doc: &Document, n: NodeId, e: &Element, mine: (&str, Option<NodeId>)) -> bool {
+    e.name == "input" && input_type(e) == "radio" && group(doc, n, e) == Some(mine)
 }
 
 pub(super) fn owner_select(doc: &Document, id: NodeId) -> Option<(NodeId, &Element)> {
     ancestors(doc, id).find(|(_, e)| e.name == "select")
-}
-
-/// An option's own `disabled`, or a disabled optgroup between it and its
-/// select. This — not `:disabled` — is what keeps a select from picking it.
-pub(super) fn option_off(doc: &Document, id: NodeId, el: &Element) -> bool {
-    let mut groups = ancestors(doc, id).take_while(|(_, e)| e.name != "select");
-    has(el, "disabled") || groups.any(|(_, e)| e.name == "optgroup" && has(e, "disabled"))
 }
 
 /// `:checked`: a checkbox with `checked` that is not `indeterminate` (Chrome
@@ -82,7 +67,7 @@ pub(super) fn checked(doc: &Document, id: NodeId, el: &Element) -> bool {
         ("input", "radio") => doc
             .picked(id)
             .unwrap_or_else(|| has(el, "checked") && last_of_group(doc, id, el)),
-        ("option", _) => selected(doc, id, el),
+        ("option", _) => doc.selectedness(id),
         _ => false,
     }
 }
@@ -115,30 +100,6 @@ fn last_of_group(doc: &Document, id: NodeId, el: &Element) -> bool {
         }
     });
     last
-}
-
-/// An option's selectedness. Outside a select, or in a `multiple` one, its
-/// own (dirty, else `selected`). Otherwise the select picks one: the last option with
-/// `selected`, else — unless it is a list box (`size` above 1) — the first
-/// that is not [`option_off`].
-pub(super) fn selected(doc: &Document, id: NodeId, el: &Element) -> bool {
-    let Some((select, sel)) = owner_select(doc, id).filter(|(_, s)| !has(s, "multiple")) else {
-        return doc.picked(id).unwrap_or(has(el, "selected"));
-    };
-    // (id, has `selected`, cannot be the default pick), in tree order.
-    let mut options = Vec::new();
-    doc.walk(Some(select), &mut |ev, entry| {
-        if let (WalkEvent::Enter(n), NodeKind::Element(e)) = (ev, &entry.kind) {
-            if e.name == "option" {
-                let on = doc.picked(n).unwrap_or(has(e, "selected"));
-                options.push((n, on, option_off(doc, n, e)));
-            }
-        }
-    });
-    let marked = options.iter().rev().find(|o| o.1);
-    let list_box = sel.attr("size").and_then(|s| s.trim().parse().ok()) > Some(1u32);
-    let default = options.iter().find(|o| !list_box && !o.2);
-    marked.or(default).is_some_and(|o| o.0 == id)
 }
 
 #[cfg(test)]

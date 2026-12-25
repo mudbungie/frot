@@ -5,7 +5,7 @@
 //! attributes, and the state a script keeps in the arena (`dom::live`):
 //! checkedness and selectedness live in [`super::checked`].
 
-use super::checked::{checked, option_off, owner_select};
+use super::checked::{checked, owner_select};
 use super::focus::{focus_within, focused};
 use super::selector::ancestors;
 use super::{control, validity};
@@ -201,7 +201,7 @@ pub(super) fn disabled(doc: &Document, id: NodeId, el: &Element) -> bool {
     match el.name.as_str() {
         "option" | "optgroup" => {
             let owner = owner_select(doc, id);
-            option_off(doc, id, el) || owner.is_some_and(|(s, e)| disabled(doc, s, e))
+            doc.option_disabled(id) || owner.is_some_and(|(s, e)| disabled(doc, s, e))
         }
         "button" | "input" | "select" | "textarea" | "fieldset" => listed(doc, id, el),
         _ => doc.face(id) && listed(doc, id, el),
