@@ -4244,8 +4244,9 @@ replay of eBay's captured stand-in (its HTML, four scripts and
 ### 26.10 What this does not solve
 
 - **eBay is not promised.** Measured since (§26.13): a correct answer earns
-  the cookie; the edge accepted one round of three; the listing page's own
-  scripts cost more than 1 s.
+  the cookie; the edge accepted 10 rounds of 11 from main on 2026-12-24
+  (11 of 14 with the earlier spike runs); the listing page's own scripts
+  settle inside 1 s on seven loads in ten.
 - **Speed.** An interpreter runs this workload at about a fifteenth of
   native speed, and at perhaps a third of Firefox's own. A proof of work
   sized for a compiling browser can outrun any allowance; that is an honest
@@ -4351,19 +4352,81 @@ challenge allowance (§26.7) and the byte-exact ClientHello (`bl-b225`):
   answers 200 and sets six cookies; the CDN's sensor script `POST`s and is
   answered 200; the item URL, asked for again as a same-origin navigation,
   answers 200 with the listing.
-- **Not a rate.** Two complete rounds earlier the same day, from the
-  throwaway spike build (same ClientHello, same request headers, budgets
-  raised to 30 s), had the proof accepted and the re-issued request refused
-  with `403` (`server: AkamaiGHost`), and after each refusal the address was
-  refused outright for about three quarters of an hour. What differed
-  between those runs and this one is not known. One pass in three complete
-  rounds is what was seen.
-- **What the listing page then needs:** more than the ordinary second. Its
-  own 33 scripts stop on `budget` with 5 errors; the text is there
-  regardless, because the listing is server-rendered. The errors were not
-  read (no `--js-errors` on the one run allowed).
+- **Earlier the same day:** two complete rounds from the throwaway spike
+  build (same ClientHello, same request headers, budgets raised to 30 s) had
+  the proof accepted and the re-issued request refused with `403` (`server:
+  AkamaiGHost`); after each refusal the address was refused outright for
+  about three quarters of an hour.
 - The fuel slice (§26.4) was timed: 2.7 ms for the tightest loop, release
   build — the most a module can overrun its CPU budget by.
+
+#### The rate (`bl-a135`, 2026-12-24, the reference egress)
+
+Unmodified main (`25113d3`, release build), one public item URL, `--js
+--js-errors --out text` (`--js-errors` only adds `js.messages`; it changes
+no request), one invocation every 15 minutes, 60 minutes after a refusal.
+Run 11 was `--out dom`, an hour after run 10, to read the page's scripts.
+CPU is user + system seconds; every run's `challenge` was
+`{"declared":"location","rounds":1,"passed":true}`.
+
+| run | UTC | status | `http.status` | `js` (scripts / errors / end) | CPU s | wall s |
+|----:|------|--------|-----:|------------------|-----:|-----:|
+| 1 | 14:26 | ok | 200 | 34 / 4 / settled | 3.58 | 5.86 |
+| 2 | 14:41 | ok | 200 | 33 / 4 / settled | 3.30 | 5.94 |
+| 3 | 14:56 | ok | 200 | 33 / 4 / settled | 3.17 | 5.47 |
+| 4 | 15:11 | ok | 200 | 33 / 4 / settled | 3.44 | 5.65 |
+| 5 | 15:26 | ok | 200 | 34 / 4 / settled | 3.50 | 6.03 |
+| 6 | 15:41 | ok | 200 | 34 / 4 / settled | 3.50 | 5.79 |
+| 7 | 15:56 | ok | 200 | 32 / 2 / budget | 3.54 | 5.78 |
+| 8 | 16:11 | ok | 200 | 33 / 3 / budget | 3.59 | 5.68 |
+| 9 | 16:26 | ok | 200 | 33 / 4 / settled | 2.91 | 5.73 |
+| 10 | 16:41 | error `http.403` | 403 | — | 4.97 | 6.37 |
+| 11 | 17:43 | ok | 200 | 33 / 3 / budget | 3.60 | 5.94 |
+
+- **10 ok, 1 refused, 0 other, in 11.** With the 2026-12-21 runs, 11 of
+  14 complete rounds.
+- **What the refused round showed:** `status:"error"`,
+  `error.kind:"http.403"`, `server: AkamaiGHost`, `url.final` the item URL —
+  the refusal was the answer to the re-issued request, after the proof was
+  accepted. `challenge.passed` is `true` on it: `passed` means the last
+  answer declared no challenge, and a bare 403 declares none — true to the
+  definition, but it reads as success beside an error. It spent 1.4 s
+  more CPU than the costliest pass (4.97 s against 2.91–3.60 s); wall time
+  was within 0.4 s of the passes. Not observable with frot's flags:
+  cookies set, request headers, the challenge page's own script errors,
+  how that CPU split between the proof of work and the sensor. The next
+  run, an hour later, passed. No cause is claimed.
+- **The listing page now usually settles:** 7 of 10 passes settled inside
+  the ordinary 1 s with 4 errors; 3 stopped on `budget` (2–3 errors
+  counted, the rest not reached). The 2026-12-21 run's `budget` stop with 5
+  errors was one draw of this, not the rule. The text is the same either
+  way (server-rendered; 11.4–11.7 k characters).
+- **The four errors** (`js.messages` holds three; the fourth is counted
+  only):
+  1. `cannot read property 'length' of undefined` in eBay's global
+     header, `buildCategoryOptions`: it reads `select.options.length`.
+     **A frot gap** — `HTMLSelectElement.options`, `selectedIndex`,
+     `length`, `add()`, `item()`, `option.text`/`index`/`label`, `Option`
+     and `HTMLOptionsCollection` are all absent (checked on a file://
+     page). Every pass. `bl-425a`.
+  2. A different message each load — `uncaught exception: null` (6),
+     an empty `Error:` (1), `Error: out of memory` (1), `Error: invalid
+     assignment left-hand side` (1, naming the CDN's per-load sensor
+     script on an obfuscated `www.ebay.com` path), absent (1). Not
+     established as a frot gap; only the one message names its script.
+     `bl-07e0`.
+  3. `EbayCriticalHydrationError: ABOUT_THIS_ITEM, BUY_BOX, …` — the
+     page's own inline check: at `load` it lists every
+     `[data-ebay-critical-module]` that did not dispatch
+     `critical-module-hydrated`, which each Marko component of the
+     `item_evo` module graph does in `onMount`. None did. frot runs a
+     module graph before `load` in the right order (checked on a file://
+     page), so the cause is upstream of the check.
+  4. Counted, no message. frot reports a module script's top-level
+     exception that way — no `js.messages` entry, no window `error`
+     event, `onerror` not called (checked on a file:// page; Firefox
+     reports it) — which would also explain 3, but it cannot be seen
+     until it is reported. `bl-f92e`.
 
 ### 26.14 Would compiling WebAssembly make the round cheaper? (`bl-6d84`, 2026-12-24)
 
