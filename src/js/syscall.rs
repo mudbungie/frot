@@ -82,9 +82,7 @@ pub fn install(engine: &Engine, host: Host) {
     engine
         .setup(|| engine.context().with(|ctx| bind(&ctx, &host)))
         .expect("install frot syscall table");
-    engine
-        .eval_setup(super::prelude::SOURCE)
-        .expect("evaluate frot prelude");
+    engine.eval_prelude().expect("evaluate frot prelude");
     // The instrumentation prelude (bl-bd4e) wraps what the shipping prelude just
     // defined — `navigator`, `getContext`, the absent-global feature-detect
     // surface — so it evaluates last, and only under the measure instrument.

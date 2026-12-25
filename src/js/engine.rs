@@ -16,6 +16,7 @@ use rquickjs::context::EvalOptions;
 use rquickjs::loader::{Loader, Resolver};
 use rquickjs::{CatchResultExt, Coerced, Context, Ctx, FromJs, Runtime, Value};
 
+mod bytecode;
 mod caught;
 mod clock;
 mod module;

@@ -98,7 +98,7 @@ fn open<'js>(ctx: &Ctx<'js>, host: Host, agent: Value<'js>) -> rquickjs::Result<
     // One fallible step for the table and the hand-off: the sweep in `tests`
     // starves them as one.
     bind(&frame, &host).and_then(|()| g.set("__frot_agent", agent))?;
-    host.realms.eval_setup(&frame, crate::js::prelude::SOURCE)?;
+    host.realms.eval_prelude(&frame)?;
     Ok(g)
 }
 

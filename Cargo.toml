@@ -127,6 +127,13 @@ wasmi = { version = "2.0.6", default-features = false, features = ["std", "valid
 # `src/js/syscall/subtle/alg.rs`.
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 
+# build.rs compiles the JS prelude to bytecode with the engine itself (js.md
+# §27). The same crate, version and features as the dependency above, so
+# Cargo.lock gains no entry and the bytecode is written by the engine that reads
+# it; the cost is a second compile of quickjs-ng's C for the build host.
+[build-dependencies]
+rquickjs = { version = "0.12", default-features = false, features = ["loader", "std"] }
+
 [dev-dependencies]
 mockito = "1"
 # Local h1/h2 TLS servers for the transport oracle: hyper's auto server behind

@@ -1,7 +1,7 @@
 //! The bundled JS prelude (js.md §3) — the web-facing API, written in JS on top
 //! of the syscall table so shim breadth grows without widening the Rust
-//! interface. Files are concatenated and evaluated once, before any page
-//! script, by [`super::syscall::install`].
+//! interface. `build.rs` includes this file and compiles the concatenation to
+//! the bytecode `engine::bytecode` runs before any page script (js.md §27).
 //!
 //! Coverage note (js.md §3): `cargo llvm-cov` cannot see these JS lines; the
 //! prelude is exercised end-to-end by the golden fixture suite (subtask 9). The

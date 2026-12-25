@@ -137,8 +137,9 @@ Two layers, one narrow interface:
   refused-navigation count), the executing `<script>` (§4.1
   `document.currentScript`), and console logging. This table is the **entire**
   Rust↔JS surface.
-- **A bundled JS prelude** (`src/js/prelude/*.js`, embedded via
-  `include_str!`, evaluated before any page script) implements the web-facing
+- **A bundled JS prelude** (`src/js/prelude/*.js`, concatenated by
+  `src/js/prelude.rs`, compiled to QuickJS bytecode at build time and embedded
+  as that bytecode, §27; run before any page script) implements the web-facing
   API on top of the syscalls: `Node`/`Element`/`Document` prototypes,
   `querySelector(All)`, `getElementById`, `innerHTML`/`textContent`,
   `addEventListener`/`dispatchEvent`, timers, `fetch`/`XMLHttpRequest`,
@@ -563,8 +564,9 @@ during parse. So:
      globals, a plain call's `this` being the global, silent writes to read-only
      properties, `delete` of an identifier, legacy octal literals, and Annex B
      block-function hoisting are all *load-bearing* in real bundles. So frot's
-     own JS (the prelude, the §5 event-loop drivers) evaluates through
-     `Engine::eval_armed` — strict, the mode the prelude is written in — and page
+     own JS (the §5 event-loop drivers) evaluates through `Engine::eval_armed`
+     — strict, the mode the prelude is written in; the prelude itself is
+     compiled strict at build time, §27 — and page
      input through `eval_script` (sloppy) or `eval_module` (strict); every flag
      is stated at the call, none inherited. The rule is executable:
      `tests/fixtures/js/script-mode.html` + `js::tests::scriptmode`.
@@ -2221,8 +2223,8 @@ an invention.
   whole session's setup cost; the top window's install stays exempt, §5). A
   budget trip mid-open stops the run like any other. The heap cap is lifted
   only around the two pieces of quickjs that are not allocation-failure-safe
-  and are frot's fixed program, never page input: parsing the prelude
-  (bl-c385) and building the realm's intrinsics (`JS_NewContext` frees a
+  and are frot's fixed program, never page input: running the prelude
+  (bl-c385; parsing it, before §27 made it bytecode) and building the realm's intrinsics (`JS_NewContext` frees a
   half-built context with a garbage GC header and the next collection aborts
   the process — found by this ball's starvation sweep). Binding the table
   stays capped and fails cleanly.
@@ -4504,8 +4506,131 @@ WebAssembly. Its single biggest item is the Akamai sensor running in an
 interpreter (~0.65 s). The cheapest saving found is frot's own: its
 741 KB prelude is parsed afresh three times per round (at most ~0.15 s
 of compiling) — QuickJS can load precompiled bytecode — but that is a
-separate question, not measured here.
+separate question, not measured here. (Measured and built: §27.)
 
 Not measured: the same split on the live listing page (§26.13: 4.1 s of
 CPU in all); `wasmtime`'s Pulley interpreter; `wasmtime` linked into frot
 itself (the 18 MiB is arithmetic).
+
+## 27. The prelude as bytecode (`bl-e671`, 2026-12-24)
+
+§26.14 found frot's own 741 KB prelude parsed from source for every
+document `--js` opens — the top window and each frame's — three times in an
+eBay challenge round. The owner approved measuring, and building if it was a
+clear win, loading it as precompiled QuickJS bytecode instead. **Built.**
+
+### 27.1 What happens, in order
+
+1. **At build time**, `build.rs` includes `src/js/prelude.rs` (the one list
+   of prelude files and their order), compiles the concatenated source with
+   QuickJS *without running it* (`JS_Eval` with `JS_EVAL_FLAG_COMPILE_ONLY`),
+   and writes the compiled function out with `JS_WriteObject` to
+   `$OUT_DIR/prelude.bc`. The flags are the ones the source path used:
+   strict global code, the file name `eval_script` (rquickjs's default), no
+   backtrace barrier. Source text and debug information are kept.
+2. **The binary embeds those bytes** (`include_bytes!`,
+   `src/js/engine/bytecode.rs`). The source string is no longer in the binary.
+3. **Each document**, top window (`Engine::eval_prelude`, host setup as
+   before: outside the page bounds, microtasks drained after) or frame
+   (`Realms::eval_prelude`, charged to the page as before, §14), reads the
+   bytes back with `JS_ReadObject` in that realm and runs them with
+   `JS_EvalFunction` — the call the source path made internally after parsing.
+
+**Trusted input.** QuickJS does not verify bytecode; malformed bytes are
+memory unsafety, not an error (quickjs.h: *"only enable JS_READ_OBJ_BYTECODE
+on input from a trusted source"*). So the loader takes no bytes at all: its
+one input is the binary's own constant. The bytecode is written by the same
+engine that reads it — `build.rs` depends on `rquickjs` with the same version
+and features as the crate, and `Cargo.lock` has one entry for both — and a
+format-version skew is still caught, not trusted: `JS_ReadObject` checks the
+version and throws, `JS_EvalFunction` answers the failed read with a
+`TypeError`, and install panics. Endianness is handled by the format itself
+(quickjs-ng made the swap flag obsolete). **No hidden state**: nothing is
+cached on disk, nothing outlives a build or an invocation, and every document
+still gets a fresh run of the whole prelude — nothing is shared between
+documents.
+
+### 27.2 Measured
+
+Release profile, rustc 1.95.0, the same 16-thread laptop as §26.14, a trivial
+page (`<p>hi</p>` and one inline script) from `file://`.
+
+Split of the prelude's own run, timed inside frot with the C API (a throwaway
+instrumented build; eight runs each, ranges):
+
+| | load (parse or read) | execute | total per document |
+|---|---|---|---|
+| source (before) | 25.9–26.6 ms | 18.6–19.8 ms | ~45.7 ms |
+| bytecode, full (built) | 3.7–4.1 ms | 19.5–20.0 ms | ~23.5 ms |
+| bytecode, source stripped (not built, §27.4) | 2.4–2.9 ms | 19.9–21.9 ms | ~22.8 ms |
+
+Parsing was 57 % of the prelude's cost; reading bytecode is about a seventh of
+it. **The prelude's per-document cost falls ~49 %** (≈22 ms). Execution is
+unchanged and is now 83 % of what remains.
+
+Whole process, the trivial page, 40 runs, user + system CPU:
+
+| | `--js` | without `--js` |
+|---|---|---|
+| before | 74 ms a run (66 user + 8 sys) | 4 ms |
+| after | **44 ms a run (36 user + 8 sys)** | 4–5 ms |
+
+That is −30 ms (−40 %) of CPU per `--js` invocation, more than the 22 ms the
+split shows; the rest is inferred to be the parser's garbage no longer
+allocated and collected. **Inferred, not measured:** the eBay round (§26.14)
+opens three documents, so ≈66–90 ms of its ~2.76 s.
+
+Isolated (scratch crate, the same engine): parsing the source 17.0 ms median,
+reading full bytecode 1.65 ms, stripped 1.23 ms — the same ratio, lower in
+absolute terms on an empty heap.
+
+**Cost.**
+
+- **Binary**: the bytecode is 1,529,768 B against 741,720 B of source (it
+  keeps each nested function's own source text for `toString`, so nested
+  text is stored more than once). Release gnu binary 10,775,608 →
+  11,565,592 B (**+771 KiB**); the stripped static musl binary is
+  11,732,376 B (11.2 MiB, inside the 5–15 MiB envelope).
+- **Build**: a second compile of quickjs-ng's C, for the build host at
+  build-override opt-level 0 — 6.4 s, in parallel with the rest of a clean
+  build — plus rquickjs-core for the host (2.3 s) and the build script
+  itself (0.3 s to compile, 0.09 s to run). A prelude edit costs the 0.09 s
+  rerun (`rerun-if-changed` on `src/js/prelude.rs` and `src/js/prelude/`).
+  The musl build needs nothing new: build scripts already require the host's
+  C toolchain, and the build-dependency compiles with it. Verified:
+  `cargo build --release --target x86_64-unknown-linux-musl` builds and the
+  static binary's output matches.
+- **Unsafe**: two FFI blocks — one in `build.rs` (compile and write), one in
+  `bytecode.rs` (read and run).
+
+**Identical behaviour.** The bytecode `build.rs` writes is byte-identical to
+what frot's own runtime wrote from the same source mid-run (compiling does not
+depend on the context's state). Every `tests/fixtures` HTML page under
+`--js --out dom` and `--out text` (120 outputs) matched the old binary byte
+for byte, as did a probe page reading prelude stack traces (line and column
+numbers), every global function's `toString` length, and an `<iframe
+srcdoc>` window's prelude. The existing test suite is the oracle at the gate.
+
+### 27.3 What was weighed and not done
+
+- **Running the prelude once per invocation and reusing it across a round's
+  documents** — rejected without measuring: it would share mutable state
+  between documents.
+- **Lazy prelude sections** (compile only what a page touches) — not needed
+  for the parse once it is bytecode (the read is ~4 ms). The remaining cost is
+  *execution* (~20 ms: building every interface, prototype and brand), which
+  laziness could cut further; that is a design change to the prelude's
+  modules, a separate ball if wanted.
+- **A runtime cache on disk** — forbidden (hidden state).
+
+### 27.4 Open for the owner: strip the source from the bytecode?
+
+`JS_WRITE_OBJ_STRIP_SOURCE` makes the bytecode 374,317 B instead of
+1,529,768 — the binary would be **~359 KiB smaller than before this change**
+instead of 771 KiB larger — and reads a little faster (2.4 ms against
+3.8). The cost is behaviour: a prelude function the brand registry
+(`brand.js`, identity.md §8) does not cover would answer `toString()` with
+`function name() {\n    [native code]\n}` instead of its source. That is
+arguably better for identity (it is what a browser's own functions say) but
+it is not byte-identical, so it was not built. Recommendation: strip, as its
+own ball with its own test diff.

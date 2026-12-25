@@ -20,7 +20,6 @@ use std::cell::RefCell;
 use std::ptr::NonNull;
 use std::rc::Rc;
 
-use rquickjs::context::EvalOptions;
 use rquickjs::runtime::WeakRuntime;
 use rquickjs::{qjs, Context, Ctx};
 
@@ -68,7 +67,7 @@ impl Realms {
     /// Its global is a new object with its own `Array`, `Function`, `eval`.
     ///
     /// The intrinsics are built with the heap cap lifted, as the prelude is
-    /// parsed (`eval_setup`): quickjs-ng's `JS_NewContext` is not
+    /// run (`eval_prelude`): quickjs-ng's `JS_NewContext` is not
     /// allocation-failure-safe either — a failure part-way through the
     /// intrinsics frees a half-built context whose GC header is garbage, and
     /// the next collection `abort()`s the process (found by the starvation
@@ -104,19 +103,15 @@ impl Realms {
         frame
     }
 
-    /// Evaluate frot's own setup source (the prelude) in `ctx` — strict, global
-    /// code — with the heap cap lifted for the parse and restored after. Not the
-    /// compute budget: a frame is opened by a page, so its install is the page's
-    /// work and is charged to it (js.md §14). The heap half is `Engine::setup`'s
-    /// reason (bl-c385): quickjs's parser is not allocation-failure-safe, and the
+    /// Evaluate frot's prelude (its build-time bytecode, `bytecode`) in `ctx`
+    /// with the heap cap lifted and restored after. Not the compute budget: a
+    /// frame is opened by a page, so its install is the page's work and is
+    /// charged to it (js.md §14). The heap half is `Engine::setup`'s reason
+    /// (bl-c385): quickjs is not allocation-failure-safe throughout, and the
     /// prelude is frot's fixed program, never page input.
-    pub fn eval_setup(&self, ctx: &Ctx<'_>, src: &str) -> rquickjs::Result<()> {
-        let mut opts = EvalOptions::default();
-        opts.global = true;
-        opts.strict = true;
-        opts.promise = false;
+    pub fn eval_prelude(&self, ctx: &Ctx<'_>) -> rquickjs::Result<()> {
         self.heap
-            .uncapped(ctx, || ctx.eval_with_options::<(), _>(src, opts))
+            .uncapped(ctx, || super::bytecode::eval_prelude(ctx))
     }
 
     /// The index the next [`open`](Self::open)ed realm will have (`bl-b34e`).

@@ -6,14 +6,14 @@
 //!
 //! Layering (js.md §3): [`engine`] is the swappable rquickjs seam; [`syscall`]
 //! installs the narrow host-function table over a shared [`Document`];
-//! [`prelude`] is the JS web-API built on those calls. No `rquickjs` type
+//! `prelude.rs` lists the JS web-API built on those calls, which `build.rs`
+//! compiles to bytecode. No `rquickjs` type
 //! escapes `src/js/`, mirroring how no `markup5ever` type leaks past `dom.rs`.
 
 pub mod engine;
 mod eventloop;
 mod geometry;
 mod loader;
-mod prelude;
 mod probe;
 mod queue;
 mod script;
