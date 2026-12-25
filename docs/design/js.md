@@ -4362,3 +4362,150 @@ challenge allowance (§26.7) and the byte-exact ClientHello (`bl-b225`):
   read (no `--js-errors` on the one run allowed).
 - The fuel slice (§26.4) was timed: 2.7 ms for the tightest loop, release
   build — the most a module can overrun its CPU budget by.
+
+### 26.14 Would compiling WebAssembly make the round cheaper? (`bl-6d84`, 2026-12-24)
+
+The owner asked whether WebAssembly could be compiled to machine code
+instead of interpreted, since frot is meant to be efficient. This is the
+measurement. **Nothing in frot changed: no dependency, no budget, no code.**
+Method as §24: scratch crates outside the tree, the same 16-thread laptop,
+rustc 1.95.0 (frot's pin), frot's release profile, target
+`x86_64-unknown-linux-musl`, static and stripped; the same `argon2.wasm`
+(SHA-256 `0c214988…c901d7`, 25,725 bytes), the same 34 Argon2id hashes
+through the module's own exports, five runs each; every runner's first
+digest matched native's.
+
+**The candidate.** `wasmtime` is the compiling engine for Rust. Its newest
+release, 52.0.1, needs rustc 1.98; 49 needs 1.96; **48.0.5 is the newest
+that builds on frot's pin**, so that is what was measured, with
+`default-features = false` and only `runtime` plus one compiler: Cranelift
+(the optimising one) or Winch (the fast baseline one). Winch failed at
+`Engine::new` (*unknown shared setting "enable_licm"*) until the lockfile
+held `cranelift-codegen-meta` and `cranelift-codegen-shared` at 0.135.5:
+by default cargo resolves them to 0.135.12, a patch skew wasmtime's own
+manifest allows.
+
+#### What it costs the binary
+
+| | static stripped binary | added over the empty runner | crates new to frot's tree |
+|---|---|---|---|
+| empty runner | 434,736 B | — | — |
+| `wasmi` 2.0.6 (what frot ships) | 1,622,576 B | +1,187,840 B (1.13 MiB) | 0 (already in) |
+| `wasmtime` 48.0.5, Cranelift | 9,851,656 B | **+9,416,920 B (8.98 MiB)** | **55** |
+| `wasmtime` 48.0.5, Winch | 9,413,384 B | **+8,978,648 B (8.56 MiB)** | **57** — Winch still pulls in `cranelift-codegen` |
+| Cranelift + `async` (needed for stops, below) | 9,868,040 B | +16,384 B over Cranelift, a lower bound (nothing in the runner used it) | +1 (`wasmtime-internal-fiber`) |
+
+Inferred, not built: frot with Cranelift in place of `wasmi` would be about
+10,745,240 − 1,187,840 + 9,416,920 ≈ **18.1 MiB** (Winch ≈ 17.7 MiB), against
+10.2 MiB today and VISION's 5–15 MiB. Crates frot already has would shave
+some of that; not enough to matter.
+
+- **C code.** Yes. `wasmtime`'s build script compiles
+  `src/runtime/vm/helpers.c` with `cc` whenever `runtime` is on, on Unix.
+  Twenty-one crates in the Winch tree have build scripts (Cranelift's
+  generate Rust from its ISLE rule language; `wasmtime`'s is the C one).
+- **Executable memory.** Compiled code is written to fresh pages and then
+  made executable. A host that refuses that (SELinux `execmem` denial, PaX
+  `MPROTECT`, some locked-down containers) cannot run it.
+- **Process-wide signal handlers.** By default `wasmtime` installs handlers
+  for `SIGSEGV`, `SIGBUS`, `SIGILL` and `SIGFPE` and turns faults in compiled
+  code into traps; each linear memory reserves 4 GiB of address space plus a
+  32 MiB guard so bounds checks can be faults. Cranelift can be told not to
+  (`signals_based_traps(false)`, slower code); **Winch cannot**. Signal
+  handlers are process-global state, which frot's statelessness rule
+  (AGENTS.md) forbids without a ruling.
+- **Unsafe.** `wasmi`'s is an interpreter's; `wasmtime`'s includes the code
+  generator and the trap machinery, and the code it generates is trusted.
+- **Build time.** A clean release build of the scratch runner: `wasmi` 22 s,
+  Cranelift or Winch about 2 min.
+
+#### What it buys on the proof
+
+34 hashes, wall time of the hashing loop (CPU is the same; one thread):
+
+| | compile `argon2.wasm` | 34 hashes | with fuel | with epoch interruption |
+|---|---|---|---|---|
+| native Rust | — | 41–71 ms (median 41) | — | — |
+| `wasmi` 2.0.6 | 0.33–0.40 ms (lazy; the first hash pays ~35 ms of translation) | 659–677 ms (median 665) | 709–862 ms (median 719), frot's feature set | — |
+| Cranelift | 34–36 ms | **78–82 ms** (one outlier of 192) | 141–144 ms | 119–123 ms |
+| Winch | 7.7–7.9 ms | **161–171 ms** | 244–251 ms | 175–190 ms |
+
+Cranelift runs the proof at about 8.5× `wasmi`'s speed and close to native;
+Winch at about 4×. Metering costs a compiler more than it costs `wasmi`
+(+7 %): fuel adds 82 % to Cranelift's time and 53 % to Winch's; epoch
+interruption, the cheaper of the two, adds 53 % and 10 %.
+
+**Against what frot relies on (§26.2–§26.4):**
+
+- **A CPU deadline — available.** Both compilers support fuel and epochs.
+  An epoch callback can read the `Deadline` and either continue or trap,
+  which is the §26.4 shape. Fuel can only trap when it runs out, unless the
+  call is `async`.
+- **A live memory view — available, and simpler.** `Memory::data_ptr` and
+  `data_size`; with the default reservation a memory's base never moves on
+  growth. A resource limiter exists, as in `wasmi`.
+- **Imports as stops — not available.** `wasmtime` has no resumable call
+  (`wasmi`'s `call_resumable`, §26.3). An import can only be a host function
+  that runs to completion, so a page-function import would either call
+  QuickJS from inside the compiled call — the unsafe surface §26.3 declined —
+  or run every call on its own fiber stack (`async`), which is more
+  stack-switching code and more `unsafe` than frot has anywhere.
+
+#### Where the round's CPU goes
+
+The captured stand-in (its HTML, four scripts and `argon2.wasm`) was
+replayed from loopback as in §26.8, with a stub for the two `POST`s and a
+script-free page behind it, so **all** the CPU is the round; no live request
+was made. Stock `main` passes it (`challenge.rounds:1, passed:true`) in
+**2.67–2.91 s of CPU** (user + system, median 2.76) across eight runs —
+three of a stock release build, five of the instrumented copy below. To split it, a scratch
+copy of frot was built with timers at the script-evaluation sites, the wasm
+door (§26.2) and the call/resume syscalls (`perf` is not permitted on the
+machine). Compile time was taken by a second, compile-only pass over every
+source (`JS_EVAL_FLAG_COMPILE_ONLY`), in separate runs so it does not
+inflate the others. That pass runs cold, before the real one, so its
+figures are upper bounds: the jQuery bundle took 26–39 ms to compile alone
+and 14–24 ms to compile *and* run afterwards. Each round hashed 31–37 times (resumes ÷ 6,163).
+
+| where | CPU, median (range) | share |
+|---|---|---|
+| **WebAssembly inside `wasmi`** (fuel on, resumable calls) | 0.82 s (0.81–0.86) — 24.5 ms a hash, against 19.5 in the bare runner | **30 %** |
+| **Crossings**: each of ~209,000 import stops — out of `wasmi`, into the prelude, the page's `copyWithin`, back | 0.43 s: 0.40 s on the JavaScript side (1.9 µs a stop; the page function itself is ~0.04 s of it, §24.2) and 0.03 s of Rust glue | **15 %** |
+| **JavaScript outside WebAssembly** | ~1.5 s | **55 %** |
+| — the Akamai sensor's top-level run | ~0.65 s (its eval is 0.69–0.70 s, compile ~0.04 s of that) | |
+| — timer and event callbacks frot dispatches | ~0.26 s (12 calls of 9–31 ms) | |
+| — frot's own prelude, 741 KB, evaluated three times | ~0.16–0.22 s, of which compiling it is at most ~0.15 s | |
+| — compiling the page's scripts | at most ~0.07 s (jQuery bundle 26–39 ms, sensor 37–52 ms) | |
+| — the rest (promise jobs, the code between the ~330 calls into the module, small scripts) | ~0.24 s | |
+| HTML, network, process | ~0.01 s (the same replay without `--js`) | |
+
+No WebAssembly ran inside a script's top-level evaluation (0.1 ms of door
+time was), so the rows do not overlap.
+
+#### The answer
+
+**A compiler would save at most about 0.65 s of the round's 2.76 s — about
+a quarter.** Cranelift with epoch interruption would turn the 0.82 s of
+interpretation into ~0.16 s (0.12 s of running plus 0.04 s compiling);
+Winch into ~0.19 s. The crossings stay: the import is a page function and
+runs in QuickJS whichever engine calls it; a direct callback in place of
+stops might save ~0.2 s more (§26.3), at the unsafe cost already declined.
+**The round would still need about 2.1 s of CPU** — twice the ordinary
+budget, so the challenge allowance (§26.7) stays.
+
+The price is about **8 MiB more binary (≈ 18 MiB, past VISION's ceiling),
+55 more crates, a C file, executable memory and process-wide signal
+handlers**, a `wasmtime` pinned four major versions behind its newest (frot's
+compiler pin), and redesigning
+§26.3's stops around `async` fibers.
+
+**The JavaScript side is the larger cost**: ~1.5 s against 0.82 s of
+WebAssembly. Its single biggest item is the Akamai sensor running in an
+interpreter (~0.65 s). The cheapest saving found is frot's own: its
+741 KB prelude is parsed afresh three times per round (at most ~0.15 s
+of compiling) — QuickJS can load precompiled bytecode — but that is a
+separate question, not measured here.
+
+Not measured: the same split on the live listing page (§26.13: 4.1 s of
+CPU in all); `wasmtime`'s Pulley interpreter; `wasmtime` linked into frot
+itself (the 18 MiB is arithmetic).
