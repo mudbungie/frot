@@ -4879,11 +4879,9 @@ new prelude module's bytecode with its source, and the arena code).
 
 ### 28.2 Declared differences (`src/js/tests/select.rs`)
 
-- **Not built on any control** (`bl-27b2`): `checkValidity`,
-  `reportValidity`, `setCustomValidity`, `willValidate`, `validity`,
-  `validationMessage`, `showPicker`, `autocomplete`, and
-  `HTMLElement.autofocus` — 8 descriptor answers, the prototype's key list
-  and one attribute row.
+- The constraint validation members, `showPicker`, `autocomplete` and
+  `autofocus` were declared here as not built; §29 built them, and the
+  rows went.
 - **An options collection's indices are not own enumerable keys**
   (`Object.keys(select.options)` is `[]`, Firefox `["0","1","2"]`), and
   **assigning to an index does nothing** (`options[1] = opt`,
@@ -4896,3 +4894,134 @@ new prelude module's bytecode with its source, and the arena code).
   read (a settled select sees each; an unsettled one only the net change),
   and `labels` for a detached select (connected labels only, as `label.form`
   in `form.js`).
+
+## 29. Constraint validation (`bl-27b2`, 2026-12-24)
+
+No form control had `checkValidity`, `reportValidity`,
+`setCustomValidity`, `willValidate`, `validity` or `validationMessage`, no
+select or input had `showPicker` or `autocomplete`, and no element had
+`autofocus` (found by §28's probe). **Built**, as Firefox 153.0esr answers,
+measured on the identity.md §3.19 rig with three probes over
+`src/js/tests/validity/` — `flags.js` (each control's flags, candidacy,
+message, `checkValidity`, `:invalid`/`:valid` and the `invalid` events it
+heard: 138 answers), `message.js` (the messages and the flags at the edges:
+94) and `api.js` (the members' shapes, the event, reports, forms,
+`showPicker`, `autocomplete`, `autofocus`, the reflections validation
+reads, form-associated elements: 162). Every answer is measured; frot
+matches 391 of 394, and the three left are declared (§29.2).
+
+### 29.1 What happens, in order
+
+1. **The flags are the arena's one answer** (`src/css/validity.rs`,
+   `flags`, `will_validate`, `validation_message`). `:valid`, `:invalid`,
+   `:in-range` and `:out-of-range` already read this module; the script
+   surface now reads the same functions through three syscalls
+   (`__frot_validity`, `__frot_will_validate`,
+   `__frot_validation_message`), so a selector and `validity.valid` cannot
+   disagree. Nothing is cached: each read is the tree as it is now.
+2. **A control's own flags**, as Firefox computes them (measured):
+   - *valueMissing*: `required` and empty on a text-like input or a
+     textarea — only while mutable (a disabled or `readonly` one has no
+     flag); an unchecked checkbox, a named radio group with none checked, a
+     file input (frot never has a file), a select on its placeholder or on
+     nothing — these four disabled or not. Checkedness is the live one (a
+     script's `checked = true` clears it; before, the attribute was read).
+   - *typeMismatch* (`email`, `url`), *patternMismatch* (whole-value match
+     with the `v` flag; a pattern that does not compile is ignored), all
+     skipped for an empty value. An email domain that is not ASCII is
+     checked as IDNA writes it (`a@bücher.test` is valid, as in Firefox).
+   - *rangeUnderflow*/*rangeOverflow* on `number`, `range`, `date`, `time`,
+     `datetime-local`. A `time` range with `max` before `min` wraps
+     midnight, and a value outside it sets both flags; so does any value
+     between a reversed `min`/`max` on the others. A `range` input's value
+     is sanitized into its bounds and onto its step, so only `max` below
+     `min` takes it out of range.
+   - *stepMismatch*: `step` (else 1 for `number` and `date`, 60 seconds for
+     `time` and `datetime-local`) from `min`, else the `value` attribute,
+     else 0 (1970-01-01). A date's explicit step is now checked (it was a
+     declared residual).
+   - *tooLong*, *tooShort*, *badInput*: never — they need a user's edit,
+     and frot has no user.
+   - Firefox 153 has **no `month` or `week` input**: both are text
+     (`input.type` reads `text`, and an unknown type too; it read the
+     attribute as written).
+   - A barred control keeps its flags (a disabled checkbox is still
+     valueMissing); only its message, `checkValidity` and the selectors
+     ignore them.
+3. **Candidacy** (`willValidate`): an input but `hidden`, `reset`,
+   `button` — **an image button is a candidate** (it was not; Chrome
+   158's answer); a select; a textarea; a submit button; a form-associated
+   custom element. Barred by `disabled` (a disabled fieldset's, outside its
+   first legend), `readonly` on an input, textarea or form-associated
+   element, or a `<datalist>` ancestor. A fieldset, output and object are
+   never candidates.
+4. **A script's flags are arena state** (`dom/live/internals.rs`,
+   `Internals::flags`/`message`): `setCustomValidity(m)` stores the custom
+   error (the message cut to 256 characters, as Firefox does; `""` clears
+   it), and a form-associated element's `setValidity` stores its flags and
+   message there too — the copy `internals.js` kept, with a second "is
+   invalid" bit written through for the cascade, is gone. A custom error
+   survives a move and a form reset and is not cloned (measured).
+5. **The message** (`css/validity/message.rs`): a candidate with flags has
+   its custom error's message, else Firefox's en-US text for the first of
+   valueMissing, typeMismatch, patternMismatch, rangeOverflow,
+   rangeUnderflow, stepMismatch — `Please fill out this field.` (`Please
+   enter a number.`, `Please check this box if you want to proceed.`,
+   `Please select one of these options.`, `Please select a file.`, `Please
+   select an item in the list.`), `Please enter an email address.`,
+   `Please enter a URL.`, `Please match the requested format[: title].`,
+   `Please select a value that is no more|less than N.` (`no later|earlier
+   than` for dates and times; `between A and B` for a wrapped time), and
+   `Please select a valid value. The two nearest valid values are A and
+   B.` or `The nearest valid value is A.` when the other lies outside
+   `min`/`max`. Numbers print as decimals (`1000000000000000000000`),
+   dates `MM/DD/YYYY` with the year unpadded (`01/01/99`), times `hh:mm AM`
+   with seconds and milliseconds only when not zero (`10:00:30.500 AM`). A
+   form-associated element's message is its internals', candidate or not.
+6. **The script surface** (`src/js/prelude/validity.js`). `checkValidity`
+   on an invalid candidate fires a trusted, cancelable, non-bubbling
+   `invalid` and answers `false`; `reportValidity` does the same and then
+   focuses the control unless a listener canceled the event. A form's pair
+   runs this over every control it owns — inside it or not (`form=`) — in
+   tree order, and a report focuses the first whose event was not canceled
+   and that takes focus. `requestSubmit` runs the report unless the form
+   has `novalidate` or the submitter `formnovalidate` (it validated
+   regardless, without focusing). One `ValidityState` per element, kept in
+   the element wrapper's slot. `showPicker` always throws — frot never has
+   user activation: `InvalidStateError` for a disabled control or a
+   readonly input whose type takes `readonly`, else `NotAllowedError`, each
+   with Firefox's message. `autocomplete` reads Firefox's autofill tokens
+   — `[section-*] [shipping|billing] [home|work|mobile] field [webauthn]`,
+   or `on`/`off` alone — from Firefox's own field list (no `nickname`,
+   `honorific-*`, `bday`, `tel-extension`, `impp` …), else `""`.
+   `autofocus` is a boolean reflection on HTML, SVG and MathML elements.
+   `required`, `readOnly`, `multiple`, `formNoValidate`, `pattern`, `min`,
+   `max` and `step` became the plain reflections they are.
+7. Member order is `nativebrand.js`'s table, now with Firefox's full lists
+   for the input, textarea, button, output, fieldset and object
+   interfaces; the receiver check (§20) covers the new members.
+
+**Views that changed** (each toward Firefox 153): `:valid`/`:invalid`
+for an image button (now a candidate), a `month`/`week` input (now text:
+`<input type=month max=2020-05 value=2020-06>` was `:invalid
+:out-of-range`, is `:valid`), a checkbox or radio a script checked, a date
+off its explicit step, a `range` input whose `max` is below its `min`
+(`:out-of-range`), an email with an IDNA domain; a textarea's `value`
+setter writes its text (it wrote a `value` attribute nothing read); a
+form's `checkValidity` no longer fires `invalid` at a fieldset (it asked
+`:invalid`, which a fieldset holding an invalid control matches). The
+fidelity corpus page `validity.html` (Chrome-recorded) carries seven
+ledger rows for the image button and the two inputs.
+
+### 29.2 Declared differences (`src/js/tests/validity.rs`)
+
+- **Focus goes to a control that is not rendered** (`display:none`):
+  frot's focus rule reads no style (`css/focus.rs` `focusable`), so a
+  report focuses it where Firefox skips to the next (2 rows).
+- **A textarea has no dirty value**: setting `value` sets its text, so
+  `textContent` and `defaultValue` follow (Firefox keeps both), as an
+  input's `value` writes its attribute (1 row).
+- Not built, so not claimed: `maxLength`/`minLength` (their checks need a
+  user edit anyway), `showPicker`'s `SecurityError` in a cross-origin
+  frame, and the validation bubble itself — frot draws nothing.
+

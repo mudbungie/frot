@@ -214,8 +214,8 @@ pub const SOURCE: &str = concat!(
     "\n",
     include_str!("prelude/ce.js"),
     "\n",
-    // internals.js, facereact.js (js.md §15.6): ElementInternals, after ce.js;
-    // then formsubmit.js, a form's reset (formResetCallback) and submission.
+    // After ce.js: validity.js, internals.js, facereact.js, formsubmit.js (js.md §29, §15.6).
+    include_str!("prelude/validity.js"),
     include_str!("prelude/internals.js"),
     "\n",
     include_str!("prelude/facereact.js"),

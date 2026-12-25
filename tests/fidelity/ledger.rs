@@ -34,8 +34,6 @@ pub struct Row {
     pub why: Why,
 }
 
-/// Unused while the ledger is empty, its healthy state.
-#[allow(dead_code)]
 const fn row(fixture: &'static str, channel: &'static str, delta: &'static str, why: Why) -> Row {
     Row {
         fixture,
@@ -45,9 +43,23 @@ const fn row(fixture: &'static str, channel: &'static str, delta: &'static str, 
     }
 }
 
+/// frot answers constraint validation as Firefox 153.0esr, the persona,
+/// does (`bl-27b2`, js.md §29): an image button is a candidate, and there
+/// is no `month` or `week` input — both are text, so valid and in no range.
+/// The page's report lists each under `:valid` where Chrome lists the image
+/// button under neither and the two under `:invalid` and `:out-of-range`.
+const FIREFOX: &str = "constraint validation is Firefox 153's (js.md §29)";
+
 pub const LEDGER: &[Row] = &[
     // Open divergences, one ball per root cause.
     // text
+    row("validity", "text", "+ i_image", Why::Residual(FIREFOX)),
+    row("validity", "text", "+ mo_over", Why::Residual(FIREFOX)),
+    row("validity", "text", "+ wk_over", Why::Residual(FIREFOX)),
+    row("validity", "text", "- mo_over", Why::Residual(FIREFOX)),
+    row("validity", "text", "- wk_over", Why::Residual(FIREFOX)),
+    row("validity", "text", "- mo_over", Why::Residual(FIREFOX)),
+    row("validity", "text", "- wk_over", Why::Residual(FIREFOX)),
     // ax
     // bboxes
 ];

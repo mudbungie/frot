@@ -1,0 +1,112 @@
+// Constraint validation's messages and flags at the edges (bl-27b2): run on
+// Firefox 153.0esr (identity.md §3.19 rig) over validity/page.html; its
+// answers kept verbatim in message153.json. `m` rows read a control's
+// validationMessage; `fl` rows its flags and willValidate.
+var out = {}, D = document;
+var FLAGS = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow',
+  'rangeOverflow', 'stepMismatch', 'badInput', 'customError'];
+function t(k, f) { try { out[k] = f(); } catch (e) { out[k] = 'THROW ' + e.name + '|' + e.message; } }
+var host = D.createElement('div'); D.body.appendChild(host);
+function make(html) { host.innerHTML = html; return host.querySelector('#x') || host.firstElementChild; }
+function m(k, html) { t(k, function () { return make(html).validationMessage; }); }
+function fl(k, html) {
+  t(k, function () { var e = make(html); return FLAGS.filter(function (f) { return e.validity[f]; }).join(',') + '|' + e.willValidate; });
+}
+m('n.both', '<input type=number min=10 max=5 value=7>');
+m('n.thousand', '<input type=number min=1000.5 value=3>');
+m('n.big', '<input type=number min=1e21 value=3>');
+m('n.neg', '<input type=number max=-1.25 value=3>');
+m('n.exp', '<input type=number min=1e3 value=3>');
+m('n.step.top', '<input type=number min=0 max=5 step=2 value=5>');
+m('n.step.one', '<input type=number min=0 max=1 step=2 value=1>');
+m('n.step.frac', '<input type=number step=0.25 min=0 value=0.3>');
+m('n.step.big', '<input type=number step=1000 min=0 value=1500>');
+m('n.step.neg', '<input type=number step=3 min=-10 value=-6>');
+m('n.step.dec', '<input type=number step=0.001 min=0 value=0.0005>');
+m('t.sec', '<input type=time min=10:00:30 value=09:00>');
+m('t.ms', '<input type=time min=10:00:30.5 value=09:00>');
+m('t.pm', '<input type=time max=13:05 value=14:00>');
+m('t.step', '<input type=time min=10:00 step=900 value=10:10>');
+m('t.step60', '<input type=time min=10:00 value=10:00:30>');
+m('t.stepsec', '<input type=time min=10:00 step=20 value=10:00:30>');
+m('d.step', '<input type=date min=2020-01-01 step=2 value=2020-01-02>');
+m('d.both', '<input type=date min=2020-01-05 max=2020-01-01 value=2020-01-03>');
+m('d.y', '<input type=date min=0099-01-01 value=0050-01-01>');
+m('dtl.step', '<input type=datetime-local min=2020-01-01T10:00 value=2020-01-01T10:00:30>');
+m('dtl.min', '<input type=datetime-local min=2020-01-01T10:00:15 value=2020-01-01T09:00>');
+m('dtl.space', '<input type=datetime-local value="2020-01-01 10:00">');
+m('r.over', '<input type=range min=0 max=10 value=30>');
+m('r.step', '<input type=range min=0 max=10 step=3 value=5>');
+m('r.inv', '<input type=range min=10 max=0>');
+m('month', '<input type=month value=2020-01>');
+m('week', '<input type=week value=2020-W01>');
+m('email.req', '<input type=email required>');
+m('url.req', '<input type=url required>');
+m('email.multireq', '<input type=email multiple required>');
+m('email.idn', '<input type=email value="a@bücher.test">');
+m('email.idnbad', '<input type=email value="ü@b">');
+m('email.dash', '<input type=email value="a@-b">');
+m('email.dots', '<input type=email value="a@b..c">');
+m('email.trail', '<input type=email value="a@b.">');
+m('email.mspace', '<input type=email multiple value=" a@b , c@d ">');
+m('email.mempty', '<input type=email multiple value="a@b,,c@d">');
+m('url.rel', '<input type=url value="/x">');
+m('url.colon', '<input type=url value="a:">');
+m('pattern.titleempty', '<input pattern=a value=b title="">');
+m('pattern.titlenl', '<input pattern=a value=b title="x\ny">');
+m('ta.maxlen', '<textarea maxlength=1 required></textarea>');
+m('checkbox.ro', '<input type=checkbox required readonly>');
+m('r.down', '<input type=range min=0 max=10 step=4 value=10 required>');
+m('r.any', '<input type=range min=10 max=0 step=any>');
+m('t.wrapin', '<input type=time min=22:00 max=02:00 value=01:00>');
+m('t.midnight', '<input type=time min=00:30 value=00:10>');
+m('t.ms0', '<input type=time min=10:00:00.250 value=09:00>');
+m('email.fullwidth', '<input type=email value="a@１２７.０.０.１">');
+m('email.badidn', '<input type=email value="a@ü ü">');
+m('email.long', '<input type=email value="a@' + 'b'.repeat(64) + '">');
+m('url.space', '<input type=url value="http://a b">');
+m('n.min.ok', '<input type=number min=1 max=9 value=5>');
+m('n.base.value', '<input type=number step=2 value=3 max=4>');
+m('d.leap', '<input type=date min=2020-02-29 value=2020-02-28>');
+m('d.mar', '<input type=date min=2020-03-15 value=2020-03-01>');
+m('d.dec', '<input type=date max=2019-12-31 value=2020-11-30>');
+m('t.noon', '<input type=time max=12:00 value=12:30>');
+m('d.bc', '<input type=date max=1969-12-31 value=1970-01-01>');
+m('dtl.late', '<input type=datetime-local min=2020-01-01T23:59:59 value=2020-01-01T00:00>');
+fl('time.wrapin', '<input type=time min=22:00 max=02:00 value=01:00>');
+fl('range.any', '<input type=range min=10 max=0 step=any>');
+fl('cb.prop.dis', '<input type=checkbox required disabled>');
+fl('ta.dis.fs', '<fieldset disabled><textarea id=x required></textarea></fieldset>');
+fl('n.both', '<input type=number min=10 max=5 value=7>');
+fl('r.inv', '<input type=range min=10 max=0>');
+fl('d.both', '<input type=date min=2020-01-05 max=2020-01-01 value=2020-01-03>');
+fl('t.rev', '<input type=time min=22:00 max=02:00 value=21:00>');
+fl('file.dis', '<input type=file required disabled>');
+fl('file.ro', '<input type=file required readonly>');
+fl('num.dis', '<input type=number required disabled>');
+fl('email.dis', '<input type=email value=x disabled>');
+fl('email.ro', '<input type=email value=x readonly>');
+fl('pat.dis', '<input pattern=a value=b disabled>');
+fl('range.dis', '<input type=number min=5 value=1 disabled>');
+fl('step.ro', '<input type=number step=2 min=0 value=1 readonly>');
+fl('ta.dis', '<textarea required disabled></textarea>');
+fl('ta.dl', '<datalist><textarea id=x required></textarea></datalist>');
+fl('sel.dl', '<datalist><select id=x required></select></datalist>');
+fl('cb.dis', '<input type=checkbox required disabled>');
+fl('hidden.cv', '<input type=hidden pattern=a value=b>');
+fl('submit.pat', '<input type=submit pattern=a value=b>');
+fl('checkbox.pat', '<input type=checkbox pattern=a value=b>');
+fl('radio.ro', '<input type=radio name=q required readonly>');
+fl('ro.false', '<input required readonly=false>');
+fl('fs.legend2', '<fieldset disabled><legend></legend><legend><input id=x required></legend></fieldset>');
+fl('fs.nested', '<fieldset disabled><legend><fieldset><input id=x required></fieldset></legend></fieldset>');
+fl('dl.nested', '<datalist><div><input id=x required></div></datalist>');
+fl('opt.dis', '<select required><option disabled>a</option></select>');
+fl('sel.size', '<select required size=2><option value="">-</option></select>');
+fl('sel.ph.nested', '<select required><optgroup><option value="">-</option></optgroup></select>');
+fl('sel.ph.sel', '<select required><option value="" selected>-</option><option>a</option></select>');
+fl('sel.ph.text', '<select required><option>-</option></select>');
+fl('sel.ph.second', '<select required><option>a</option><option value="" selected>-</option></select>');
+fl('sel.multi.sel', '<select required multiple><option value="" selected>-</option></select>');
+fl('output.cv', '<output></output>');
+resolve(out);

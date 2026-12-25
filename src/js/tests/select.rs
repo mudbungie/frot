@@ -8,28 +8,11 @@
 use super::firefox_misses;
 
 /// Keys frot answers differently, each a declared residual, with what frot
-/// answers. The constraint validation members (`checkValidity`,
-/// `reportValidity`, `setCustomValidity`, `willValidate`, `validity`,
-/// `validationMessage`), `showPicker`, `autocomplete` and
-/// `HTMLElement.autofocus` are not built on any control (`bl-27b2`). An
-/// options collection's indices are answered at the read, so they are not
-/// own enumerable keys, and assigning to one does nothing (Firefox puts the
-/// option there); `selectedOptions` is a snapshot, a new one at each read
-/// (`bl-114d`).
-const DECLARED: [(&str, &str); 13] = [
-    (
-        "sel.names",
-        "item namedItem add remove disabled form multiple name required size type options length \
-         selectedOptions selectedIndex value labels constructor @@iterator @@toStringTag",
-    ),
-    ("sel.desc.checkValidity", "null"),
-    ("sel.desc.reportValidity", "null"),
-    ("sel.desc.setCustomValidity", "null"),
-    ("sel.desc.showPicker", "null"),
-    ("sel.desc.autocomplete", "null"),
-    ("sel.desc.willValidate", "null"),
-    ("sel.desc.validity", "null"),
-    ("sel.desc.validationMessage", "null"),
+/// answers. An options collection's indices are answered at the read, so
+/// they are not own enumerable keys, and assigning to one does nothing
+/// (Firefox puts the option there); `selectedOptions` is a snapshot, a new
+/// one at each read (`bl-114d`).
+const DECLARED: [(&str, &str); 3] = [
     (
         "options",
         "[object HTMLOptionsCollection]|3|3|true|a,b,c|<option#b>|<option#c>|null|<option#b>|null|\
@@ -37,10 +20,6 @@ const DECLARED: [(&str, &str); 13] = [
     ),
     ("indexset", "a,b,c a,b,c 3 a,b,c a,b,c"),
     ("selectedOptions", "[object HTMLCollection]|0|false|0||a,c"),
-    (
-        "select.attrs",
-        "|false|undef|\"\"|false||0|[object NodeList]|undef|",
-    ),
 ];
 
 #[test]

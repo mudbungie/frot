@@ -3,12 +3,13 @@
 //! `formsubmit/firefox153.json` is what Firefox 153.0esr answered (identity.md
 //! §3.19 rig, over `formsubmit/page.html`). frot must answer every key the
 //! same but `resetValues`: frot keeps no dirty value — setting an input's
-//! `value` writes its attribute — so reset has none to restore (js.md §15.6).
+//! `value` writes its attribute, a textarea's its text — so reset has none
+//! to restore (js.md §15.6).
 //! The capture is the oracle.
 
 use super::{answers, misses};
 
-const DECLARED: [(&str, &str); 1] = [("resetValues", "typed | typed | dflt")];
+const DECLARED: [(&str, &str); 1] = [("resetValues", "typed | typed | typed")];
 
 #[test]
 fn every_form_submission_answer_is_firefox_153s() {

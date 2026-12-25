@@ -39,7 +39,7 @@ mod state;
 pub mod supports;
 mod transform;
 mod trees;
-mod validity;
+pub mod validity;
 
 use crate::dom::NodeId;
 

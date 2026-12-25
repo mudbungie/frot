@@ -5,8 +5,8 @@
 // each form-associated custom element's formResetCallback. frot keeps no
 // dirty value — setting `value` writes the attribute — so a value is not
 // reset. Submitting is navigation, which frot refuses and counts (js.md §11):
-// submit() is that refusal, requestSubmit() validates and fires `submit`
-// first.
+// submit() is that refusal, requestSubmit() validates — unless the form has
+// `novalidate` or the submitter `formnovalidate` — and fires `submit` first.
 (function (g) {
   'use strict';
   var slots = g.__frot_slots;
@@ -39,17 +39,6 @@
   function submit() {
     g.__frot_denied();
   }
-  // Interactive validation, without the interaction: each control that is
-  // invalid hears a cancelable `invalid`; the answer is whether none was.
-  function valid(form) {
-    var bad = owned(form).filter(function (el) {
-      return el.matches(':invalid');
-    });
-    bad.forEach(function (el) {
-      fire(el, new g.Event('invalid', { cancelable: true }));
-    });
-    return !bad.length;
-  }
 
   g.__frot_ifaceops(g.HTMLFormElement.prototype, {
     submit: submit,
@@ -60,15 +49,10 @@
           throw new TypeError(at + 'The submitter is not a submit button.');
         if (submitter.form !== this) throw g.__frot_domerror('NotFoundError', at + 'The submitter is not owned by this form.');
       }
-      if (!valid(this)) return;
+      var skip = this.hasAttribute('novalidate') || (submitter && submitter.hasAttribute('formnovalidate'));
+      if (!skip && !g.__frot_form_check(this, true)) return; // interactive validation (validity.js)
       var ev = new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: submitter || null });
       if (fire(this, ev)) submit();
-    },
-    checkValidity: function checkValidity() {
-      return valid(this);
-    },
-    reportValidity: function reportValidity() {
-      return valid(this);
     },
     reset: function reset() {
       if (!fire(this, new g.Event('reset', { bubbles: true, cancelable: true }))) return;

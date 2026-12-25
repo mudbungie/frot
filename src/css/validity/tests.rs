@@ -1,4 +1,5 @@
 use crate::css::query_all;
+use crate::css::validity::{flags, validation_message, will_validate};
 use crate::dom::{Document, NodeKind};
 
 fn ids(html: &str, selector: &str) -> String {
@@ -12,23 +13,26 @@ fn ids(html: &str, selector: &str) -> String {
     named.collect::<Vec<_>>().join(" ")
 }
 
-/// The corpus page, whose four lists are what Chrome 158 answered.
+/// The corpus page, whose four lists are what Chrome 158 answered — save
+/// where Firefox 153.0esr, the persona, answers otherwise (`bl-27b2`, js.md
+/// §29): an image button is a candidate (`i_image` is `:valid`), and there is
+/// no `month` or `week` input (`mo_over`, `wk_over` are text, so `:valid`).
 const PAGE: &str = include_str!("../../../tests/fixtures/fidelity/validity.html");
 
 #[test]
 fn the_corpus_page_reads_as_chrome_does() {
     assert_eq!(
         ids(PAGE, ":valid"),
-        "t_ok t_ws f_good t_free b_sub b_bogus i_submit fs_empty fs_good i_fs2 ta_ok \
+        "t_ok t_ws f_good t_free b_sub b_bogus i_submit i_image fs_empty fs_good i_fs2 ta_ok \
          n_req cb_on rb1 rb2 ra_solo ra_solo_on s_pick s_nonempty s_group s_multi_on s_free \
          file em_ok em_multi_ok em_ws url_ok p_ok p_empty p_alt p_broken p_num n_in n_blank \
-         n_free rg rg_plain d_in d_bad tm_rev tx_range st_ok st_any st_val st_neg len minlen col"
+         n_free rg rg_plain d_in d_bad mo_over wk_over tm_rev tx_range st_ok st_any st_val st_neg len minlen col"
     );
     assert_eq!(
         ids(PAGE, ":invalid"),
         "f_bad t_req fs_bad i_fs ta_req n_bad cb_req ra1 ra2 s_ph s_ph_text s_multi s_size \
          s_empty file_req em_bad em_multi em_dash url_bad p_bad n_over n_under n_rev d_under \
-         mo_over wk_over tm_in tm_rev_out dt_over st_bad"
+         tm_in tm_rev_out dt_over st_bad"
     );
     assert_eq!(
         ids(PAGE, ":in-range"),
@@ -36,7 +40,7 @@ fn the_corpus_page_reads_as_chrome_does() {
     );
     assert_eq!(
         ids(PAGE, ":out-of-range"),
-        "n_over n_under n_rev d_under mo_over wk_over tm_rev_out dt_over"
+        "n_over n_under n_rev d_under tm_rev_out dt_over"
     );
 }
 
@@ -55,12 +59,6 @@ fn dates_and_times_that_do_not_parse_are_empty() {
         ("date", "99999999999-01-01"),
         ("date", "2021-02-29"),
         ("date", "1900-02-29"),
-        ("month", "2020"),
-        ("month", "20-01"),
-        ("month", "2020-13"),
-        ("week", "2020-05"),
-        ("week", "20-W05"),
-        ("week", "2020-W54"),
         ("time", "1200"),
         ("time", "24:00"),
         ("time", "12:60"),
@@ -100,4 +98,14 @@ fn the_value_constraints_one_by_one() {
     assert_eq!(ids(html, ":invalid"), "e2 e3 e4 e5 e6 p1 p3 n2 n3");
     assert_eq!(ids(html, ":in-range"), "n2 n3");
     assert_eq!(ids(html, ":out-of-range"), "");
+}
+
+#[test]
+fn what_is_not_an_element_has_no_validity() {
+    let doc = Document::parse("<p>text</p>");
+    let p = doc.find_by_tag("p")[0];
+    let text = doc.node(p).children[0];
+    assert_eq!(flags(&doc, text), 0);
+    assert!(!will_validate(&doc, text) && !will_validate(&doc, p));
+    assert_eq!(validation_message(&doc, text), "");
 }

@@ -41,16 +41,19 @@
     };
   }
   Object.defineProperty(g, '__frot_reflect_enum', { value: reflectEnum, configurable: true });
-  // `value` reads a <textarea>'s text and any other control's attribute.
-  // React sets node.defaultValue when it mounts a controlled <input>; frot
-  // caches no form state, so `defaultValue` reflects the same `value` attribute.
+  // `value` reads and writes a <textarea>'s text and any other control's
+  // attribute. React sets node.defaultValue when it mounts a controlled
+  // <input>; frot caches no form state, so `defaultValue` reflects the same
+  // `value` attribute — and a textarea's value is its text, as its default
+  // value is (bl-27b2: setting it wrote a `value` attribute nothing read).
   function value() {
     return {
       get: function () {
         return this.tagName === 'TEXTAREA' ? this.textContent : this.getAttribute('value') || '';
       },
       set: function (v) {
-        this.setAttribute('value', String(v));
+        if (this.tagName === 'TEXTAREA') this.textContent = String(v);
+        else this.setAttribute('value', String(v));
       },
     };
   }
@@ -96,9 +99,23 @@
   tagdef('Option', 'selected', live(g.__frot_picked));
   tagdef('Button Select Output LI Progress Data Option Input TextArea Meter Param', 'value', value()); // select.js redefines two
   tagdef('Output Input TextArea', 'defaultValue', value());
-  // `type` is a plain reflected string, from elem.js's one maker (bl-d313).
+  // What constraint validation reads (bl-27b2; measured, js/tests/validity/):
+  // the flags and the strings, each a plain reflection.
+  tagdef('Input TextArea', 'required', reflectBool('required'));
+  tagdef('Input TextArea', 'readOnly', reflectBool('readonly'));
+  tagdef('Input', 'multiple', reflectBool('multiple'));
+  tagdef('Input Button', 'formNoValidate', reflectBool('formnovalidate'));
+  ['pattern', 'min', 'max', 'step'].forEach(function (k) {
+    tagdef('Input', k, g.__frot_reflect(k));
+  });
+  // `type` is a plain reflected string, from elem.js's one maker (bl-d313);
+  // an input's names one of the types Firefox 153.0esr has, else `text`
+  // (no `month`, no `week`).
+  tagdef('Input', 'type', reflectEnum('type', ['text', 'search', 'tel', 'url', 'email', 'password', 'date', 'time',
+    'datetime-local', 'number', 'range', 'color', 'checkbox', 'radio', 'file', 'submit', 'image', 'reset', 'button',
+    'hidden'], 'text'));
   tagdef(
-    'Area Button Object LI Script UList OList Anchor Embed Link Input Style Source Param',
+    'Area Button Object LI Script UList OList Anchor Embed Link Style Source Param',
     'type',
     g.__frot_reflect('type')
   );

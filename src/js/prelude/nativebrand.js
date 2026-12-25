@@ -54,8 +54,8 @@
       'querySelectorAll namespaceURI prefix localName tagName id className classList attributes clientWidth clientHeight ' +
       'innerHTML outerHTML shadowRoot assignedSlot slot previousElementSibling nextElementSibling ' +
       'children firstElementChild lastElementChild childElementCount',
-    HTMLElement: 'attachInternals showPopover hidePopover togglePopover focus blur title hidden popover style offsetParent offsetTop offsetLeft offsetWidth offsetHeight ' + ON + ' dataset onerror',
-    SVGElement: 'focus blur style ' + ON + ' dataset onerror',
+    HTMLElement: 'attachInternals showPopover hidePopover togglePopover focus blur title hidden popover style offsetParent offsetTop offsetLeft offsetWidth offsetHeight ' + ON + ' dataset autofocus onerror',
+    SVGElement: 'focus blur style ' + ON + ' dataset autofocus onerror',
     CharacterData: 'remove data length previousElementSibling nextElementSibling',
     DocumentFragment: 'getElementById prepend append querySelector querySelectorAll children ' +
       'firstElementChild lastElementChild childElementCount',
@@ -78,11 +78,26 @@
     OfflineAudioContext: 'startRendering length oncomplete',
     AudioNode: 'connect disconnect context numberOfInputs numberOfOutputs channelCount channelCountMode ' +
       'channelInterpretation',
-    HTMLFieldSetElement: 'disabled form name type elements',
+    HTMLFieldSetElement: 'checkValidity reportValidity setCustomValidity disabled form name type elements ' +
+      'willValidate validity validationMessage',
+    // The constraint validation members (bl-27b2) where Firefox 153.0esr lists them.
+    HTMLInputElement: 'stepUp stepDown checkValidity reportValidity setCustomValidity select setRangeText ' +
+      'setSelectionRange showPicker accept alt autocomplete defaultChecked checked colorSpace dirName disabled ' +
+      'form files formAction formEnctype formMethod formNoValidate formTarget height indeterminate list max ' +
+      'maxLength min minLength multiple name pattern placeholder readOnly required size src step type ' +
+      'defaultValue value valueAsDate valueAsNumber width willValidate validity validationMessage labels',
+    HTMLTextAreaElement: 'checkValidity reportValidity setCustomValidity select setRangeText setSelectionRange ' +
+      'autocomplete cols dirName disabled form maxLength minLength name placeholder readOnly required rows wrap ' +
+      'type defaultValue value textLength willValidate validity validationMessage labels',
+    HTMLButtonElement: 'checkValidity reportValidity setCustomValidity disabled form formAction formEnctype ' +
+      'formMethod formNoValidate formTarget name type value willValidate validity validationMessage labels',
+    HTMLOutputElement: 'checkValidity reportValidity setCustomValidity htmlFor form name type defaultValue ' +
+      'value willValidate validity validationMessage labels',
     HTMLIFrameElement: 'src srcdoc name width height contentDocument contentWindow',
     HTMLFormElement: 'submit requestSubmit reset checkValidity reportValidity acceptCharset action autocomplete enctype ' +
       'encoding method name noValidate target rel relList elements length',
-    HTMLObjectElement: 'data type name useMap form width height contentDocument contentWindow',
+    HTMLObjectElement: 'checkValidity reportValidity setCustomValidity getSVGDocument data type name useMap ' +
+      'form width height contentDocument contentWindow willValidate validity validationMessage',
     HTMLSelectElement: 'item namedItem add remove checkValidity reportValidity setCustomValidity showPicker ' +
       'autocomplete disabled form multiple name required size type options length selectedOptions ' +
       'selectedIndex value willValidate validity validationMessage labels',

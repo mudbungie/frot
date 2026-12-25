@@ -1,19 +1,23 @@
-//! An `<input>`'s value against its own constraints (`bl-51e9`), all skipped
-//! for an empty value: the type (`email`, `url`), `pattern` (the engine's own
-//! `RegExp`, [`crate::js::engine::pattern_matches`]; one that does not
-//! compile is ignored), the range (`min`/`max` on `number` and the date and
-//! time types — a `range` input is sanitized into its range, so it is always
-//! in it, and an empty value of any of them is in range even with no `min` or
-//! `max`) and the step (`number`, default 1; `time` and `datetime-local`,
-//! default 60 seconds — `12:30:15.5` mismatches; the base is `min`, else the
-//! `value` attribute, else 0; `step=any` has none). An explicit `step` on the
-//! other date types is not checked: a residual.
+//! An `<input>`'s value against its own constraints (`bl-51e9`, `bl-27b2`),
+//! all skipped for an empty value: the type (`email`, `url`), `pattern` (the
+//! engine's own `RegExp`, [`crate::js::engine::pattern_matches`]; one that
+//! does not compile is ignored), the range (`min`/`max` on `number`, `range`,
+//! `date`, `time` and `datetime-local`; a `time` range whose `max` is before
+//! its `min` wraps round midnight, and a value outside it under- and
+//! overflows both) and the step (`step`, else 1 for `number` and `date`, 60
+//! seconds for `time` and `datetime-local`; the base is `min`, else the
+//! `value` attribute, else 0 — 1970-01-01 for the dates; `step=any` has
+//! none). A `range` input's value is sanitized into its bounds (0 and 100
+//! unless set) and onto its step, so only a `max` below its `min` puts it
+//! out of range. Firefox 153 has no `month` or `week` input: both are text.
 
-use super::super::control::{number, sanitized as text};
+use super::super::control::sanitized as text;
+use super::parse::{email, key};
+use super::{OVER, PATTERN, STEP, TYPE, UNDER};
 use crate::dom::Element;
 
 /// The types an `<input>` may be; any other spelling is `text`.
-const KINDS: [&str; 22] = [
+const KINDS: [&str; 20] = [
     "text",
     "search",
     "tel",
@@ -21,8 +25,6 @@ const KINDS: [&str; 22] = [
     "email",
     "password",
     "date",
-    "month",
-    "week",
     "time",
     "datetime-local",
     "number",
@@ -39,6 +41,8 @@ const KINDS: [&str; 22] = [
 ];
 /// The types `pattern` applies to.
 const PATTERNED: [&str; 6] = ["text", "search", "tel", "url", "email", "password"];
+/// The types with range limitations.
+const RANGED: [&str; 5] = ["number", "range", "date", "time", "datetime-local"];
 
 /// The input's type, `text` when it names none.
 pub(super) fn kind(el: &Element) -> String {
@@ -63,8 +67,9 @@ pub(super) fn sanitized(el: &Element, kind: &str) -> String {
     }
 }
 
-/// Whether the value breaks its type, `pattern`, range or step.
-pub(super) fn bad(el: &Element, kind: &str) -> bool {
+/// The flags the value raises: [`TYPE`], [`PATTERN`], [`UNDER`], [`OVER`],
+/// [`STEP`].
+pub(super) fn flags(el: &Element, kind: &str) -> u16 {
     let value = sanitized(el, kind);
     let parts: Vec<&str> = match kind == "email" && el.attr("multiple").is_some() {
         true => value
@@ -82,149 +87,109 @@ pub(super) fn bad(el: &Element, kind: &str) -> bool {
     let unmatched = |p: &str| {
         pattern.is_some_and(|re| crate::js::engine::pattern_matches(re, p) == Some(false))
     };
-    let broken = parts.iter().any(|p| mismatch(p) || unmatched(p));
-    !value.is_empty() && (broken || range(el, kind) == Some(false) || step(el, kind, &value))
+    let bit = |on: bool, bit: u16| if on { bit } else { 0 };
+    let typed = bit(parts.iter().any(|p| mismatch(p)), TYPE);
+    let patterned = bit(parts.iter().any(|p| unmatched(p)), PATTERN);
+    let stepped = bit(grid(el, kind).is_some_and(|(q, _, _)| off(q)), STEP);
+    let all = typed | patterned | bounded(el, kind) | stepped;
+    bit(!value.is_empty() || kind == "range", all)
 }
-
-/// The types with range limitations, and how each orders its values.
-const RANGED: [&str; 7] = [
-    "number",
-    "range",
-    "date",
-    "month",
-    "week",
-    "time",
-    "datetime-local",
-];
 
 /// `Some(in range)` when the type has range limitations and `min` or `max`
 /// sets one (a `range` input always has them); an empty value is in range.
 pub(super) fn range(el: &Element, kind: &str) -> Option<bool> {
-    if kind == "range" {
-        return Some(true);
-    }
-    let bound = |name: &str| el.attr(name).and_then(|s| key(kind, s));
-    let (lo, hi) = (bound("min"), bound("max"));
+    let (lo, hi) = bounds(el, kind);
+    let limited = lo.is_some() || hi.is_some() || current(el, kind).is_none();
+    (RANGED.contains(&kind) && limited).then_some(bounded(el, kind) == 0)
+}
+
+/// `min` and `max` as keys: a `range` input's are 0 and 100 by default.
+pub(super) fn bounds(el: &Element, kind: &str) -> (Option<f64>, Option<f64>) {
+    let bound = |name: &str, dflt: f64| {
+        let set = el.attr(name).and_then(|s| key(kind, s));
+        set.or((kind == "range").then_some(dflt))
+    };
+    (bound("min", 0.0), bound("max", 100.0))
+}
+
+/// The value as a key: a `range` input's sanitized into its bounds (its
+/// default the midpoint, or `min` when `max` is below it) and onto its step.
+pub(super) fn current(el: &Element, kind: &str) -> Option<f64> {
     let value = key(kind, &sanitized(el, kind));
-    let limited = RANGED.contains(&kind) && (lo.is_some() || hi.is_some() || value.is_none());
-    let above = |v: f64| lo.is_none_or(|l| v >= l);
-    let below = |v: f64| hi.is_none_or(|h| v <= h);
-    // Only `time` may wrap round midnight: `max` before `min` is a reversed range.
+    if kind != "range" {
+        return value;
+    }
+    let (lo, hi) = (
+        bounds(el, kind).0.unwrap_or(0.0),
+        bounds(el, kind).1.unwrap_or(100.0),
+    );
+    let ordered = hi >= lo;
+    let mid = if ordered { lo + (hi - lo) / 2.0 } else { lo };
+    let mut v = value.unwrap_or(mid).max(lo);
+    if ordered {
+        v = v.min(hi);
+    }
+    let (step, base) = step(el, kind).unwrap_or((1.0, lo));
+    let mut v = base + ((v - base) / step).round() * step;
+    if ordered && v > hi {
+        v -= step;
+    }
+    Some(v)
+}
+
+/// [`UNDER`] and [`OVER`] as the value sets them. Only `time` wraps: a
+/// value outside a reversed range sets both.
+fn bounded(el: &Element, kind: &str) -> u16 {
+    let (lo, hi) = bounds(el, kind);
+    let Some(v) = current(el, kind).filter(|_| RANGED.contains(&kind)) else {
+        return 0;
+    };
+    let under = lo.is_some_and(|l| v < l);
+    let over = hi.is_some_and(|h| v > h);
     let reversed = kind == "time" && lo > hi && hi.is_some();
-    let within = |v| {
-        if reversed {
-            above(v) || below(v)
-        } else {
-            above(v) && below(v)
-        }
-    };
-    limited.then(|| value.is_none_or(within))
-}
-
-fn step(el: &Element, kind: &str, value: &str) -> bool {
-    let (default, stepped) = match kind {
-        "number" => (1.0, true),
-        k => (60.0, matches!(k, "time" | "datetime-local")),
-    };
-    let num = |s: &str| key(kind, s);
-    let any = el
-        .attr("step")
-        .is_some_and(|s| s.trim().eq_ignore_ascii_case("any"));
-    let step = el
-        .attr("step")
-        .and_then(|s| key("number", s))
-        .filter(|&s| s > 0.0);
-    let base = el
-        .attr("min")
-        .and_then(num)
-        .or(el.attr("value").and_then(num));
-    let q = (num(value).unwrap_or_default() - base.unwrap_or_default()) / step.unwrap_or(default);
-    stepped && !any && (q - q.round()).abs() > 1e-9
-}
-
-/// A value of `kind` as a number that orders like it, or `None` when it is
-/// not one.
-fn key(kind: &str, s: &str) -> Option<f64> {
-    let (date, rest) = s.split_at(s.find(['T', ' ']).unwrap_or(s.len()));
-    match kind {
-        "date" => day(s),
-        "month" => {
-            let (y, m) = s.split_once('-')?;
-            Some(year(y)? * 12.0 + within(m, 1, 12)?)
-        }
-        "week" => {
-            let (y, w) = s.split_once("-W")?;
-            Some(year(y)? * 54.0 + within(w, 1, 53)?)
-        }
-        "time" => clock(s),
-        "datetime-local" => Some(day(date)? * 86_400.0 + clock(rest.get(1..)?)?),
-        _ => number(s).then(|| s.parse().ok()).flatten(),
+    match reversed {
+        true if under && over => UNDER | OVER,
+        true => 0,
+        false => (u16::from(under) * UNDER) | (u16::from(over) * OVER),
     }
 }
 
-fn day(s: &str) -> Option<f64> {
-    let (y, rest) = s.split_once('-')?;
-    let (m, d) = rest.split_once('-')?;
-    let (y, m) = (year(y)?, within(m, 1, 12)?);
-    let leap = y % 4.0 == 0.0 && (y % 100.0 != 0.0 || y % 400.0 == 0.0);
-    let days = [
-        31,
-        28 + u32::from(leap),
-        31,
-        30,
-        31,
-        30,
-        31,
-        31,
-        30,
-        31,
-        30,
-        31,
-    ];
-    Some(y * 372.0 + m * 31.0 + within(d, 1, days[m as usize - 1])?)
-}
-
-/// `HH:MM`, `HH:MM:SS` or `HH:MM:SS.fff` as seconds.
-fn clock(s: &str) -> Option<f64> {
-    let (h, rest) = s.split_once(':')?;
-    let (m, sec) = rest
-        .split_once(':')
-        .map_or((rest, None), |(m, s)| (m, Some(s)));
-    let (h, m) = (within(h, 0, 23)?, within(m, 0, 59)?);
-    let sec = match sec {
-        Some(rest) => {
-            let (whole, frac) = rest.split_once('.').unwrap_or((rest, ""));
-            let fine = frac.len() <= 3 && frac.bytes().all(|b| b.is_ascii_digit());
-            let frac: f64 = format!("0.{frac}0").parse().ok().filter(|_| fine)?;
-            within(whole, 0, 59)? + frac
-        }
-        None => 0.0,
+/// The step and its base, in the type's keys; `None` for `step=any` or a
+/// type with no step.
+fn step(el: &Element, kind: &str) -> Option<(f64, f64)> {
+    let dflt = match kind {
+        "number" | "range" | "date" => 1.0,
+        "time" | "datetime-local" => 60.0,
+        _ => return None,
     };
-    Some(h * 3600.0 + m * 60.0 + sec)
+    let raw = el.attr("step");
+    let any = raw.is_some_and(|s| s.trim().eq_ignore_ascii_case("any"));
+    let step = raw.and_then(|s| key("number", s)).filter(|&s| s > 0.0);
+    let base = ["min", "value"]
+        .iter()
+        .find_map(|a| el.attr(a).and_then(|s| key(kind, s)));
+    (!any).then(|| (step.unwrap_or(dflt), base.unwrap_or(0.0)))
 }
 
-fn year(s: &str) -> Option<f64> {
-    (s.len() >= 4).then_some(())?;
-    within(s, 1, u32::MAX)
+/// Where the value sits on its step's grid — (steps from the base, the
+/// step, the base) — or `None` when there is no step or no value.
+fn grid(el: &Element, kind: &str) -> Option<(f64, f64, f64)> {
+    let (step, base) = step(el, kind)?;
+    Some(((current(el, kind)? - base) / step, step, base))
 }
 
-/// Two or more ASCII digits (`year` checks its own width) naming `lo..=hi`.
-fn within(s: &str, lo: u32, hi: u32) -> Option<f64> {
-    let digits = s.len() >= 2 && s.bytes().all(|b| b.is_ascii_digit());
-    let n: u32 = s.parse().ok().filter(|_| digits)?;
-    (lo..=hi).contains(&n).then_some(f64::from(n))
+fn off(q: f64) -> bool {
+    (q - q.round()).abs() > 1e-9
 }
 
-/// HTML's valid email address: a local part of the allowed characters, `@`,
-/// then dot-separated labels of letters, digits and inner hyphens.
-fn email(s: &str) -> bool {
-    let Some((local, domain)) = s.split_once('@') else {
-        return false;
-    };
-    let allowed = |c: char| c.is_ascii_alphanumeric() || ".!#$%&'*+/=?^_`{|}~-".contains(c);
-    let label = |l: &str| {
-        let inner = l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-        (1..=63).contains(&l.len()) && inner && !l.starts_with('-') && !l.ends_with('-')
-    };
-    !local.is_empty() && local.chars().all(allowed) && domain.split('.').all(label)
+/// The valid values either side of a value off its step that are within
+/// `min` and `max`, low first.
+pub(super) fn nearest(el: &Element, kind: &str) -> Vec<f64> {
+    let (lo, hi) = bounds(el, kind);
+    let fits = |v: &f64| lo.is_none_or(|l| *v >= l) && hi.is_none_or(|h| *v <= h);
+    let pair = grid(el, kind).map(|(q, step, base)| {
+        let low = base + q.floor() * step;
+        [low, low + step]
+    });
+    pair.unwrap_or_default().into_iter().filter(fits).collect()
 }

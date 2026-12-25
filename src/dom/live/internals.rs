@@ -1,10 +1,11 @@
 //! What an element's `ElementInternals` tell the page's views (js.md §15.6):
 //! whether its definition is form-associated, its custom states (`:state()`),
-//! whether its validity flags say invalid (`:invalid`), and the ARIA defaults
-//! its internals set, which the accessibility tree reads where the author set
-//! no attribute. The `ElementInternals` object and its validity flags are the
-//! prelude's (`internals.js`); these are the facts the cascade and `ax` ask of
-//! the arena, written through on every change.
+//! the validity flags and message a script set (`setValidity`, or a native
+//! control's `setCustomValidity`, js.md §29 — read by `css::validity`), and
+//! the ARIA defaults its internals set, which the accessibility tree reads
+//! where the author set no attribute. The `ElementInternals` object is the
+//! prelude's (`internals.js`); these are the facts the cascade, `ax` and the
+//! script surface ask of the arena, written through on every change.
 
 use crate::dom::{Document, Element, NodeId};
 
@@ -14,8 +15,12 @@ pub struct Internals {
     pub face: bool,
     /// Its custom states, in the order added.
     pub states: Vec<String>,
-    /// Some validity flag is set (`setValidity`).
-    pub invalid: bool,
+    /// The validity flags a script set, as `css::validity` numbers them: a
+    /// form-associated element's (`setValidity`), or a native control's
+    /// custom error (`setCustomValidity`).
+    pub flags: u16,
+    /// The message set with them.
+    pub message: String,
     /// The ARIA defaults set through the internals, as attribute names.
     pub aria: Vec<(String, String)>,
 }

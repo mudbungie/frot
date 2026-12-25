@@ -2,8 +2,9 @@
 // as Firefox 153.0esr answers them (js/tests/internals/). What the views read
 // — form association, custom states, validity, ARIA defaults — is arena
 // state (`dom::live::internals`), written here and read back, never a second
-// copy; the validity flags and message are the internals' own. The
-// form-associated reactions (form owner, disabled state) are facereact.js's.
+// copy; the validity flags and message are the arena's too, read through
+// validity.js as a native control's are. The form-associated reactions (form
+// owner, disabled state) are facereact.js's.
 (function (g) {
   'use strict';
   var slots = g.__frot_slots;
@@ -12,7 +13,6 @@
   var err = g.__frot_domerror;
   var ce = g.__frot_ce;
   var EI = g.__frot_iface('ElementInternals');
-  var VS = g.__frot_iface('ValidityState');
   var CSS = g.__frot_iface('CustomStateSet');
   var FLAGS = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow',
     'rangeOverflow', 'stepMismatch', 'badInput', 'customError'];
@@ -30,21 +30,6 @@
   function id(st) {
     return slots(st.el).id;
   }
-  function invalid(st) {
-    return FLAGS.some(function (f) {
-      return st.flags[f];
-    });
-  }
-  // A candidate for constraint validation: not disabled, not readonly, not
-  // in a datalist (HTML, barred from constraint validation).
-  function candidate(st) {
-    return !g.__frot_matches(id(st), ':disabled, [readonly], datalist *');
-  }
-  function check(st) {
-    if (!candidate(st) || !invalid(st)) return true;
-    g.EventTarget.prototype.dispatchEvent.call(st.el, new g.Event('invalid', { cancelable: true }));
-    return false;
-  }
   function getter(name, f) {
     return brand(f, 'get ' + name);
   }
@@ -60,13 +45,10 @@
     setValidity: function setValidity(flags, message, anchor) {
       var st = face(this, 'setValidity');
       var o = flags == null ? {} : Object(flags);
-      var next = {};
-      FLAGS.forEach(function (f) {
-        next[f] = !!o[f];
-      });
-      var any = FLAGS.some(function (f) {
-        return next[f];
-      });
+      var bits = FLAGS.reduce(function (b, f, i) {
+        return o[f] ? b | (1 << i) : b;
+      }, 0);
+      var any = bits !== 0;
       if (any && (message === undefined || String(message) === '')) {
         throw new TypeError('ElementInternals.setValidity: Need to provide validation message');
       }
@@ -74,15 +56,13 @@
         throw err('NotFoundError', 'ElementInternals.setValidity: Validation anchor is not a shadow-including ' +
           'inclusive descendant of target element');
       }
-      st.flags = next;
-      st.message = any ? String(message) : '';
-      g.__frot_set_invalid(id(st), any);
+      g.__frot_set_validity(id(st), bits, any ? String(message) : '');
     },
     checkValidity: function checkValidity() {
-      return check(face(this, 'checkValidity'));
+      return g.__frot_validity_check(face(this, 'checkValidity').el, false);
     },
     reportValidity: function reportValidity() {
-      return check(face(this, 'reportValidity'));
+      return g.__frot_validity_check(face(this, 'reportValidity').el, true);
     },
   });
   // Whether `n` is `host` or inside it, through shadow roots.
@@ -103,19 +83,13 @@
       return slots(o).owner == null ? null : wrap(slots(o).owner);
     },
     willValidate: function () {
-      return candidate(face(this, 'willValidate getter'));
+      return g.__frot_will_validate(id(face(this, 'willValidate getter')));
     },
     validity: function () {
-      var st = face(this, 'validity getter');
-      if (!st.validity) {
-        st.validity = Object.create(VS.prototype);
-        slots(st.validity).of = st;
-      }
-      return st.validity;
+      return g.__frot_validity_of(face(this, 'validity getter').el);
     },
     validationMessage: function () {
-      var st = face(this, 'validationMessage getter');
-      return candidate(st) && invalid(st) ? st.message : '';
+      return g.__frot_validation_message(id(face(this, 'validationMessage getter')));
     },
     labels: function () {
       var st = face(this, 'labels getter');
@@ -169,14 +143,6 @@
       configurable: true,
     });
   });
-
-  g.__frot_ifaceattrs(VS.prototype, FLAGS.concat('valid').reduce(function (o, f) {
-    o[f] = function () {
-      var st = slots(this).of;
-      return f === 'valid' ? !invalid(st) : !!st.flags[f];
-    };
-    return o;
-  }, {}));
 
   // --- CustomStateSet: a setlike over the arena's states ----------------------
   function list(o) {
@@ -267,8 +233,7 @@
       var is = slots(i);
       is.el = this;
       is.face = def.face;
-      is.flags = {};
-      is.message = '';
+      if (def.face) g.__frot_set_face(st.id); // a candidate from its constructor on (validity.js)
       st.internals = i;
       return i;
     },
